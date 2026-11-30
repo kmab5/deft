@@ -60,6 +60,47 @@ class TrackingRepositoryTest {
                 )
         }
 
+    @Test fun statsFollowLibraryVisibilityAndCompletedSessions() =
+        runBlocking {
+            val repository = StatsRepository(db)
+            sessions.checkpoint(session())
+            assertEquals(
+                0L,
+                repository
+                    .observe()
+                    .first()
+                    .book(book)
+                    .activeSeconds,
+            )
+            sessions.finish(session())
+            assertEquals(
+                60L,
+                repository
+                    .observe()
+                    .first()
+                    .book(book)
+                    .activeSeconds,
+            )
+            db.bookDao().setIgnored(book, true)
+            assertEquals(
+                0L,
+                repository
+                    .observe()
+                    .first()
+                    .book(book)
+                    .activeSeconds,
+            )
+            db.bookDao().setIgnored(book, false)
+            assertEquals(
+                60L,
+                repository
+                    .observe()
+                    .first()
+                    .book(book)
+                    .activeSeconds,
+            )
+        }
+
     @After fun close() = db.close()
 
     private fun session(

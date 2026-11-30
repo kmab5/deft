@@ -8,11 +8,44 @@ import androidx.room.Upsert
 import com.kmab.deft.core.database.entity.ReadThroughEntity
 import com.kmab.deft.core.database.entity.ReadingSessionEntity
 import com.kmab.deft.core.database.model.BookAssessmentItem
+import com.kmab.deft.core.database.model.StatsAuthorRow
+import com.kmab.deft.core.database.model.StatsBookRow
 
 /** Storage primitives; callers use transactional tracking repositories for state changes. */
 @Dao
 @Suppress("TooManyFunctions")
 interface TrackingDao {
+    @Query(
+        """
+        SELECT id, COALESCE(titleOverride, title) AS title, format, pageCount, totalProgression, rating,
+               COALESCE(coverOverridePath, coverPath) AS coverPath
+        FROM books WHERE ignored = 0 ORDER BY id
+        """,
+    )
+    suspend fun statsBooks(): List<StatsBookRow>
+
+    @Query(
+        """
+        SELECT ba.bookId, a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
+        JOIN books b ON b.id = ba.bookId
+        WHERE b.ignored = 0 AND ba.overridden = (SELECT MAX(overridden) FROM book_authors WHERE bookId = b.id)
+        ORDER BY ba.bookId, ba.position, a.id
+        """,
+    )
+    suspend fun statsAuthors(): List<StatsAuthorRow>
+
+    @Query("SELECT r.* FROM read_throughs r JOIN books b ON b.id = r.bookId WHERE b.ignored = 0 ORDER BY r.id")
+    suspend fun statsReadThroughs(): List<ReadThroughEntity>
+
+    @Query(
+        """
+        SELECT s.* FROM reading_sessions s JOIN books b ON b.id = s.bookId
+        WHERE b.ignored = 0 AND s.browsing = 0 AND s.finalized = 1 AND s.activeSeconds >= s.minimumSessionSeconds
+        ORDER BY s.startedAt, s.id
+        """,
+    )
+    suspend fun statsSessions(): List<ReadingSessionEntity>
+
     @Query("SELECT * FROM read_throughs WHERE bookId = :bookId ORDER BY id DESC")
     suspend fun getReadThroughs(bookId: Long): List<ReadThroughEntity>
 
