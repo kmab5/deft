@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -15,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -28,16 +27,19 @@ import kotlin.math.roundToInt
 @Composable
 internal fun ReaderAutoScrollPanel(
     model: ReaderViewModel,
-    book: Long,
+    measured: Double?,
     chapterPositions: Int,
     start: (AutoScrollPace) -> Unit,
 ) {
-    val measured by remember(model, book) { model.measuredPace(book) }.collectAsStateWithLifecycle(null)
     val preferences by model.preferences.collectAsStateWithLifecycle()
     var interval by rememberSaveable { mutableStateOf(preferences.autoScrollSeconds.toString()) }
     val custom = interval.toIntOrNull()?.takeIf { it in ReaderPreferences.AUTO_SCROLL_RANGE }
     Column(
-        Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Auto-scroll", style = MaterialTheme.typography.headlineSmall)

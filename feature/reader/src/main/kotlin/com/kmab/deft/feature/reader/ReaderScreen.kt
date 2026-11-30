@@ -113,6 +113,7 @@ internal fun ReaderScreen(
     val scope = rememberCoroutineScope()
     val notices = rememberDeftNoticeState()
     val session = state.session
+    val measuredPace = visibleReaderPace(model, state, chrome, sheet)
     val contentsState = rememberReaderContentsState()
     val progressPositions = remember(session) { session?.progressPositions().orEmpty() }
     var imageHref by rememberSaveable { mutableStateOf<String?>(null) }
@@ -227,6 +228,7 @@ internal fun ReaderScreen(
                         state = state.chromeState(),
                         positions = progressPositions,
                         showLocations = preferences.showPageNumber,
+                        measuredPace = measuredPace,
                         onInteraction = { chromeInteraction++ },
                         onScrubbing = { scrubbing = it },
                         onSearch = { sheet = ReaderSheet.SEARCH },
@@ -270,7 +272,7 @@ internal fun ReaderScreen(
                 )
                 DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
-            ReaderSheets(sheet, state, model, navigator, contentsState, startAutoScroll = { pace ->
+            ReaderSheets(sheet, state, model, navigator, contentsState, measuredPace, startAutoScroll = { pace ->
                 sheet = null
                 chrome = false
                 navigator?.startAutoScroll(pace)
@@ -298,6 +300,20 @@ internal fun ReaderScreen(
             )
         }
     }
+}
+
+@Composable
+private fun visibleReaderPace(
+    model: ReaderViewModel,
+    state: ReaderState,
+    chrome: Boolean,
+    sheet: ReaderSheet?,
+): Double? {
+    val visible = sheet == ReaderSheet.AUTO_SCROLL || (chrome && sheet == null)
+    val bookId = state.session?.bookId
+    if (!visible || bookId == null || state.locator?.locations?.totalProgression == null) return null
+    val pace by remember(model, bookId) { model.measuredPace(bookId) }.collectAsStateWithLifecycle(null)
+    return pace
 }
 
 private fun ReaderSession.supportsAutoScroll(preferences: ReaderPreferences): Boolean = preferences.scroll && reflowable
@@ -497,6 +513,7 @@ internal fun ReaderChrome(
     onProgress: (Float) -> Unit,
     onReturn: () -> Unit,
     onSearch: () -> Unit = {},
+    measuredPace: Double? = null,
     showAutoScroll: Boolean = false,
     onAutoScroll: () -> Unit = {},
     positions: List<org.readium.r2.shared.publication.Locator> = emptyList(),
@@ -599,7 +616,10 @@ internal fun ReaderChrome(
                             style = MaterialTheme.typography.labelMedium,
                         )
                         Text(
-                            progressLabel(slider ?: progress, positions, showLocations),
+                            listOfNotNull(
+                                progressLabel(slider ?: progress, positions, showLocations),
+                                remainingTimeLabel(slider ?: progress, positions.size, measuredPace),
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
@@ -699,6 +719,7 @@ private fun ReaderSheets(
     model: ReaderViewModel,
     navigator: ReaderNavigator?,
     contentsState: ReaderContentsState,
+    measuredPace: Double?,
     startAutoScroll: (AutoScrollPace) -> Unit,
     dismiss: () -> Unit,
 ) {
@@ -713,7 +734,7 @@ private fun ReaderSheets(
                 val session = state.session ?: return@ModalBottomSheet
                 val href = state.locator?.href
                 val positions = remember(session, href) { session.positions.count { it.href == href } }
-                ReaderAutoScrollPanel(model, session.bookId, positions, startAutoScroll)
+                ReaderAutoScrollPanel(model, measuredPace, positions, startAutoScroll)
             }
             ReaderSheet.SEARCH -> {
                 val search by model.search.state.collectAsStateWithLifecycle()
