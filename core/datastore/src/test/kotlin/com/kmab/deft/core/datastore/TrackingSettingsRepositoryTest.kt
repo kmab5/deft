@@ -29,7 +29,12 @@ class TrackingSettingsRepositoryTest {
             val repository = TrackingSettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { file })
             assertEquals(TrackingPreferences(), repository.preferences.first())
             assertEquals(30, repository.preferences.first().minimumSessionSeconds)
-            val changed = TrackingPreferences(null, 60, true, false, minimumSessionSeconds = 300)
+            val changed =
+                TrackingPreferences(null, 60, true, false, minimumSessionSeconds = 300).copy(
+                    annualBookGoal = 40,
+                    dailyMinutesGoal = 20,
+                    streakMinutes = 5,
+                )
             repository.update { changed }
             scope.coroutineContext.job.cancelAndJoin()
             val reopenedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

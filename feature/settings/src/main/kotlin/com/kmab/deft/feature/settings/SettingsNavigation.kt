@@ -19,7 +19,11 @@ fun NavGraphBuilder.settingsGraph(
             { navController.navigate("settings/tracking") },
             { navController.navigate("settings/appearance") },
             { navController.navigate("settings/about") },
+            { navController.navigate("settings/goals") },
         )
+    }
+    composable("settings/goals") { entry ->
+        GoalsSettingsScreen(rememberDestinationBack(navController, entry))
     }
     composable("settings/tracking") { entry ->
         TrackingSettingsScreen(rememberDestinationBack(navController, entry))

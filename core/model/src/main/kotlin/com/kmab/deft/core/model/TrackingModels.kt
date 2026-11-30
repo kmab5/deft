@@ -91,8 +91,14 @@ data class TrackingPreferences(
     val showIndicator: Boolean = false,
     val celebrations: Boolean = true,
     val minimumSessionSeconds: Int = DEFAULT_MINIMUM_SESSION_SECONDS,
+    val annualBookGoal: Int? = null,
+    val dailyMinutesGoal: Int? = null,
+    val streakMinutes: Int = 1,
 ) {
     init {
+        require(annualBookGoal == null || annualBookGoal in BOOK_GOAL_RANGE)
+        require(dailyMinutesGoal == null || dailyMinutesGoal in MINUTES_PER_DAY_RANGE)
+        require(streakMinutes in MINUTES_PER_DAY_RANGE)
         require(reflowableIdleMinutes == null || reflowableIdleMinutes in 1..MAX_IDLE_MINUTES)
         require(fixedLayoutIdleMinutes == null || fixedLayoutIdleMinutes in 1..MAX_IDLE_MINUTES)
         require(minimumSessionSeconds in MINIMUM_SESSION_RANGE)
@@ -103,6 +109,8 @@ data class TrackingPreferences(
         const val DEFAULT_FIXED_MINUTES = 10
         const val MAX_IDLE_MINUTES = 60
         const val DEFAULT_MINIMUM_SESSION_SECONDS = 30
+        val BOOK_GOAL_RANGE = 1..9999
+        val MINUTES_PER_DAY_RANGE = 1..1440
         val MINIMUM_SESSION_RANGE = 1..300
     }
 }

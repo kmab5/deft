@@ -112,6 +112,19 @@ internal fun TrackingSettingsContent(
                 )
             }
             PreferenceCard {
+                Text("streak threshold", style = DeftTypography.title)
+                Text("Minimum active reading time for a day to count toward your streak.", style = DeftTypography.body)
+                var text by rememberSaveable(
+                    preferences.streakMinutes,
+                ) { mutableStateOf(preferences.streakMinutes.toString()) }
+                DurationField("streak threshold", "minutes", text, TrackingPreferences.MINUTES_PER_DAY_RANGE, {
+                    text =
+                        it
+                }) { minutes ->
+                    update { it.copy(streakMinutes = minutes) }
+                }
+            }
+            PreferenceCard {
                 SettingSwitch(
                     "reading indicator",
                     "A quiet indicator in the reader while tracking is active.",
@@ -149,7 +162,7 @@ private fun MinimumSessionSetting(
 }
 
 @Composable
-private fun PreferenceCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun PreferenceCard(content: @Composable ColumnScope.() -> Unit) {
     val c = LocalDeftColors.current
     Surface(shape = DeftShapes.card, color = c.surface, border = BorderStroke(1.dp, c.line), shadowElevation = 1.dp) {
         Column(
@@ -161,7 +174,7 @@ private fun PreferenceCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SettingSwitch(
+internal fun SettingSwitch(
     title: String,
     description: String,
     selected: Boolean,
@@ -225,7 +238,7 @@ private fun TimeoutSetting(
 }
 
 @Composable
-private fun DurationField(
+internal fun DurationField(
     setting: String,
     unit: String,
     text: String,
