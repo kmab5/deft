@@ -1,6 +1,6 @@
 # Deft documentation index
 
-M1–M5 are complete. M6 covers statistics and goals.
+M1–M5 are complete. M6 is in device review on `feat/m6-stats`. See the [M6 implementation plan](2026-11-30-m6-stats.md) and [0.6.0 device checks](m6-test-checklist.md).
 
 See the [0.4.5 implementation record](2026-11-25-m4-045-category-picker.md) and
 [M4 device checks](m4-test-checklist.md#045--create-categories-from-selected-books).

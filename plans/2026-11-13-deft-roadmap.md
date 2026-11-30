@@ -51,6 +51,7 @@
 **Acceptance:** highlights render on reopen at the same text; selecting text alone creates no persistent highlight. Colorless removes the visible highlight while retaining an explicitly saved note. Deleting the file keeps notes visible on the Notes screen.
 
 ## M6 — Stats, goals, year in review
+**Status:** Implemented for 0.6.0 device review on `feat/m6-stats`. [Plan](2026-11-30-m6-stats.md) · [device checklist](m6-test-checklist.md).
 **Spec:** §13, §14 (Stats).
 **Delivers:** pure-Kotlin stats calculators over sessions/read-throughs (timezone-correct per §13), per-book/category/author/series stats on their pages, overall Stats screen with range selector, heatmap, streaks, distributions, goals (yearly books, daily minutes), year in review (visual §11.7), personal bests and the remaining celebrations (visual §8.2–8.3).
 **Reader addition after speed metrics:** opt-in auto-scroll for reflowable books, using measured reading speed or a custom interval. Start/pause explicitly, pause on touch/selection, overlays, background and chapter/end boundaries as appropriate; automated motion never masquerades as human interaction or defeats idle/screen-off protection. Calibrate only from manual reading and expose a manual fallback when speed data is insufficient.

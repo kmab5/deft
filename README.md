@@ -13,6 +13,8 @@ Current version: **0.5.3**, build `v0.5.3-3` ([releases](https://github.com/kmab
 
 M5 adds persistent EPUB highlights/notes in both reading modes, global and per-book Notes, selection actions and Markdown sharing. See [the M5 checklist](plans/m5-test-checklist.md).
 
+M6 is in device review on `feat/m6-stats`. See the [0.6.0 device checklist](plans/m6-test-checklist.md).
+
 The remaining order is:
 
 | Milestone | Scope | Initial version |
