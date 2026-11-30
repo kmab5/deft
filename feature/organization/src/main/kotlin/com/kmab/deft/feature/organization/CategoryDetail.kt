@@ -169,7 +169,8 @@ private fun CategoryOverview(
         details.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = DeftTypography.body) }
         OrganizationProgress(category.stats, compactLegend = true)
         Text(
-            "${timeLabel(category.stats.activeSeconds)} read · book average ${ratingLabel(category.stats.averageRating)}",
+            "${timeLabel(category.stats.activeSeconds)} read · " +
+                "book average ${ratingLabel(category.stats.averageRating)}",
             style = DeftTypography.mono,
             color = LocalDeftColors.current.muted,
         )
