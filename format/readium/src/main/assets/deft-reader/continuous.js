@@ -25,6 +25,7 @@
   let suppliedCss = "";
   let pending = null;
   let lastAnchor = null;
+  let pendingStyleAnchor = null;
   let scheduled = false;
   let measurementScheduled = false;
   let disposed = false;
@@ -32,6 +33,52 @@
   let lastLocation = "";
   let restoring = false;
   let savedAnnotations = [];
+
+  let automatic = null;
+
+  function reportLocation(automated) {
+    const location = current();
+    if (!location) return;
+    const key = location.href + ":" + location.progression.toFixed(5);
+    if (key === lastLocation) return;
+    lastLocation = key;
+    bridge(automated ? "autoLocation" : "location", location.href, location.progression);
+  }
+
+  function pauseAutoScroll() {
+    if (!automatic) return;
+    cancelAnimationFrame(automatic.frame);
+    lastAnchor = captureAnchor();
+    reportLocation(true);
+    bridge("autoStopped", automatic.token);
+    automatic = null;
+  }
+
+  function startAutoScroll(seconds, token, chapterPositions = null) {
+    pauseAutoScroll();
+    const entry = entryAt(scrollY);
+    if (!(seconds > 0 && Number.isFinite(seconds)) || pending || !entry?.ready || selection(true) || document.hidden) {
+      bridge("autoStopped", token);
+      return;
+    }
+    const run = { token, frame: 0, previous: performance.now(), remainder: 0, reported: 0 };
+    automatic = run;
+    function advance(now) {
+      if (automatic !== run) return;
+      const boundary = Math.min(entry.section.offsetTop + entry.height,
+        document.documentElement.scrollHeight - innerHeight);
+      // Discard long frame gaps instead of catching up after a suspended WebView.
+      const unitHeight = chapterPositions > 0 ? entry.height / chapterPositions : innerHeight;
+      const distance = run.remainder + unitHeight * Math.min(now - run.previous, 100) / (seconds * 1000);
+      run.previous = now;
+      run.remainder = distance - Math.floor(distance);
+      if (distance >= 1) window.scrollTo(0, Math.min(boundary, scrollY + Math.floor(distance)));
+      if (scrollY >= boundary - 0.5 || !entry.ready) { pauseAutoScroll(); return; }
+      if (now - run.reported >= 1000) { reportLocation(true); run.reported = now; }
+      run.frame = requestAnimationFrame(advance);
+    }
+    run.frame = requestAnimationFrame(advance);
+  }
 
   function annotations(values) {
     savedAnnotations = Array.isArray(values) ? values : [];
@@ -162,9 +209,11 @@
     measurementScheduled = true;
     requestAnimationFrame(() => {
       measurementScheduled = false;
-      const anchor = lastAnchor || captureAnchor();
+      const anchor = pendingStyleAnchor || lastAnchor || captureAnchor();
+      pendingStyleAnchor = null;
       entries.filter(entry => entry.ready).forEach(measure);
       restoreAnchor(anchor);
+      lastAnchor = captureAnchor();
       if (pending?.entry.ready) applyPending();
       schedule();
     });
@@ -184,7 +233,7 @@
   }
 
   function configure(css) {
-    lastAnchor = captureAnchor();
+    pendingStyleAnchor = captureAnchor();
     suppliedCss = String(css || "");
     entries.forEach(applyCss);
     measureSoon();
@@ -194,9 +243,11 @@
     const doc = entry.frame.contentDocument;
     let down = null;
     doc.addEventListener("pointerdown", event => {
+      pauseAutoScroll();
       down = { x: event.clientX, y: event.clientY, at: performance.now() };
     }, true);
     doc.addEventListener("selectionchange", () => {
+      if (!entry.frame.contentWindow.getSelection()?.isCollapsed) pauseAutoScroll();
       selectionChangedAt = performance.now();
     });
     doc.addEventListener("click", event => {
@@ -352,6 +403,8 @@
   }
 
   function go(href, progression, fragment, quote, before, after, domRange, search = false) {
+    pauseAutoScroll();
+    pendingStyleAnchor = null;
     let target;
     try { target = new URL(href, publication); } catch (_) { bridge("error", String(href)); return; }
     const entry = entries.find(item => item.url.origin === target.origin && item.url.pathname === target.pathname && item.url.search === target.search);
@@ -382,14 +435,7 @@
       else unload(entry);
     }
     if (!pending && !restoring) {
-      const location = current();
-      if (location) {
-        const key = location.href + ":" + location.progression.toFixed(5);
-        if (key !== lastLocation) {
-          lastLocation = key;
-          bridge("location", location.href, location.progression);
-        }
-      }
+      if (!automatic) reportLocation(false);
       lastAnchor = captureAnchor();
     }
   }
@@ -398,10 +444,13 @@
     if (!scheduled && !disposed) { scheduled = true; requestAnimationFrame(update); }
   }
 
-  window.deftContinuous = { configure, go, current, selection, clearSelection, annotations };
+  window.deftContinuous = { configure, go, current, selection, clearSelection, annotations, startAutoScroll, pauseAutoScroll };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseAutoScroll(); });
+  window.addEventListener("pointerdown", pauseAutoScroll, true);
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", () => { measureSoon(); schedule(); });
   window.addEventListener("pagehide", () => {
+    pauseAutoScroll();
     disposed = true;
     entries.forEach(entry => entry.observer?.disconnect());
   });

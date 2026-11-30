@@ -61,6 +61,7 @@ class ReaderSettingsRepositoryTest {
                     fullScreen = false,
                     tapToTurn = false,
                     orientation = ReaderOrientation.LANDSCAPE,
+                    autoScrollSeconds = 75,
                 )
             try {
                 first.upsertTheme(custom)

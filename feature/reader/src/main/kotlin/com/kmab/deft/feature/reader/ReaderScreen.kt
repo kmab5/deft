@@ -93,7 +93,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.readium.r2.shared.util.Url
 
-private enum class ReaderSheet { CONTENTS, SETTINGS, SEARCH }
+private enum class ReaderSheet { CONTENTS, SETTINGS, SEARCH, AUTO_SCROLL }
 
 @Composable
 internal fun ReaderScreen(
@@ -180,7 +180,10 @@ internal fun ReaderScreen(
         dismissSheet = { dismissReaderSheet(model, annotations) { sheet = null } },
     )
 
-    SideEffect { navigator?.annotations(annotations.highlights) }
+    SideEffect {
+        pauseObscuredAutoScroll(navigator, tracking, overlays.open, state.rendered)
+        navigator?.annotations(annotations.highlights)
+    }
 
     ReaderTheme(theme) {
         CompositionLocalProvider(LocalDeftNoticeState provides notices) {
@@ -219,6 +222,8 @@ internal fun ReaderScreen(
                     }
                     ReaderChrome(
                         visible = chrome,
+                        showAutoScroll = session.supportsAutoScroll(preferences),
+                        onAutoScroll = { sheet = ReaderSheet.AUTO_SCROLL },
                         state = state.chromeState(),
                         positions = progressPositions,
                         showLocations = preferences.showPageNumber,
@@ -235,6 +240,7 @@ internal fun ReaderScreen(
                         onReturn = { model.interaction.returnPoint()?.let { navigator.go(it, remember = false) } },
                     )
                 }
+                AutoScrollPauseButton(navigator, Modifier.align(Alignment.BottomEnd))
                 if (state.loading) {
                     Column(
                         Modifier.align(Alignment.Center),
@@ -264,7 +270,11 @@ internal fun ReaderScreen(
                 )
                 DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
-            ReaderSheets(sheet, state, model, navigator, contentsState) {
+            ReaderSheets(sheet, state, model, navigator, contentsState, startAutoScroll = { pace ->
+                sheet = null
+                chrome = false
+                navigator?.startAutoScroll(pace)
+            }) {
                 model.search.cancel()
                 sheet = null
             }
@@ -287,6 +297,32 @@ internal fun ReaderScreen(
                 unavailable = { notices.show("This link could not be opened. Check that a browser is installed.") },
             )
         }
+    }
+}
+
+private fun ReaderSession.supportsAutoScroll(preferences: ReaderPreferences): Boolean = preferences.scroll && reflowable
+
+private fun pauseObscuredAutoScroll(
+    navigator: ReaderNavigator?,
+    tracking: ReaderTrackingState,
+    overlay: Boolean,
+    rendered: Boolean,
+) {
+    val unattended = tracking.idle || (tracking.active && !tracking.keepAwake)
+    val obscured = overlay || tracking.finishPrompt || !rendered
+    if (obscured || unattended) navigator?.pauseAutoScroll()
+}
+
+@Composable
+private fun AutoScrollPauseButton(
+    navigator: ReaderNavigator?,
+    modifier: Modifier,
+) {
+    if (navigator?.autoScrolling == true) {
+        FilledTonalButton(
+            onClick = navigator::pauseAutoScroll,
+            modifier = modifier.navigationBarsPadding().padding(16.dp),
+        ) { Text("Pause auto-scroll") }
     }
 }
 
@@ -461,6 +497,8 @@ internal fun ReaderChrome(
     onProgress: (Float) -> Unit,
     onReturn: () -> Unit,
     onSearch: () -> Unit = {},
+    showAutoScroll: Boolean = false,
+    onAutoScroll: () -> Unit = {},
     positions: List<org.readium.r2.shared.publication.Locator> = emptyList(),
     showLocations: Boolean = false,
     onInteraction: () -> Unit = {},
@@ -529,6 +567,9 @@ internal fun ReaderChrome(
                         bottom = 4.dp,
                     ),
                 ) {
+                    if (showAutoScroll) {
+                        TextButton(onClick = onAutoScroll, enabled = state.rendered) { Text("Auto-scroll") }
+                    }
                     if (state.canReturn) {
                         TextButton(onClick = {
                             onInteraction()
@@ -658,6 +699,7 @@ private fun ReaderSheets(
     model: ReaderViewModel,
     navigator: ReaderNavigator?,
     contentsState: ReaderContentsState,
+    startAutoScroll: (AutoScrollPace) -> Unit,
     dismiss: () -> Unit,
 ) {
     if (sheet == null) return
@@ -667,6 +709,12 @@ private fun ReaderSheets(
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         when (sheet) {
+            ReaderSheet.AUTO_SCROLL -> {
+                val session = state.session ?: return@ModalBottomSheet
+                val href = state.locator?.href
+                val positions = remember(session, href) { session.positions.count { it.href == href } }
+                ReaderAutoScrollPanel(model, session.bookId, positions, startAutoScroll)
+            }
             ReaderSheet.SEARCH -> {
                 val search by model.search.state.collectAsStateWithLifecycle()
                 val advanced by model.advancedSearch.collectAsStateWithLifecycle()

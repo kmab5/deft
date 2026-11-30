@@ -62,21 +62,26 @@ internal class ReaderInteraction(
     fun location(
         token: Long,
         locator: Locator,
+        automatic: Boolean = false,
     ) {
         val current = state.value
         val session = current.session
         if (token != generation || session == null) return
         state.update { it.copy(locator = locator) }
+        if (automatic) navigation.cancelInput()
         val motion = navigation.arrived(locator, SystemClock.elapsedRealtime())
-        if (current.rendered) {
-            if (current.locator != locator) writer.save(session.bookId, locator.toPosition())
-            if (visible) {
-                when (motion) {
-                    ReadingMotion.PAGE -> events.emit(ReaderEvent.PageTurn(session.bookId, locator.toPosition()))
-                    ReadingMotion.SCROLL -> events.emit(ReaderEvent.ScrollStep(session.bookId, locator.toPosition()))
-                    null -> events.emit(ReaderEvent.Location(session.bookId, locator.toPosition()))
+        if (!current.rendered) return
+        val position = locator.toPosition()
+        if (current.locator != locator) writer.save(session.bookId, position)
+        if (visible) {
+            val event =
+                when {
+                    automatic -> ReaderEvent.AutoLocation(session.bookId, position)
+                    motion == ReadingMotion.PAGE -> ReaderEvent.PageTurn(session.bookId, position)
+                    motion == ReadingMotion.SCROLL -> ReaderEvent.ScrollStep(session.bookId, position)
+                    else -> ReaderEvent.Location(session.bookId, position)
                 }
-            }
+            events.emit(event)
         }
     }
 
@@ -85,14 +90,22 @@ internal class ReaderInteraction(
     fun preferencesChanged() = navigation.cancelInput()
 
     fun beforeJump() {
+        announceJump()
         navigation.jumpFrom(state.value.locator)
         state.update { it.copy(canReturn = navigation.returnPoint != null) }
     }
 
     fun returnPoint(): Locator? =
         navigation.takeReturnPoint().also {
+            if (it != null) announceJump()
             state.update { it.copy(canReturn = navigation.returnPoint != null) }
         }
+
+    private fun announceJump() {
+        val current = state.value
+        val book = current.session ?: return
+        current.locator?.let { events.emit(ReaderEvent.Jump(book.bookId, it.toPosition())) }
+    }
 
     fun selection(locator: Locator) {
         if (visible && state.value.rendered) {

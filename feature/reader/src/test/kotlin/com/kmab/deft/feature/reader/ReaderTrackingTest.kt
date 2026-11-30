@@ -119,6 +119,50 @@ class ReaderTrackingTest {
             assertEquals(1, saved.sumOf { it.pagesTurned })
         }
 
+    @Test fun automaticMotionDoesNotKeepTheSessionAliveOrTrainTheNextManualPage() =
+        runBlocking {
+            settings.update { it.copy(reflowableIdleMinutes = 1) }
+            tracking.prepare(book)
+            tracking.accept(ReaderEvent.Visibility(book, position, true))
+            elapsed = 40_000
+            tracking.accept(ReaderEvent.AutoLocation(book, position))
+            elapsed = 50_000
+            tracking.accept(ReaderEvent.ScrollStep(book, position))
+            elapsed = 90_000
+            tracking.accept(ReaderEvent.ScrollStep(book, position))
+            tracking.accept(ReaderEvent.Visibility(book, position, false))
+            tracking.prepare(other)
+            val sessions = reads.get(book).sessions
+            assertEquals(50L, sessions.single { it.pagesTurned == 0 }.activeSeconds)
+            assertEquals(40L, sessions.single { it.pagesTurned == 2 }.activeSeconds)
+            tracking.accept(ReaderEvent.Visibility(other, position, true))
+            elapsed = 155_000
+            tracking.accept(ReaderEvent.AutoLocation(other, position))
+            withTimeout(5_000) { tracking.state.first { it.idle } }
+            tracking.prepare(book)
+            assertEquals(0L, reads.get(other).activeSeconds)
+        }
+
+    @Test fun explicitSeekDoesNotTrainManualSpeedAcrossSkippedChapters() =
+        runBlocking {
+            tracking.prepare(book)
+            tracking.accept(ReaderEvent.Visibility(book, position, true))
+            val next = position.copy(position = 21)
+            elapsed = 40_000
+            tracking.accept(ReaderEvent.ScrollStep(book, next))
+            tracking.accept(ReaderEvent.Jump(book, next))
+            val destination = position.copy(position = 200)
+            tracking.accept(ReaderEvent.Location(book, destination))
+            elapsed = 41_000
+            tracking.accept(ReaderEvent.ScrollStep(book, destination.copy(position = 201)))
+            elapsed = 90_000
+            tracking.accept(ReaderEvent.Visibility(book, destination.copy(position = 201), false))
+            tracking.prepare(other)
+            val manual = reads.get(book).sessions.filter { it.pagesTurned > 0 }
+            assertEquals(2, manual.size)
+            assertEquals(listOf(1, 1), manual.map { it.endPosition!! - it.startPosition!! })
+        }
+
     @Test fun wakeAfterReaderHiddenCannotRestartTracking() =
         runBlocking {
             tracking.prepare(book)

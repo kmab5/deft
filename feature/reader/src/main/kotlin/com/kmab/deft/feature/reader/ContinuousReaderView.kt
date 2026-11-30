@@ -27,6 +27,7 @@ import org.readium.r2.shared.util.Url
 import kotlin.coroutines.resume
 
 /** A vertical viewport over isolated, virtualized chapter documents with original publication locators. */
+@Suppress("TooManyFunctions") // The host exposes commands and lifecycle operations for one WebView.
 internal class ContinuousReaderView(
     private val activity: FragmentActivity,
     private val session: ReaderSession,
@@ -129,6 +130,19 @@ internal class ContinuousReaderView(
         )
     }
 
+    fun autoScroll(
+        pace: AutoScrollPace?,
+        token: Int,
+    ) {
+        if (pace == null) {
+            script("deftContinuous.pauseAutoScroll();")
+        } else if (ready && !destroyed) {
+            script("deftContinuous.startAutoScroll(${pace.seconds},$token,${pace.chapterPositions});")
+        } else {
+            callbacks.onAutoStopped(token)
+        }
+    }
+
     fun annotations(values: List<HighlightEntity>) {
         annotations = values
         if (ready) script("deftContinuous.annotations(${continuousAnnotations(values)});")
@@ -214,6 +228,27 @@ internal class ContinuousReaderView(
         @JavascriptInterface fun location(
             href: String,
             progression: Double,
+        ) = reportLocation(href, progression, automatic = false)
+
+        @JavascriptInterface fun autoLocation(
+            href: String,
+            progression: Double,
+        ) = reportLocation(href, progression, automatic = true)
+
+        @JavascriptInterface fun autoStopped(token: Int) =
+            activity.runOnUiThread {
+                if (!destroyed) {
+                    callbacks
+                        .onAutoStopped(
+                            token,
+                        )
+                }
+            }
+
+        private fun reportLocation(
+            href: String,
+            progression: Double,
+            automatic: Boolean,
         ) {
             activity.runOnUiThread {
                 if (!ready || destroyed) return@runOnUiThread
@@ -222,7 +257,7 @@ internal class ContinuousReaderView(
                     if (point.href.toString() != expected.href.toString().substringBefore('#')) return@runOnUiThread
                     awaitingRestore = null
                 }
-                callbacks.onLocation(point)
+                if (automatic) callbacks.onAutoLocation(point) else callbacks.onLocation(point)
             }
         }
 
@@ -260,6 +295,8 @@ internal class ContinuousReaderView(
 
 internal data class ContinuousReaderCallbacks(
     val onLocation: (Locator) -> Unit,
+    val onAutoLocation: (Locator) -> Unit,
+    val onAutoStopped: (Int) -> Unit,
     val onTap: () -> Unit,
     val onImage: (Url) -> Unit,
     val onLink: (String) -> Unit,

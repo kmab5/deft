@@ -84,7 +84,7 @@ async function main() {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', {width: 393, height: 700, deviceScaleFactor: 1, mobile: false});
-  await send('Page.addScriptToEvaluateOnNewDocument', {source: `if(location.pathname==='/__deft_continuous/index.html'){window.calls=[];window.DeftContinuous=Object.fromEntries(['location','tap','image','link','error','annotation'].map(name=>[name,(...args)=>calls.push([name,...args])]))}`});
+  await send('Page.addScriptToEvaluateOnNewDocument', {source: `if(location.pathname==='/__deft_continuous/index.html'){window.calls=[];window.DeftContinuous=Object.fromEntries(['location','tap','image','link','error','annotation','autoLocation','autoStopped'].map(name=>[name,(...args)=>calls.push([name,...args])]))}`});
   await send('Fetch.enable', {patterns: [{urlPattern: '*'}]});
   await send('Page.navigate', {url: 'https://readium_package/__deft_continuous/index.html'});
   await until('!!window.deftContinuous && !!document.querySelector("iframe")?.contentDocument?.getElementById("deft-continuous-style")', 'first XHTML frame ready');
@@ -147,6 +147,8 @@ async function main() {
     selected.removeAllRanges(); selected.addRange(range); return result;
   })()`);
   assert.notDeepEqual(adjustedSample.domRange, sample.domRange, 'Moving a handle changes the sampled range');
+  await evaluate('deftContinuous.startAutoScroll(1,4)');
+  assert.ok(await evaluate('calls.some(c=>c[0]==="autoStopped" && c[1]===4)'), 'existing selection blocks auto-scroll');
   const crossParagraph = await evaluate(`(()=>{
     const frame=[...document.querySelectorAll('iframe')].find(f=>f.src.endsWith('/10.xhtml'));
     const doc=frame.contentDocument;
@@ -214,9 +216,29 @@ async function main() {
   await until('deftContinuous.current()?.href === "OPS/chapters/29.xhtml" && calls.some(c=>c[0]==="location" && c[1]==="OPS/chapters/29.xhtml")', 'last chapter end reports actual clamped position');
   await pause(250);
   assert.equal(await evaluate('deftContinuous.current().progression'), 1, 'True publication end reports 100 percent');
+  await evaluate('deftContinuous.startAutoScroll(1,5)');
+  await until('calls.some(c=>c[0]==="autoStopped" && c[1]===5)', 'book end pauses automatically');
   assert.ok(await evaluate('document.querySelectorAll("iframe").length') <= 4, 'Chapter windows remain bounded after distant jumps');
   await evaluate('deftContinuous.go("unknown.xhtml",0,null)');
   assert.ok(await evaluate('calls.some(c=>c[0]==="error"&&c[1]==="unknown.xhtml")'), 'Unknown jumps report a recoverable error');
+  await evaluate('deftContinuous.go("OPS/chapters/0.xhtml",0,null)');
+  await until('deftContinuous.current()?.href === "OPS/chapters/0.xhtml" && document.querySelector("iframe")?.contentDocument?.getElementById("deft-continuous-style")', 'initial chapter reloaded for auto-scroll');
+  await pause(900);
+  await evaluate('calls.length=0;deftContinuous.startAutoScroll(1,1)');
+  await until('scrollY > 35', 'explicit auto-scroll advances');
+  await evaluate('document.querySelector("iframe").contentDocument.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))');
+  const stoppedAt = await evaluate('scrollY');
+  await pause(200);
+  assert.equal(await evaluate('scrollY'), stoppedAt, 'touch pauses auto-scroll');
+  assert.ok(await evaluate('calls.some(c=>c[0]==="autoLocation") && calls.some(c=>c[0]==="autoStopped" && c[1]===1)'), 'automated movement is tagged separately');
+  await evaluate('deftContinuous.startAutoScroll(1,3,10000)');
+  await pause(250);
+  await evaluate('deftContinuous.pauseAutoScroll()');
+  assert.ok(Math.abs(await evaluate('scrollY') - stoppedAt) <= 1, 'measured pace uses chapter height per publication position');
+  assert.ok(await evaluate('calls.some(c=>c[0]==="autoStopped" && c[1]===3)'), 'explicit pause acknowledged');
+  await evaluate('window.scrollTo(0,document.querySelectorAll("section")[1].offsetTop-20);deftContinuous.startAutoScroll(1,2)');
+  await until('calls.some(c=>c[0]==="autoStopped" && c[1]===2)', 'chapter boundary pauses');
+  assert.ok(await evaluate('Math.abs(scrollY-document.querySelectorAll("section")[1].offsetTop)<=2'), 'stop at chapter boundary');
   assert.equal(errors.length, 0, JSON.stringify(errors));
   console.log('PASS continuous XHTML: shared viewport, wheel boundary, CSS/image URLs, script sandbox, quote jump, reflow anchor, selection, end clamp, bounded frames.');
 }

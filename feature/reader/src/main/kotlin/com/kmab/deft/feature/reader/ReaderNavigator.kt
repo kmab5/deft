@@ -6,6 +6,9 @@ import android.animation.ValueAnimator
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.kmab.deft.core.database.entity.HighlightEntity
@@ -30,6 +33,8 @@ internal data class ReaderMediaActions(
     val external: (String) -> Unit = {},
 )
 
+// Keeps navigator commands on the same host across paged and continuous renderers.
+@Suppress("TooManyFunctions")
 internal class ReaderNavigator(
     private val activity: FragmentActivity,
     private val model: ReaderViewModel,
@@ -48,9 +53,27 @@ internal class ReaderNavigator(
     private var preferences = ReaderPreferences()
     private var theme: ReaderTheme? = null
     private val onSelectionStarted: (Locator) -> Unit = { locator ->
+        pauseAutoScroll()
         activity.window.decorView.performDeftHaptic(DeftHaptic.SELECTION)
         model.interaction.selection(locator)
     }
+    private var autoToken = 0
+    var autoScrolling by mutableStateOf(false)
+        private set
+
+    fun startAutoScroll(pace: AutoScrollPace) {
+        val view = continuous ?: return
+        if (!activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        autoScrolling = true
+        view.autoScroll(pace, ++autoToken)
+    }
+
+    fun pauseAutoScroll() {
+        if (!autoScrolling) return
+        autoScrolling = false
+        continuous?.autoScroll(null, autoToken)
+    }
+
     val handlesSwipes: Boolean
         get() =
             !preferences.scroll && !pagedAnnotations.hasToolbar
@@ -144,6 +167,7 @@ internal class ReaderNavigator(
     }
 
     fun turn(forward: Boolean) {
+        pauseAutoScroll()
         pagedAnnotations.pendingRange = null
         pagedAnnotations.clearSearch()
         continuous?.let {
@@ -160,6 +184,7 @@ internal class ReaderNavigator(
     fun swipe(offset: Float) = turnPhysical(right = offset < 0)
 
     val onSelectionTouch: (Boolean) -> Unit = { down ->
+        if (down) pauseAutoScroll()
         pagedAnnotations.selectionTouch(down)
         continuous?.selectionTouch(down)
     }
@@ -222,6 +247,7 @@ internal class ReaderNavigator(
     }
 
     fun detach() {
+        pauseAutoScroll()
         pagedAnnotations.close()
         collection?.cancel()
         collection = null
@@ -257,6 +283,8 @@ internal class ReaderNavigator(
                 callbacks =
                     ContinuousReaderCallbacks(
                         onLocation = { model.interaction.rendered(token, it) },
+                        onAutoLocation = { model.interaction.location(token, it, automatic = true) },
+                        onAutoStopped = { if (autoToken == it) autoScrolling = false },
                         onTap = toggleChrome,
                         onImage = mediaActions.image,
                         onLink = { href ->
