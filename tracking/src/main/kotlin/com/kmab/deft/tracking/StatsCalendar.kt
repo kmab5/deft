@@ -11,6 +11,8 @@ internal const val SECONDS_PER_HOUR = 3600
 internal const val SECONDS_PER_MINUTE = 60
 
 // A navigation or an automated locator update alone is not a manual reading sample.
+internal val ReadingSession.isMeasured: Boolean get() = pagesTurned > 0 && startPosition != null && endPosition != null
+
 internal val ReadingSession.manualPages: Int get() {
     if (pagesTurned == 0) return 0
     val first = startPosition ?: return 0
@@ -24,7 +26,7 @@ internal fun measuredRate(
 ): Double? = if (pages > 0 && seconds > 0) pages.toDouble() * SECONDS_PER_HOUR / seconds else null
 
 internal fun List<ReadingSession>.rate(): Double? {
-    val measured = filter { it.manualPages > 0 }
+    val measured = filter { it.isMeasured }
     return measuredRate(measured.sumOf { it.manualPages }, measured.sumOf { it.activeSeconds })
 }
 

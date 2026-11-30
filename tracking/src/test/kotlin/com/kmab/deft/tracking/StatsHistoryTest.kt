@@ -80,7 +80,7 @@ class StatsHistoryTest {
         assertEquals(4500L, stats.activeSeconds)
         assertEquals(60, stats.pages)
         assertEquals(48.0, stats.pagesPerHour!!, 0.001)
-        assertEquals(2, stats.currentStreak)
+        assertEquals(3, stats.currentStreak)
         assertEquals(0, history.summary(jan1, jan2.plusDays(2), 1).currentStreak)
         assertEquals(1, history.summary(jan1, jan2, 40).longestStreak)
     }
@@ -134,6 +134,16 @@ class StatsHistoryTest {
         assertNull(stats.records.fastestPagesPerHour)
         assertEquals(923L, shortHistory.book(1).estimatedSecondsLeft)
         assertEquals(true, history.goals(jan2, null, 30).dailyGoalMet)
+    }
+
+    @Test fun finishUsesRecordedOffsetAndManualBacktrackingCountsTowardMeasuredTime() {
+        val nearMidnight = Instant.parse("2025-01-01T01:00:00Z")
+        val finish = reads.first().copy(endedAt = nearMidnight, endZoneOffsetSeconds = -14400)
+        val backwards = manual.copy(id = "back", startPosition = 61, endPosition = 1)
+        val sample = StatsHistory(books, listOf(finish), listOf(manual, backwards), ZoneOffset.UTC)
+        assertEquals(mapOf(jan1.minusDays(1) to 1), sample.summary(null, jan2).finishesByDate)
+        assertEquals(30.0, sample.overallPagesPerHour!!, 0.001)
+        assertEquals(30.0, sample.summary(null, jan2).pagesPerHour!!, 0.001)
     }
 
     @Test fun emptyAndUnmeasuredHistory() {

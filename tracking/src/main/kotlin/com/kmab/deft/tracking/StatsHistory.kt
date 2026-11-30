@@ -18,7 +18,7 @@ class StatsHistory(
     val books: List<StatsBook>,
     readThroughs: List<ReadThrough>,
     sessions: List<ReadingSession>,
-    private val fallbackZone: ZoneId = ZoneId.systemDefault(),
+    private val fallbackZone: ZoneId = ZoneOffset.UTC,
 ) {
     private val byId = books.associateBy { it.id }
     val readThroughs = readThroughs.filter { it.bookId in byId }
@@ -44,8 +44,7 @@ class StatsHistory(
 
     private fun endDate(read: ReadThrough): LocalDate? {
         val end = read.endedAt ?: return null
-        val latest = byRead[read.id].orEmpty().filter { it.startedAt <= end }.maxByOrNull { it.startedAt }
-        val zone = latest?.let { ZoneOffset.ofTotalSeconds(it.zoneOffsetSeconds) } ?: fallbackZone
+        val zone = read.endZoneOffsetSeconds?.let(ZoneOffset::ofTotalSeconds) ?: fallbackZone
         return end.atZone(zone).toLocalDate()
     }
 
@@ -107,19 +106,26 @@ class StatsHistory(
         val finished = closed.filter { it.first.outcome == ReadThroughOutcome.FINISHED }
         val abandoned = closed.count { it.first.outcome == ReadThroughOutcome.ABANDONED }
         val days = activity.sumByKey({ it.date }, { it.seconds })
-        val streak = streaks(days, end, streakMinutes)
+        val (rangeCurrent, longest) = streaks(days, end, streakMinutes)
+        val current =
+            if (start == null) {
+                rangeCurrent
+            } else {
+                val allDays = slices.filter { it.date <= end }.sumByKey({ it.date }, { it.seconds })
+                streaks(allDays, end, streakMinutes).first
+            }
         val bookIds = activity.mapTo(mutableSetOf()) { it.session.bookId }
         closed.mapTo(bookIds) { it.first.bookId }
         val represented = books.filter { it.id in bookIds }
         val pages = activity.sumOf { it.pages }
-        val records = records(activity, finished, days, streak.second)
+        val records = records(activity, finished, days, longest)
         return StatsSummary(
             days.values.sum(),
             finished.size,
             pages,
-            streak.first,
-            streak.second,
-            measuredRate(pages, activity.filter { it.session.manualPages > 0 }.sumOf { it.seconds }),
+            current,
+            longest,
+            measuredRate(pages, activity.filter { it.session.isMeasured }.sumOf { it.seconds }),
             (finished.size + abandoned).takeIf { it > 0 }?.let { abandoned.toDouble() / it },
             days,
             finished.groupingBy { it.second }.eachCount(),

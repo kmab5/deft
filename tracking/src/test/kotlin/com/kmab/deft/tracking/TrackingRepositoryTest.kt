@@ -101,6 +101,23 @@ class TrackingRepositoryTest {
             )
         }
 
+    @Test fun editingStartPreservesOriginalFinishOffsetAcrossTravel() =
+        runBlocking {
+            val original = java.util.TimeZone.getDefault()
+            try {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Pacific/Honolulu"))
+                val finished = reads.setState(book, BookState.FINISHED, now)!!
+                assertEquals(-36000, finished.endZoneOffsetSeconds)
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo"))
+                reads.editDates(finished.id, now.minusSeconds(60), now)
+                val edited = reads.get(book).latest!!
+                assertEquals(-36000, edited.endZoneOffsetSeconds)
+                assertEquals(now, edited.endedAt)
+            } finally {
+                java.util.TimeZone.setDefault(original)
+            }
+        }
+
     @After fun close() = db.close()
 
     private fun session(

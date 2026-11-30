@@ -15,6 +15,7 @@ data class ReadThrough(
     val endedAt: Instant?,
     val outcome: ReadThroughOutcome,
     val finishPromptShown: Boolean = false,
+    val endZoneOffsetSeconds: Int? = null,
 )
 
 /** Cumulative session values. A checkpoint contains only observed, confirmed reading time. */
