@@ -15,6 +15,19 @@ import com.kmab.deft.core.designsystem.popDestination
 import com.kmab.deft.core.designsystem.rememberDestinationBack
 import com.kmab.deft.feature.notes.NotesPane
 
+private val bookArguments =
+    listOf(
+        navArgument("bookId") { type = NavType.LongType },
+        navArgument("visitStart") {
+            type = NavType.LongType
+            defaultValue = -1L
+        },
+        navArgument("celebrate") {
+            type = NavType.BoolType
+            defaultValue = false
+        },
+    )
+
 fun NavGraphBuilder.bookGraph(
     navController: NavController,
     onRead: (Long) -> Unit,
@@ -22,18 +35,7 @@ fun NavGraphBuilder.bookGraph(
 ) {
     composable(
         "book/{bookId}?celebrate={celebrate}&visitStart={visitStart}",
-        arguments =
-            listOf(
-                navArgument("bookId") { type = NavType.LongType },
-                navArgument("visitStart") {
-                    type = NavType.LongType
-                    defaultValue = -1L
-                },
-                navArgument("celebrate") {
-                    type = NavType.BoolType
-                    defaultValue = false
-                },
-            ),
+        arguments = bookArguments,
     ) { entry ->
         val onBack = rememberDestinationBack(navController, entry)
         val viewModel: BookDetailViewModel = hiltViewModel()
