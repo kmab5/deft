@@ -70,6 +70,9 @@ internal fun BookDetailBody(
     tracking: com.kmab.deft.core.model.BookTrackingSnapshot,
     actions: BookTrackingActions,
     organization: BookOrganizationLinks? = null,
+    metrics: com.kmab.deft.tracking.BookStats?,
+    personalRecord: String,
+    clearRecord: () -> Unit,
     onRead: () -> Unit,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -83,11 +86,22 @@ internal fun BookDetailBody(
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            if (personalRecord.isNotEmpty()) {
+                Surface(onClick = clearRecord, color = LocalDeftColors.current.accent, shape = DeftShapes.card) {
+                    Text(
+                        "personal best · $personalRecord",
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        style = DeftTypography.mono,
+                        color = LocalDeftColors.current.onAccent,
+                    )
+                }
+            }
             BookIdentityPanel(details, busy, organization?.openAuthor, onRead)
             if (organization != null && !details.book.ignored) {
                 BookOrganizationPanels(details.book.id, organization.openCategory, organization.openBook)
             }
             BookTrackingCards(tracking, busy, actions)
+            metrics?.let { BookStatistics(it) }
             BookDescription(details.book.description)
             BookEdition(details)
             BookFiles(details.files)
@@ -312,7 +326,7 @@ private fun BookFiles(files: List<BookFileEntity>) {
 }
 
 @Composable
-private fun DetailSection(
+internal fun DetailSection(
     title: String,
     icon: ImageVector,
     content: @Composable ColumnScope.() -> Unit,

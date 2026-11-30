@@ -15,6 +15,14 @@ class TrackingDatesTest {
         assertTrue(finish.isAfter(now.minusSeconds(3600)))
     }
 
+    @Test fun dateEditorKeepsTheRecordedFinishOffsetAfterTravel() {
+        val end = Instant.parse("2026-11-29T23:30:00Z")
+        val offset = 10800.recordedZone()
+        assertEquals("2026-11-30", end.localDate(offset))
+        assertEquals(end, dateInstant("2026-11-30", end, offset))
+        assertEquals(end.minusSeconds(86400), dateInstant("2026-11-29", end, offset))
+    }
+
     @Test fun historicalEditRetainsLocalTime() {
         val original = Instant.parse("2026-11-20T14:20:30Z")
         val result = dateInstant("2026-11-12", original).atZone(ZoneId.systemDefault())

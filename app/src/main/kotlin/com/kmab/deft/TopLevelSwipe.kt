@@ -6,7 +6,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
-internal val topLevelRoutes = listOf("books", "categories", "authors", "notes")
+internal val topLevelRoutes = listOf("books", "categories", "authors", "notes", "stats")
 
 internal fun topLevelSwipeTarget(
     current: Int,

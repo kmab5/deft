@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 class SmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun launchesFourWorkingDestinations() {
+    @Test fun launchesFiveWorkingDestinations() {
         compose.onNodeWithTag("books_screen").assertIsDisplayed()
         compose.onNodeWithText("categories").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("new category").fetchSemanticsNodes().size == 1 }
@@ -45,7 +45,9 @@ class SmokeTest {
         compose.onNodeWithTag("main_pages").performTouchInput { swipeLeft() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("search notes").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("main_pages").performTouchInput { swipeLeft() }
-        compose.onNodeWithText("search notes").assertIsDisplayed()
+        compose.onNodeWithTag("stats_screen").assertIsDisplayed()
+        compose.onNodeWithTag("main_pages").performTouchInput { swipeRight() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("search notes").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("main_pages").performTouchInput { swipeRight() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("find authors").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("main_pages").performTouchInput { swipeRight() }

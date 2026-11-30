@@ -41,12 +41,15 @@ import com.kmab.deft.core.designsystem.DeftTopBar
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.LocalDeftNoticeState
 import com.kmab.deft.core.designsystem.rememberDeftNoticeState
+import com.kmab.deft.feature.book.ReadingReturn
 import com.kmab.deft.feature.book.bookGraph
 import com.kmab.deft.feature.library.ScanDetailsSheet
 import com.kmab.deft.feature.library.libraryGraph
 import com.kmab.deft.feature.notes.NotesPane
 import com.kmab.deft.feature.organization.organizationGraph
+import com.kmab.deft.feature.reader.ReadingVisit
 import com.kmab.deft.feature.settings.settingsGraph
+import com.kmab.deft.feature.stats.StatsScreen
 import com.kmab.deft.library.scanner.ScanDetails
 import com.kmab.deft.library.scanner.ScanReport
 import com.kmab.deft.library.scanner.ScanReportStore
@@ -67,6 +70,9 @@ internal fun DeftApp(
     onOpenNote: (Long, String) -> Unit,
     completedBook: Long? = null,
     onCompletionHandled: () -> Unit = {},
+    returnedVisit: ReadingVisit? = null,
+    onReturnHandled: () -> Unit = {},
+    completedVisitStart: Long? = null,
 ) {
     val notices = rememberDeftNoticeState()
     val scan by observer.status.collectAsStateWithLifecycle(ScanStatus())
@@ -106,7 +112,7 @@ internal fun DeftApp(
                 val navController = rememberNavController()
                 LaunchedEffect(completedBook) {
                     completedBook?.let {
-                        navController.navigate("book/$it?celebrate=true") {
+                        navController.navigate("book/$it?celebrate=true&visitStart=${completedVisitStart ?: -1L}") {
                             popUpTo("books") { inclusive = false }
                             launchSingleTop = true
                         }
@@ -119,6 +125,14 @@ internal fun DeftApp(
                     }
                 }
                 DeftNavigation(navController, openDetails, onRead, onOpenNote, scan.isFinished || scan.report != null) {
+                    returnedVisit?.let { visit ->
+                        ReadingReturn(visit.bookId, visit.startedAt, onReturnHandled, { record ->
+                            if (navController.currentBackStackEntry?.arguments?.getLong("bookId") != visit.bookId) {
+                                navController.navigate("book/${visit.bookId}") { launchSingleTop = true }
+                            }
+                            navController.currentBackStackEntry?.savedStateHandle?.set("personalRecord", record)
+                        })
+                    }
                     DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter), paused = selectedReport != null)
                 }
             }
@@ -175,6 +189,17 @@ private fun DeftNavigation(
                 bookGraph(navController, onRead, onOpenNote)
                 organizationGraph(navController, openDetails, hasScanDetails)
                 settingsGraph(navController, onScanDetails = openDetails)
+                composable("stats") {
+                    Column(Modifier.fillMaxSize().testTag("stats_screen")) {
+                        DeftTopBar("stats", actions = {
+                            DeftScreenMenu(
+                                { navController.navigate("settings") },
+                                openDetails.takeIf { hasScanDetails },
+                            )
+                        })
+                        StatsScreen(onOpenGoals = { navController.navigate("settings/goals") })
+                    }
+                }
                 composable("notes") {
                     Column(Modifier.fillMaxSize()) {
                         DeftTopBar("notes", actions = {

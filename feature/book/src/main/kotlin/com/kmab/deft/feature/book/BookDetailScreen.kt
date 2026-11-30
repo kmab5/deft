@@ -51,6 +51,8 @@ fun BookDetailScreen(
     organization: BookOrganizationLinks? = null,
     annotationCount: Int? = null,
     notes: (@Composable (Modifier) -> Unit)? = null,
+    personalRecord: String = "",
+    clearRecord: () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     val notices = LocalDeftNoticeState.current
@@ -119,6 +121,9 @@ fun BookDetailScreen(
                             .BookTrackingSnapshot(state.details.book.id),
                         actions,
                         organization,
+                        state.metrics,
+                        personalRecord,
+                        clearRecord,
                     ) {
                         val reason = readBlockReason(state.details)
                         if (reason == null) onRead() else notices?.show(reason)

@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -26,6 +27,8 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 @Suppress("TooManyFunctions") // Android lifecycle, window and key callbacks belong to their Activity host.
 class ReaderActivity : FragmentActivity() {
+    @javax.inject.Inject lateinit var launcher: ReaderLauncher
+
     private val model: ReaderViewModel by viewModels()
     internal var navigator: ReaderNavigator? = null
     private val volumeKeys =
@@ -39,7 +42,10 @@ class ReaderActivity : FragmentActivity() {
                 context: Context?,
                 intent: Intent?,
             ) {
-                if (intent?.action == Intent.ACTION_SCREEN_OFF) model.interaction.visibility(false)
+                if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                    navigator?.pauseAutoScroll()
+                    model.interaction.visibility(false)
+                }
             }
         }
 
@@ -73,10 +79,18 @@ class ReaderActivity : FragmentActivity() {
         if (!isFinishing && model.state.value.completedBookId == null) {
             window.decorView.performDeftHaptic(DeftHaptic.BACK)
         }
+        if (!isFinishing) {
+            val book = intent.getLongExtra(ReaderLauncher.BOOK_ID, -1L)
+            val finished = model.state.value.completedBookId != null
+            model.interaction.visibility(false)
+            val onSaved = launcher.onClosing(book, finished)
+            model.afterPendingTracking { runOnUiThread { onSaved() } }
+        }
         super.finish()
     }
 
     override fun onPause() {
+        navigator?.pauseAutoScroll()
         model.interaction.visibility(false)
         resetWindow()
         super.onPause()
@@ -121,6 +135,11 @@ class ReaderActivity : FragmentActivity() {
                 hide(WindowInsetsCompat.Type.systemBars())
             }
         }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) navigator?.pauseAutoScroll()
+        return super.dispatchTouchEvent(event)
     }
 
     override fun onKeyDown(

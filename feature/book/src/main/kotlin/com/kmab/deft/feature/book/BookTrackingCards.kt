@@ -159,7 +159,9 @@ internal fun BookTrackingCards(
         }
         "dates" ->
             selected?.let { attempt ->
-                TrackingDates(attempt.startedAt, attempt.endedAt, { sheet = null }) { start, end ->
+                TrackingDates(attempt.startedAt, attempt.endedAt, {
+                    sheet = null
+                }, attempt.endZoneOffsetSeconds.recordedZone()) { start, end ->
                     actions.editDates(attempt.id, start, end)
                     sheet = null
                 }
@@ -329,7 +331,9 @@ private fun ReadingHistoryCard(
                         Text(state.label, style = DeftTypography.title)
                     }
                     Text(
-                        "${attempt.startedAt.localDate()} — ${attempt.endedAt?.localDate() ?: "ongoing"}",
+                        "${attempt.startedAt.localDate()} — ${attempt.endedAt?.localDate(
+                            attempt.endZoneOffsetSeconds.recordedZone(),
+                        ) ?: "ongoing"}",
                         style = DeftTypography.mono,
                         color = c.muted,
                     )

@@ -21,10 +21,14 @@ fun NavGraphBuilder.bookGraph(
     onOpenNote: (Long, String) -> Unit,
 ) {
     composable(
-        "book/{bookId}?celebrate={celebrate}",
+        "book/{bookId}?celebrate={celebrate}&visitStart={visitStart}",
         arguments =
             listOf(
                 navArgument("bookId") { type = NavType.LongType },
+                navArgument("visitStart") {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                },
                 navArgument("celebrate") {
                     type = NavType.BoolType
                     defaultValue = false
@@ -48,6 +52,7 @@ fun NavGraphBuilder.bookGraph(
             }
         }
         val bookId = requireNotNull(entry.arguments).getLong("bookId")
+        val record by entry.savedStateHandle.getStateFlow("personalRecord", "").collectAsStateWithLifecycle()
         NotesPane(onOpenNote, bookId) { count, pane ->
             BookDetailScreen(
                 state,
@@ -68,6 +73,8 @@ fun NavGraphBuilder.bookGraph(
                 ),
                 annotationCount = count,
                 notes = pane,
+                personalRecord = record,
+                clearRecord = { entry.savedStateHandle["personalRecord"] = "" },
             )
         }
         BookCompletion(state, viewModel)
@@ -83,12 +90,30 @@ private fun BookCompletion(
     val snapshot = state.tracking
     if (state.celebrate && details != null && snapshot != null) {
         val attempt = snapshot.latest
-        val start = attempt?.startedAt?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()
-        val end = attempt?.endedAt?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()
-        val days =
-            if (start != null &&
-                end != null
+        if (attempt?.outcome != com.kmab.deft.core.model.ReadThroughOutcome.FINISHED) return
+        val moment by androidx.compose.runtime.produceState<com.kmab.deft.feature.celebrate.FinishMoment?>(
+            null,
+            attempt.id,
+        ) {
+            value =
+                milestoneOr(
+                    com.kmab.deft.feature.celebrate
+                        .FinishMoment(),
+                ) { viewModel.finishMoment(attempt) }
+        }
+        val result = moment ?: return
+        val notices = LocalDeftNoticeState.current
+        LaunchedEffect(attempt.id, result) {
+            if ((!state.celebrations || !android.animation.ValueAnimator.areAnimatorsEnabled()) &&
+                result.subtitle != null
             ) {
+                notices?.show("${result.headline} ${result.subtitle}", DeftNoticeKind.Success)
+            }
+        }
+        val start = attempt.startedAt.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val end = attempt.endedAt?.atZone(attempt.endZoneOffsetSeconds.recordedZone())?.toLocalDate()
+        val days =
+            if (end != null) {
                 (
                     java.time.temporal.ChronoUnit.DAYS
                         .between(start, end) + 1
@@ -111,6 +136,7 @@ private fun BookCompletion(
             viewModel::dismissCelebration,
             coverPath = details.book.coverOverridePath ?: details.book.coverPath,
             busy = state.busy,
+            moment = result,
         )
     }
 }
