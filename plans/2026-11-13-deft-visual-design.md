@@ -135,7 +135,7 @@ Offered, in this order: **original** (the book's own fonts, i.e. publisher defau
 | **Dialogs** | `surface`, 8dp corners, title lowercase `section`, body in sentence case. |
 | **Snackbar** | `text` on `surface2`, 4dp corners, `accent` action. |
 | **Stats tile** | `surface`, 8dp corners, eyebrow in `monoSmall` `muted` lowercase, value in `statLarge`, delta in `mono` (`finished` colour if up, `muted` if down; never red). |
-| **Personal-best strip** | Full-width 32dp band, `accent` fill, `onAccent` `mono` text: "personal best · fastest finish". |
+| **Personal-best strip** | A bordered surface groups the records under one heading. Use a purple trophy, readable record names and achieved values; the book-page notice includes a dismiss button. |
 | **Continue card** | Top of books: `surface` card with the cover (48×72), "continue" eyebrow, title, a `mono` line "43% · 2h 10m left", and a 2dp purple bar. Tap opens the reader at the saved position. |
 
 ## 8. Celebrations
@@ -273,10 +273,10 @@ List rows: name (Space Grotesk 500), `mono` "7 books · 5 finished", mini progre
 Filter chips (book, colour, type). Each entry: a 3dp left rule in the highlight colour, the passage in the reader's default font, 13sp italic, the note in Space Grotesk 13sp, book title + location in `monoSmall`. Highlight colours: purple, green, amber, and a neutral `line2` grey (so they don't clash with state colours, they show only as a soft 24% fill in the reader).
 
 ### 11.6 stats
-A range selector (week · month · year · all · custom) as filter chips. Tiles: time read, books finished, current streak, pages. Heatmap: a 7-row calendar grid, cells 12dp with 3dp gaps, `surface2` empty, purple at four intensities (25/50/75/100%). Charts: flat bars (2dp corners), no gridlines apart from one baseline in `line`, values in `mono` on tap. Personal bests listed with the purple marker. "year in review" entry card at the bottom.
+Keep the current date range readable and provide a single range picker for week, month, year, all time and custom dates. Give the calendar the width of the screen. Group reading totals, goals and personal records by purpose. Pair distribution labels with values so sparse or single-format data is readable on a phone.
 
 ### 11.7 year in review
-Vertical full-bleed pages, one stat each, swiped like a story: the big number in Space Mono 700 at 56sp, a caption in Space Grotesk, top covers. Transitions follow §9. Under celebrations-off it's a plain scroll.
+The year selector stays visible above a continuous, vertically scrollable recap. Group time, books and pages together, followed by top-rated covers, longest book, most-read author and reading rhythm. On wide screens the reading totals and books share a row. A year change crossfades between digests when celebrations and system animation are enabled. Empty years show a single message beside the year controls.
 
 ### 11.8 reader
 Content full-bleed. A tap in the centre reveals two bars, coloured from the reader theme and fading over `medium`:
@@ -286,7 +286,7 @@ Content full-bleed. A tap in the centre reveals two bars, coloured from the read
 **All reading settings live behind that one button** (as in Lithium): a single sheet with three tabs and a sliding 2dp indicator:
 - **text:** font row (each name in its own font; "original" first), size a−/a+, line spacing −/+, margins s/m/l, alignment left/justify, hyphenation.
 - **theme:** theme swatches (light, sepia, dark, black, + custom), brightness slider, "use system brightness", "follow system day/night".
-- **page:** paged/scroll, page turn none/slide, status line, volume keys turn pages, keep screen on.
+- **page:** paged/scroll, page turn none/slide, automatic reading control (lower right while enabled), status line, volume keys turn pages, keep screen on.
 
 Every change previews live behind the sheet. Status line (optional): clock · chapter % · battery, in Space Mono 9.5sp at 55% text opacity.
 
