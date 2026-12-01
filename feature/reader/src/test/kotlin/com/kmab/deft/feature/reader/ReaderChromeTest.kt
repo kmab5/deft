@@ -87,7 +87,10 @@ class ReaderChromeTest {
             output.path,
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
-        compose.onNode(hasSetTextAction()).performTextReplacement("301")
+        compose.onNode(hasSetTextAction()).performTextReplacement("3600")
+        compose.onNodeWithText("Start turning pages").performClick()
+        assertEquals(AutoScrollPace(3600.0), started)
+        compose.onNode(hasSetTextAction()).performTextReplacement("3601")
         compose.onNodeWithText("Start turning pages").assertIsNotEnabled()
         compose.onNodeWithText("Measured pace").performClick()
         compose.onNodeWithText("Start turning pages").performClick()
@@ -128,7 +131,9 @@ class ReaderChromeTest {
                         returns++
                         state.value = state.value.copy(canReturn = false)
                     },
-                )
+                ) {
+                    ReaderPlaybackButton(available = true, chrome = true, scroll = true, active = true) {}
+                }
             }
         }
         listOf("Close reader", "Contents and bookmarks", "Add bookmark", "Reading settings", "Book progress").forEach {

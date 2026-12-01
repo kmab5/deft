@@ -70,7 +70,7 @@ data class ReaderPreferences(
     }
 
     companion object {
-        val AUTO_SCROLL_RANGE = 1..300
+        val AUTO_SCROLL_RANGE = 1..3_600
         const val MIN_FONT_SIZE = 0.5
         const val MAX_FONT_SIZE = 3.0
         const val MIN_LINE_HEIGHT = 1.0

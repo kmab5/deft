@@ -65,7 +65,7 @@ internal fun ReaderAutoScrollPanel(
                 onValueChange = { interval = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(if (preferences.scroll) "Seconds per screen" else "Seconds per page") },
-                supportingText = { Text("1–300 seconds") },
+                supportingText = { Text("1–${ReaderPreferences.AUTO_SCROLL_RANGE.last} seconds (up to 1 hour)") },
                 isError = interval.isNotEmpty() && custom == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
