@@ -5,6 +5,32 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 object DatabaseMigrations {
     @Suppress("MagicNumber")
+    val FROM_10_TO_11 =
+        object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reading_sessions ADD COLUMN manualPositionDelta INTEGER")
+            }
+        }
+
+    @Suppress("MagicNumber")
+    val FROM_9_TO_10 =
+        object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE read_throughs ADD COLUMN endZoneOffsetSeconds INTEGER")
+                db.execSQL(
+                    """
+                    UPDATE read_throughs SET endZoneOffsetSeconds = COALESCE((
+                        SELECT s.zoneOffsetSeconds FROM reading_sessions s
+                        WHERE s.readThroughId = read_throughs.id AND s.startedAt <= read_throughs.endedAt
+                              AND s.browsing = 0
+                        ORDER BY s.startedAt DESC, s.id DESC LIMIT 1
+                    ), 0) WHERE endedAt IS NOT NULL
+                    """.trimIndent(),
+                )
+            }
+        }
+
+    @Suppress("MagicNumber")
     val FROM_8_TO_9 =
         object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {

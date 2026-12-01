@@ -168,6 +168,7 @@ private fun CategoryOverview(
         }
         details.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = DeftTypography.body) }
         OrganizationProgress(category.stats, compactLegend = true)
+        OrganizationReadingMetrics(category.stats)
         HorizontalDivider(color = LocalDeftColors.current.line)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             CategoryRatingSummary(category, { action("rating") }, Modifier.weight(1f))

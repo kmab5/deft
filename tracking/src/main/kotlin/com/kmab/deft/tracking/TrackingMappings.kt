@@ -9,7 +9,8 @@ import com.kmab.deft.core.model.ReadingSession
 
 internal fun BookEntity.assessment() = BookAssessment(rating, favorite, review)
 
-internal fun ReadThroughEntity.model() = ReadThrough(id, bookId, startedAt, endedAt, outcome, finishPromptShown)
+internal fun ReadThroughEntity.model() =
+    ReadThrough(id, bookId, startedAt, endedAt, outcome, finishPromptShown, endZoneOffsetSeconds)
 
 internal fun ReadingSessionEntity.model() =
     ReadingSession(
@@ -30,6 +31,7 @@ internal fun ReadingSessionEntity.model() =
         zoneOffsetSeconds,
         finalized,
         minimumSessionSeconds,
+        manualPositionDelta,
     )
 
 internal fun ReadingSession.entity() =
@@ -51,4 +53,5 @@ internal fun ReadingSession.entity() =
         zoneOffsetSeconds,
         finalized,
         minimumSessionSeconds,
+        manualPositionDelta,
     )

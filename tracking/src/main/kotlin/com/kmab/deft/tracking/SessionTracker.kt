@@ -42,6 +42,7 @@ class SessionTracker(
         var checkpoint: Long,
         var end: ReadingPosition,
         var pages: Int = 0,
+        var manualPositionDelta: Int = 0,
         var confirmedThrough: Long = started,
     ) {
         fun isIdle(
@@ -106,11 +107,18 @@ class SessionTracker(
     ): List<ReadingSession> {
         if (context == null) return emptyList()
         val ended = expire()
+        val previousPosition = current?.end?.position
         position(position)
         if (current == null) start()
         current?.let {
             it.lastInteraction = clock.elapsedMillis()
-            if (activity == ReadingActivity.PAGE || activity == ReadingActivity.SCROLL) it.pages++
+            if (activity == ReadingActivity.PAGE || activity == ReadingActivity.SCROLL) {
+                it.pages++
+                val nextPosition = position.position
+                if (previousPosition != null && nextPosition != null) {
+                    it.manualPositionDelta += nextPosition - previousPosition
+                }
+            }
         }
         return ended + checkpoint()
     }
@@ -183,6 +191,7 @@ class SessionTracker(
             endProgression = session.end.totalProgression,
             endPosition = session.end.position,
             pagesTurned = session.pages,
+            manualPositionDelta = session.manualPositionDelta,
             finalized = finalized,
         )
     }

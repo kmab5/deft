@@ -30,6 +30,7 @@ import com.kmab.deft.core.designsystem.performDeftHaptic
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -38,10 +39,11 @@ internal fun TrackingDates(
     initialStart: Instant,
     initialEnd: Instant?,
     dismiss: () -> Unit,
+    endZone: ZoneId = ZoneId.systemDefault(),
     save: (Instant, Instant?) -> Unit,
 ) {
     var start by rememberSaveable { mutableStateOf(initialStart.localDate()) }
-    var end by rememberSaveable { mutableStateOf(initialEnd?.localDate()) }
+    var end by rememberSaveable { mutableStateOf(initialEnd?.localDate(endZone)) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     var invalidRange by rememberSaveable { mutableStateOf(false) }
     TrackingSheet("edit dates", dismiss) {
@@ -55,13 +57,10 @@ internal fun TrackingDates(
             )
         }
         DeftButton("save date", {
-            val endDay = end?.let(LocalDate::parse)
-            invalidRange = endDay?.isBefore(LocalDate.parse(start)) == true
-            if (!invalidRange) {
-                val from = dateInstant(start, initialStart)
-                val to = initialEnd?.let { dateInstant(checkNotNull(end), it).coerceAtLeast(from) }
-                save(from, to)
-            }
+            val from = dateInstant(start, initialStart)
+            val to = initialEnd?.let { dateInstant(checkNotNull(end), it, endZone) }
+            invalidRange = to?.isBefore(from) == true && start != end
+            if (!invalidRange) save(from, to?.coerceAtLeast(from))
         }, icon = DeftActionIcons.Check)
     }
     picking?.let { field ->
@@ -142,13 +141,14 @@ internal fun CalendarDialog(
 internal fun dateInstant(
     text: String,
     original: Instant,
-): Instant {
-    val zone = ZoneId.systemDefault()
-    return LocalDate
+    zone: ZoneId = ZoneId.systemDefault(),
+): Instant =
+    LocalDate
         .parse(text)
         .atTime(original.atZone(zone).toLocalTime())
         .atZone(zone)
         .toInstant()
-}
 
-internal fun Instant.localDate(): String = atZone(ZoneId.systemDefault()).toLocalDate().toString()
+internal fun Int?.recordedZone(): ZoneId = this?.let(ZoneOffset::ofTotalSeconds) ?: ZoneId.systemDefault()
+
+internal fun Instant.localDate(zone: ZoneId = ZoneId.systemDefault()): String = atZone(zone).toLocalDate().toString()

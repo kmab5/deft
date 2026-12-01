@@ -24,8 +24,12 @@ class HighlightsMigrationTest {
             val database =
                 Room
                     .databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(DatabaseMigrations.FROM_7_TO_8, DatabaseMigrations.FROM_8_TO_9)
-                    .build()
+                    .addMigrations(
+                        DatabaseMigrations.FROM_7_TO_8,
+                        DatabaseMigrations.FROM_8_TO_9,
+                        DatabaseMigrations.FROM_9_TO_10,
+                        DatabaseMigrations.FROM_10_TO_11,
+                    ).build()
             try {
                 val sqlite = database.openHelper.writableDatabase
 
@@ -58,8 +62,11 @@ class HighlightsMigrationTest {
             val db =
                 Room
                     .databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(DatabaseMigrations.FROM_8_TO_9)
-                    .build()
+                    .addMigrations(
+                        DatabaseMigrations.FROM_8_TO_9,
+                        DatabaseMigrations.FROM_9_TO_10,
+                        DatabaseMigrations.FROM_10_TO_11,
+                    ).build()
             try {
                 db.openHelper.writableDatabase.query("SELECT text, underline FROM highlights").use { cursor ->
                     check(cursor.moveToFirst())

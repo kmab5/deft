@@ -2,6 +2,7 @@ package com.kmab.deft.feature.book
 
 import android.text.Html
 import android.text.format.Formatter
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -33,8 +34,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,6 +59,7 @@ import com.kmab.deft.core.designsystem.DeftShapes
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.GeneratedCover
 import com.kmab.deft.core.designsystem.LocalDeftColors
+import com.kmab.deft.core.designsystem.PersonalBestStrip
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.designsystem.icons.DeftIcons
 import com.kmab.deft.core.designsystem.privateCoverFile
@@ -70,6 +75,9 @@ internal fun BookDetailBody(
     tracking: com.kmab.deft.core.model.BookTrackingSnapshot,
     actions: BookTrackingActions,
     organization: BookOrganizationLinks? = null,
+    metrics: com.kmab.deft.tracking.BookStats?,
+    personalRecord: List<String>,
+    clearRecord: () -> Unit,
     onRead: () -> Unit,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -83,11 +91,19 @@ internal fun BookDetailBody(
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            var displayedRecord by remember(details.book.id) { mutableStateOf(personalRecord) }
+            LaunchedEffect(personalRecord) {
+                if (personalRecord.isNotEmpty()) displayedRecord = personalRecord
+            }
+            AnimatedVisibility(personalRecord.isNotEmpty()) {
+                PersonalBestStrip(displayedRecord, onDismiss = clearRecord)
+            }
             BookIdentityPanel(details, busy, organization?.openAuthor, onRead)
             if (organization != null && !details.book.ignored) {
                 BookOrganizationPanels(details.book.id, organization.openCategory, organization.openBook)
             }
             BookTrackingCards(tracking, busy, actions)
+            metrics?.let { BookStatistics(it) }
             BookDescription(details.book.description)
             BookEdition(details)
             BookFiles(details.files)
@@ -312,7 +328,7 @@ private fun BookFiles(files: List<BookFileEntity>) {
 }
 
 @Composable
-private fun DetailSection(
+internal fun DetailSection(
     title: String,
     icon: ImageVector,
     content: @Composable ColumnScope.() -> Unit,

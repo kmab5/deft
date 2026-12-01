@@ -1,11 +1,11 @@
 # Deft documentation index
 
-M1–M5 are complete. M6 covers statistics and goals.
+M1–M6 are complete. M7 data exchange is next. See the [M6 implementation plan](2026-11-30-m6-stats.md) and [accepted M6 checklist](m6-test-checklist.md).
 
 See the [0.4.5 implementation record](2026-11-25-m4-045-category-picker.md) and
 [M4 device checks](m4-test-checklist.md#045--create-categories-from-selected-books).
 Version tags publish permanent-key APKs through GitHub Actions; the handover tag
-is `v0.5.3-3`. Earlier checklist results remain historical, not new device validation.
+is `v0.6.4-1`. Earlier checklist results remain historical, not new device validation.
 
 M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test-checklist.md). Accepted with a final underline color correction.
 
@@ -23,7 +23,6 @@ M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test
 
 | Milestone | Initial version | Scope |
 |---|---|---|
-| M6 | 0.6.0 | Statistics, goals, year in review and optional auto-scroll |
 | M7 | 0.7.0 | Edition matching, CSV/JSON exports and local backup/restore |
 | M8 | 0.8.0 | PDF, CBZ and DjVu readers |
 | M9 | 0.9.0 | TXT, FB2 and MOBI/AZW/AZW3 conversion |
@@ -44,6 +43,7 @@ Detailed plans for M6–M10 are written before their implementation.
 | M3 | [Tracking](2026-11-20-m3-reading-tracking.md) | [Checklist](m3-test-checklist.md) | [0.3.3 follow-up](2026-11-21-m3-033-validation.md) |
 | M4 | [Organization](2026-11-21-m4-organization.md) | [Accepted checklist](m4-test-checklist.md) | [0.4.2 device-review build](2026-11-22-m4-042-validation.md), [0.4.3-2 CI release](https://github.com/kmab5/deft/actions/runs/45057412923), and [0.4.5 additions/CI repair](2026-11-25-m4-045-category-picker.md) |
 | M5 | [Notes](2026-11-25-m5-notes.md) | [Accepted checklist](m5-test-checklist.md) | [0.5.3 release](https://github.com/kmab5/deft/releases/tag/v0.5.3-3) |
+| M6 | [Stats and goals](2026-11-30-m6-stats.md) | [Accepted checklist](m6-test-checklist.md) | [0.6.4 release](https://github.com/kmab5/deft/releases/tag/v0.6.4-1) |
 
 Dated implementation, feedback and validation documents are historical records.
 Their old branch status, unchecked implementation tasks and original milestone

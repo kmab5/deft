@@ -37,6 +37,7 @@ fun SettingsHomeScreen(
     onTracking: () -> Unit = {},
     onAppearance: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onGoals: () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     Scaffold(containerColor = colors.bg, contentColor = colors.text, topBar = {
@@ -62,6 +63,8 @@ fun SettingsHomeScreen(
                         DeftActionIcons.History,
                         onTracking,
                     )
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
+                    SettingsCategory("goals", "Yearly books and daily reading time.", DeftIcons.Stats, onGoals)
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
                     SettingsCategory("appearance", "App theme and celebrations.", DeftActionIcons.Palette, onAppearance)
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)

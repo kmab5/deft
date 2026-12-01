@@ -1,7 +1,11 @@
 package com.kmab.deft.core.datastore
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.kmab.deft.core.model.StatGroup
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewDetail
+import com.kmab.deft.core.model.YearReviewMetric
+import com.kmab.deft.core.model.YearReviewStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,14 +33,33 @@ class TrackingSettingsRepositoryTest {
             val repository = TrackingSettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { file })
             assertEquals(TrackingPreferences(), repository.preferences.first())
             assertEquals(30, repository.preferences.first().minimumSessionSeconds)
-            val changed = TrackingPreferences(null, 60, true, false, minimumSessionSeconds = 300)
+            val changed =
+                TrackingPreferences(null, 60, true, false, minimumSessionSeconds = 300).copy(
+                    yearReviewStyle =
+                        YearReviewStyle(
+                            YearReviewMetric.PAGES,
+                            books = false,
+                            rhythm = false,
+                            hiddenMetrics = setOf(YearReviewMetric.BOOKS),
+                            hiddenDetails = setOf(YearReviewDetail.AUTHOR),
+                            compact = true,
+                        ),
+                    annualBookGoal = 40,
+                    dailyMinutesGoal = 20,
+                    streakMinutes = 5,
+                )
             repository.update { changed }
+            repository.resetStats(setOf(StatGroup.TIME), 123L)
+            repository.resetStats(setOf(StatGroup.STREAKS), 456L)
             scope.coroutineContext.job.cancelAndJoin()
             val reopenedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             try {
                 val reopened =
                     TrackingSettingsRepository(PreferenceDataStoreFactory.create(scope = reopenedScope) { file })
-                assertEquals(changed, reopened.preferences.first())
+                assertEquals(
+                    changed.copy(statsResetAt = mapOf(StatGroup.TIME to 123L, StatGroup.STREAKS to 456L)),
+                    reopened.preferences.first(),
+                )
             } finally {
                 reopenedScope.coroutineContext.job.cancelAndJoin()
             }

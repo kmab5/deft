@@ -65,6 +65,7 @@ import com.kmab.deft.core.designsystem.DeftShapes
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.GeneratedCover
 import com.kmab.deft.core.designsystem.LocalDeftColors
+import com.kmab.deft.core.designsystem.PersonalBestStrip
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.designsystem.performDeftHaptic
 import java.io.File
@@ -91,6 +92,7 @@ fun FinishCelebration(
     animationsEnabled: Boolean = ValueAnimator.areAnimatorsEnabled(),
     coverPath: String? = null,
     busy: Boolean = false,
+    moment: FinishMoment = FinishMoment(),
 ) {
     var phase by rememberSaveable(bookId) {
         mutableStateOf(
@@ -152,10 +154,10 @@ fun FinishCelebration(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     val rise = fraction(t, 500f, 1000f)
-                    CelebrationCover(
-                        title,
-                        author,
-                        coverPath,
+                    MilestoneArt(
+                        moment,
+                        FinishCover(title, author, coverPath),
+                        rise,
                         Modifier
                             .width(
                                 if (compactCover) {
@@ -173,7 +175,7 @@ fun FinishCelebration(
                             },
                     )
                     Text(
-                        "finished.",
+                        moment.headline,
                         style = DeftTypography.celebrate,
                         color = Ink,
                         modifier =
@@ -183,6 +185,7 @@ fun FinishCelebration(
                                     (1 - alpha) * 18.dp.toPx()
                             },
                     )
+                    moment.subtitle?.let { Text(it, style = DeftTypography.title, color = Ink) }
                     val count = fraction(t, 1000f, 1900f)
                     FinishCounters(
                         (activeSeconds * count).toLong(),
@@ -226,6 +229,8 @@ fun FinishCelebration(
                     IconButton(onDismiss) { Icon(DeftActionIcons.Close, "close popup") }
                 }
                 Text(title, style = DeftTypography.body)
+                moment.details.forEach { Text(it, style = DeftTypography.mono, color = c.accentText) }
+                PersonalBestStrip(moment.records, animate = enabled && animationsEnabled)
                 Text("how was it?", style = DeftTypography.title)
                 AssessmentControls(rating, favorite, onRating, onFavorite, !busy)
                 DeftButton("done", onDismiss, Modifier.fillMaxWidth(), icon = DeftActionIcons.Check)
@@ -265,7 +270,7 @@ private fun FinishCounters(
 }
 
 @Composable
-private fun CelebrationCover(
+internal fun CelebrationCover(
     title: String,
     author: String,
     path: String?,

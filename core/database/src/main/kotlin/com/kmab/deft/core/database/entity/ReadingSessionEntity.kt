@@ -43,4 +43,5 @@ data class ReadingSessionEntity(
     val zoneOffsetSeconds: Int,
     val finalized: Boolean,
     @ColumnInfo(defaultValue = "60") val minimumSessionSeconds: Int,
+    val manualPositionDelta: Int? = null,
 )

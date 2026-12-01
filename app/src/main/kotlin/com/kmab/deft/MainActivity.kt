@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 }
                 val completedBook by readerLauncher.pendingCompletion.collectAsStateWithLifecycle()
+                val returned by readerLauncher.returnedVisit.collectAsStateWithLifecycle()
                 DeftApp(
                     scanStatus,
                     scanReports,
@@ -75,6 +76,9 @@ class MainActivity : ComponentActivity() {
                     readerLauncher::openAt,
                     completedBook,
                     readerLauncher::acknowledgeCompletion,
+                    returned,
+                    readerLauncher::acknowledgeReturn,
+                    readerLauncher.completionVisitStart,
                 )
             }
         }

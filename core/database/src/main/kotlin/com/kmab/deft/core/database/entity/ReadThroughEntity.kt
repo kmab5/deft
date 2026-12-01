@@ -26,4 +26,5 @@ data class ReadThroughEntity(
     val endedAt: Instant? = null,
     val outcome: ReadThroughOutcome = ReadThroughOutcome.IN_PROGRESS,
     val finishPromptShown: Boolean = false,
+    val endZoneOffsetSeconds: Int? = null,
 )

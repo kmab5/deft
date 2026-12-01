@@ -21,6 +21,7 @@ import com.kmab.deft.format.readium.OpenedEpub
 import com.kmab.deft.format.readium.ReaderOpenException
 import com.kmab.deft.library.notes.NotesRepository
 import com.kmab.deft.library.scanner.BookRepository
+import com.kmab.deft.tracking.StatsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -46,7 +47,9 @@ internal data class ReaderSession(
     val fonts: List<ReaderFont>,
     val positions: List<Locator>,
     val initialLocator: Locator?,
-)
+) {
+    val reflowable: Boolean get() = opened.publication.metadata.layout != org.readium.r2.shared.publication.Layout.FIXED
+}
 
 internal data class ReaderState(
     val loading: Boolean = true,
@@ -70,7 +73,7 @@ internal class ReaderViewModel
     constructor(
         @ApplicationContext private val context: Context,
         private val books: BookRepository,
-        settings: ReaderSettingsRepository,
+        private val settings: ReaderSettingsRepository,
         librarySettings: LibrarySettingsRepository,
         private val fonts: ReaderFontRepository,
         private val writer: ReaderPositionWriter,
@@ -79,6 +82,7 @@ internal class ReaderViewModel
         trackingSettings: TrackingSettingsRepository,
         private val launcher: ReaderLauncher,
         notes: NotesRepository,
+        private val stats: StatsRepository,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(ReaderState())
         val state = mutableState.asStateFlow()
@@ -152,6 +156,16 @@ internal class ReaderViewModel
                 }
             }
         }
+
+        fun afterPendingTracking(action: () -> Unit) = tracking.afterPending(action)
+
+        fun measuredPace(bookId: Long) =
+            stats.observe().map { history -> history.book(bookId).pagesPerHour ?: history.overallPagesPerHour }
+
+        fun saveAutoScrollPace(
+            measured: Boolean,
+            seconds: Int,
+        ) = action { settings.update { it.copy(autoScrollMeasured = measured, autoScrollSeconds = seconds) } }
 
         fun chooseReading(choice: ReaderOpenChoice) {
             if (state.value.choosing) return

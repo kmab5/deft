@@ -31,9 +31,13 @@ data class ReaderPreferences(
     val fullScreen: Boolean = true,
     val tapToTurn: Boolean = true,
     val orientation: ReaderOrientation = ReaderOrientation.SYSTEM,
+    val autoScrollEnabled: Boolean = false,
+    val autoScrollMeasured: Boolean = false,
+    val autoScrollSeconds: Int = 30,
 ) {
     fun normalized(): ReaderPreferences =
         copy(
+            autoScrollSeconds = autoScrollSeconds.coerceIn(AUTO_SCROLL_RANGE),
             fontFamily = fontFamily.trim().take(MAX_FONT_NAME).ifBlank { "Literata" },
             fontSize = if (fontSize.isFinite()) fontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE) else 1.0,
             lineHeight =
@@ -66,6 +70,7 @@ data class ReaderPreferences(
     }
 
     companion object {
+        val AUTO_SCROLL_RANGE = 1..3_600
         const val MIN_FONT_SIZE = 0.5
         const val MAX_FONT_SIZE = 3.0
         const val MIN_LINE_HEIGHT = 1.0

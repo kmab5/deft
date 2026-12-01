@@ -14,6 +14,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kmab.deft.core.designsystem.DeftTheme
+import com.kmab.deft.core.model.StatGroup
 import com.kmab.deft.core.model.TrackingPreferences
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,6 +36,26 @@ class TrackingSettingsTest {
     @get:Rule val compose = createComposeRule()
 
     @After fun resetScale() = RuntimeEnvironment.setFontScale(1f)
+
+    @Test fun resetRequiresExplicitSelectionAndConfirmation() {
+        var received = emptySet<StatGroup>()
+        compose.setContent {
+            DeftTheme {
+                TrackingSettingsContent(TrackingPreferences(), {}, {}, { groups ->
+                    received = groups
+                    true
+                })
+            }
+        }
+        compose.onNodeWithText("Reset statistics").performScrollTo().performClick()
+        compose.onNodeWithText("Select all").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(received.isEmpty())
+        compose.onNodeWithText("Reset statistics").performScrollTo().performClick()
+        compose.onNodeWithText("Reading streaks").performClick()
+        compose.onNodeWithText("Reset selected").performClick()
+        compose.runOnIdle { assertEquals(setOf(StatGroup.STREAKS), received) }
+    }
 
     @Test fun validatesWholeMinutesAndCanTurnIdleOff() {
         val preferences = mutableStateOf(TrackingPreferences())

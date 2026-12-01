@@ -81,6 +81,8 @@ internal class ReaderTracking(
     private var preferences = TrackingPreferences()
     private var bookId: Long? = null
     private var readThroughId: Long? = null
+    private var unmeasuredInterval = false
+    private var awaitingJumpFrom: ReadingPosition? = null
     private var browsing = false
     private var gated = false
     private var qualificationNeeded = false
@@ -138,6 +140,8 @@ internal class ReaderTracking(
             preferences = settings.preferences.first()
             bookId = id
             readThroughId = snapshot.latest?.id
+            unmeasuredInterval = false
+            awaitingJumpFrom = null
             browsing = false
             gated = requiresReadingChoice(snapshot.state)
             qualificationNeeded = snapshot.state == BookState.PAUSED || snapshot.state == BookState.NOT_STARTED
@@ -171,10 +175,11 @@ internal class ReaderTracking(
         enqueue {
             if (event.bookId != bookId || gated) return@enqueue
             if (event is ReaderEvent.Visibility) {
+                if (!event.visible) unmeasuredInterval = false
                 readerVisible = event.visible
                 if (!readerVisible) awaitingEndPrompt = false
             }
-            event.position?.let { position = it }
+            updateTrackingPosition(event)
             val writes =
                 when (event) {
                     is ReaderEvent.Visibility -> trackVisibility(event)
@@ -182,6 +187,12 @@ internal class ReaderTracking(
                     is ReaderEvent.ScrollStep -> tracker.interact(event.position, ReadingActivity.SCROLL)
                     is ReaderEvent.Selection -> tracker.interact(event.position, ReadingActivity.SELECTION)
                     is ReaderEvent.Resume -> resumeReading(event)
+                    is ReaderEvent.Jump -> beginJump(event)
+                    is ReaderEvent.AutoLocation -> {
+                        unmeasuredInterval = readerVisible
+                        tracker.position(event.position)
+                        emptyList()
+                    }
                     is ReaderEvent.Location -> {
                         tracker.position(event.position)
                         emptyList()
@@ -190,6 +201,33 @@ internal class ReaderTracking(
             save(writes)
             maybePrompt()
         }
+
+    private suspend fun beginJump(event: ReaderEvent.Jump): List<ReadingSession> {
+        unmeasuredInterval = true
+        awaitingJumpFrom = event.position
+        if (!readerVisible || !tracker.active) return emptyList()
+        save(tracker.hide())
+        return show(event.bookId, event.position)
+    }
+
+    private suspend fun updateTrackingPosition(event: ReaderEvent) {
+        val previous = position
+        val arrival = event.position
+        if (arrival != null) position = arrival
+        if (unmeasuredInterval && event.isManualReading() && readerVisible) {
+            // Navigation and automatic motion can cover arbitrarily many positions.
+            // Split again only on real input, so a boundary pause cannot restart an idle clock.
+            unmeasuredInterval = false
+            save(tracker.hide())
+            save(show(event.bookId, previous ?: checkNotNull(arrival)))
+        }
+        // The first locator at the destination can arrive on the next gesture after closing the TOC.
+        val origin = awaitingJumpFrom
+        if (origin != null && arrival != null && origin.isDifferentPosition(arrival)) {
+            tracker.position(arrival)
+            awaitingJumpFrom = null
+        }
+    }
 
     private fun trackVisibility(event: ReaderEvent.Visibility): List<ReadingSession> =
         if (event.visible && !state.value.finishPrompt) {
@@ -317,6 +355,8 @@ internal class ReaderTracking(
         errors.tryEmit(message)
     }
 
+    internal fun afterPending(action: () -> Unit) = enqueue { action() }
+
     private fun enqueue(action: suspend () -> Unit) {
         check(queue.trySend(Work(now(), action)).isSuccess)
     }
@@ -364,6 +404,13 @@ internal data class ReadingTime(
         }
     }
 }
+
+private fun ReadingPosition.isDifferentPosition(other: ReadingPosition): Boolean =
+    if (position != null && other.position != null) position != other.position else locatorJson != other.locatorJson
+
+private fun ReaderEvent.isManualReading(): Boolean =
+    this is ReaderEvent.PageTurn || this is ReaderEvent.ScrollStep || this is ReaderEvent.Selection ||
+        this is ReaderEvent.Resume
 
 private class EventClock : TrackingClock {
     var time = ReadingTime.now()

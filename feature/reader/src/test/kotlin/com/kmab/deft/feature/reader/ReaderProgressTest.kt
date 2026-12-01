@@ -31,6 +31,15 @@ class ReaderProgressTest {
         assertEquals("0%", progressLabel(0f, emptyList(), true))
     }
 
+    @Test fun remainingTimeUsesLiveProgressAndOmitsUnavailableEstimates() {
+        assertEquals("2h 30m left", remainingTimeLabel(0.5f, 100, 20.0))
+        assertEquals("30m left", remainingTimeLabel(0.5f, 10, 10.0))
+        assertEquals("<1m left", remainingTimeLabel(0.999f, 10, 10.0))
+        assertEquals("0m left", remainingTimeLabel(1f, 10, 10.0))
+        assertEquals(null, remainingTimeLabel(0.5f, 100, null))
+        assertEquals(null, remainingTimeLabel(0.5f, 0, 20.0))
+    }
+
     @Test fun unnamedLocationsUseTheChapterNameInsteadOfSpineSectionNumbers() {
         val point = positions[2].copy(title = null)
         val chapter = Link(point.href, title = "The old house")

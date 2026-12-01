@@ -40,6 +40,9 @@ internal object ReaderSettingsCodec {
                 showPageNumber = json.optBoolean("showPageNumber", defaults.showPageNumber),
                 fullScreen = json.optBoolean("fullScreen", defaults.fullScreen),
                 tapToTurn = json.optBoolean("tapToTurn", defaults.tapToTurn),
+                autoScrollEnabled = json.optBoolean("autoScrollEnabled", defaults.autoScrollEnabled),
+                autoScrollMeasured = json.optBoolean("autoScrollMeasured", defaults.autoScrollMeasured),
+                autoScrollSeconds = json.optInt("autoScrollSeconds", defaults.autoScrollSeconds),
                 orientation =
                     ReaderOrientation.entries.find { it.name == json.optString("orientation") }
                         ?: defaults.orientation,
@@ -72,6 +75,9 @@ internal object ReaderSettingsCodec {
                 put("showPageNumber", value.showPageNumber)
                 put("fullScreen", value.fullScreen)
                 put("tapToTurn", value.tapToTurn)
+                put("autoScrollEnabled", value.autoScrollEnabled)
+                put("autoScrollMeasured", value.autoScrollMeasured)
+                put("autoScrollSeconds", value.autoScrollSeconds)
                 put("orientation", value.orientation.name)
             }.toString()
 

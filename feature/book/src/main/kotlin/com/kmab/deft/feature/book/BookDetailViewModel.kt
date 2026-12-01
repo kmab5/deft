@@ -8,6 +8,7 @@ import com.kmab.deft.core.datastore.TrackingSettingsRepository
 import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.BookTrackingSnapshot
 import com.kmab.deft.library.scanner.BookRepository
+import com.kmab.deft.tracking.BookStats
 import com.kmab.deft.tracking.RatingRepository
 import com.kmab.deft.tracking.ReadThroughRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +32,7 @@ data class BookDetailState(
     val tracking: BookTrackingSnapshot? = null,
     val celebrations: Boolean = true,
     val celebrate: Boolean = false,
+    val metrics: BookStats? = null,
 )
 
 @HiltViewModel
@@ -41,7 +43,8 @@ class BookDetailViewModel
         private val books: BookRepository,
         private val history: ReadThroughRepository,
         private val ratings: RatingRepository,
-        preferences: TrackingSettingsRepository,
+        private val preferences: TrackingSettingsRepository,
+        private val moments: FinishMoments,
     ) : ViewModel() {
         private val bookId = checkNotNull(savedState.get<Long>("bookId"))
         private val error = MutableStateFlow<String?>(null)
@@ -55,8 +58,15 @@ class BookDetailViewModel
                 books.observeBook(bookId),
                 history.observe(bookId),
                 preferences.preferences,
-            ) { book, snapshot, prefs ->
-                BookDetailState(book, loading = false, tracking = snapshot, celebrations = prefs.celebrations)
+                moments.bookStatistics(bookId),
+            ) { book, snapshot, prefs, statistics ->
+                BookDetailState(
+                    book,
+                    loading = false,
+                    tracking = snapshot,
+                    celebrations = prefs.celebrations,
+                    metrics = statistics,
+                )
             }
         val state =
             combine(content, error, busy, forgotten, celebrate) { value, message, working, removed, finish ->
@@ -81,8 +91,20 @@ class BookDetailViewModel
                 review = { value -> act { ratings.update(bookId) { it.copy(review = value) } } },
             )
 
+        internal suspend fun finishMoment(readThrough: com.kmab.deft.core.model.ReadThrough) =
+            moments.forFinish(
+                bookId,
+                readThrough,
+                savedState
+                    .get<Long>("visitStart")
+                    ?.takeIf {
+                        it >= 0
+                    }?.let(java.time.Instant::ofEpochMilli),
+            )
+
         fun dismissCelebration() {
             savedState["celebrate"] = false
+            savedState["visitStart"] = -1L
         }
 
         fun setIgnored(ignored: Boolean) = act { books.setIgnored(bookId, ignored) }

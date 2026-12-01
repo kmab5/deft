@@ -172,6 +172,10 @@ private fun PagePreferences(
             update { it.copy(scroll = value) }
         }
         SettingDivider()
+        PreferenceToggle(if (p.scroll) "auto-scroll" else "automatic page turns", p.autoScrollEnabled) { value ->
+            update { it.copy(autoScrollEnabled = value) }
+        }
+        SettingDivider()
         Choices("page animation", PageAnimation.entries, p.pageAnimation, {
             it.name.lowercase(Locale.ROOT)
         }, enabled = !p.scroll) { value -> update { it.copy(pageAnimation = value) } }

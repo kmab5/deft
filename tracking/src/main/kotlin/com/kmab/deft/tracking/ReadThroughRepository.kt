@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -80,6 +81,7 @@ class ReadThroughRepository
                             .copy(
                                 outcome = ReadThroughOutcome.IN_PROGRESS,
                                 endedAt = null,
+                                endZoneOffsetSeconds = null,
                             ).also { dao.updateReadThrough(it) }
                             .model()
                     }
@@ -136,7 +138,11 @@ class ReadThroughRepository
                 require(
                     end == null || !end.isBefore(current.startedAt),
                 ) { "End date must be on or after the start date." }
-                current.copy(outcome = outcome, endedAt = end).also { dao.updateReadThrough(it) }.model()
+                val offset = end?.atZone(ZoneId.systemDefault())?.offset?.totalSeconds
+                current
+                    .copy(outcome = outcome, endedAt = end, endZoneOffsetSeconds = offset)
+                    .also { dao.updateReadThrough(it) }
+                    .model()
             }
 
         suspend fun editDates(
@@ -152,7 +158,9 @@ class ReadThroughRepository
             require(current.outcome != ReadThroughOutcome.IN_PROGRESS || endedAt == null) {
                 "An active read-through has no end date."
             }
-            dao.updateReadThrough(current.copy(startedAt = startedAt, endedAt = endedAt))
+            val offset =
+                endedAt?.let { current.endZoneOffsetSeconds ?: it.atZone(ZoneId.systemDefault()).offset.totalSeconds }
+            dao.updateReadThrough(current.copy(startedAt = startedAt, endedAt = endedAt, endZoneOffsetSeconds = offset))
         }
 
         suspend fun delete(readThroughId: Long) = database.withTransaction { dao.deleteReadThrough(readThroughId) }

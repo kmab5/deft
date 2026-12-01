@@ -32,6 +32,16 @@ sealed interface ReaderEvent {
         override val position: ReadingPosition,
     ) : ReaderEvent
 
+    data class Jump(
+        override val bookId: Long,
+        override val position: ReadingPosition,
+    ) : ReaderEvent
+
+    data class AutoLocation(
+        override val bookId: Long,
+        override val position: ReadingPosition,
+    ) : ReaderEvent
+
     data class Location(
         override val bookId: Long,
         override val position: ReadingPosition,

@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.DeftReadingState
 import com.kmab.deft.core.designsystem.DeftShapes
@@ -145,6 +146,24 @@ internal fun OrganizationProgress(
 }
 
 @Composable
+internal fun OrganizationReadingMetrics(stats: OrganizationStats) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(
+            "Time read" to timeLabel(stats.activeSeconds),
+            "Book average" to ratingLabel(stats.averageRating),
+        ).forEach { (label, value) ->
+            Column(
+                Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(label, style = DeftTypography.label, color = LocalDeftColors.current.muted)
+                Text(value, style = DeftTypography.title, color = LocalDeftColors.current.text)
+            }
+        }
+    }
+}
+
+@Composable
 internal fun OrganizationEmpty(
     text: String,
     loading: Boolean = false,
@@ -161,7 +180,12 @@ internal fun ratingLabel(rating: Double?): String = rating?.let { String.format(
 internal fun timeLabel(seconds: Long): String {
     val hours = seconds / SECONDS_PER_HOUR
     val minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
-    return "$hours h $minutes min"
+    return when {
+        hours > 0 && minutes > 0 -> "$hours h $minutes min"
+        hours > 0 -> "$hours h"
+        minutes > 0 || seconds == 0L -> "$minutes min"
+        else -> "$seconds s"
+    }
 }
 
 internal fun BookState.readingLabel(): String =

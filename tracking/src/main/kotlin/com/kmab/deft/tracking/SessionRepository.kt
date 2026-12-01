@@ -82,7 +82,13 @@ class SessionRepository
                     "Browsing requires a finished read-through."
                 }
                 if (!session.browsing && read.outcome == ReadThroughOutcome.PAUSED) {
-                    dao.updateReadThrough(read.copy(outcome = ReadThroughOutcome.IN_PROGRESS, endedAt = null))
+                    dao.updateReadThrough(
+                        read.copy(
+                            outcome = ReadThroughOutcome.IN_PROGRESS,
+                            endedAt = null,
+                            endZoneOffsetSeconds = null,
+                        ),
+                    )
                 }
                 return linked
             }
@@ -92,7 +98,13 @@ class SessionRepository
                 null -> dao.insertReadThrough(ReadThroughEntity(bookId = session.bookId, startedAt = session.startedAt))
                 ReadThroughOutcome.IN_PROGRESS -> latest.id
                 ReadThroughOutcome.PAUSED -> {
-                    dao.updateReadThrough(latest.copy(outcome = ReadThroughOutcome.IN_PROGRESS, endedAt = null))
+                    dao.updateReadThrough(
+                        latest.copy(
+                            outcome = ReadThroughOutcome.IN_PROGRESS,
+                            endedAt = null,
+                            endZoneOffsetSeconds = null,
+                        ),
+                    )
                     latest.id
                 }
                 ReadThroughOutcome.ABANDONED, ReadThroughOutcome.FINISHED -> errorChoice()

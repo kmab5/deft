@@ -406,24 +406,6 @@ fun StatTile(
 }
 
 @Composable
-fun PersonalBestStrip(
-    what: String,
-    modifier: Modifier = Modifier,
-) {
-    val c = LocalDeftColors.current
-    Box(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 32.dp)
-            .background(c.accent)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text("personal best · $what", style = DeftTypography.mono, color = c.onAccent)
-    }
-}
-
-@Composable
 fun ContinueCard(
     title: String,
     author: String,

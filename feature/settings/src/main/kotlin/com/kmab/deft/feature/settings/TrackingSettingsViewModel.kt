@@ -3,6 +3,7 @@ package com.kmab.deft.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kmab.deft.core.datastore.TrackingSettingsRepository
+import com.kmab.deft.core.model.StatGroup
 import com.kmab.deft.core.model.TrackingPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,15 @@ class TrackingSettingsViewModel
                     if (failure is CancellationException) throw failure
                     error.value = "Couldn't load tracking preferences. Go back and try again."
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SETTINGS_STOP_TIMEOUT), TrackingPreferences())
+
+        suspend fun resetStats(groups: Set<StatGroup>): Boolean =
+            try {
+                repository.resetStats(groups)
+                true
+            } catch (_: java.io.IOException) {
+                error.value = "Couldn't reset statistics. Try again."
+                false
+            }
 
         fun update(transform: (TrackingPreferences) -> TrackingPreferences) {
             viewModelScope.launch {

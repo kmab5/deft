@@ -7,8 +7,10 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -65,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -93,7 +96,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.readium.r2.shared.util.Url
 
-private enum class ReaderSheet { CONTENTS, SETTINGS, SEARCH }
+private enum class ReaderSheet { CONTENTS, SETTINGS, SEARCH, AUTO_SCROLL }
 
 @Composable
 internal fun ReaderScreen(
@@ -113,6 +116,7 @@ internal fun ReaderScreen(
     val scope = rememberCoroutineScope()
     val notices = rememberDeftNoticeState()
     val session = state.session
+    val measuredPace = visibleReaderPace(model, state, chrome, sheet)
     val contentsState = rememberReaderContentsState()
     val progressPositions = remember(session) { session?.progressPositions().orEmpty() }
     var imageHref by rememberSaveable { mutableStateOf<String?>(null) }
@@ -180,7 +184,9 @@ internal fun ReaderScreen(
         dismissSheet = { dismissReaderSheet(model, annotations) { sheet = null } },
     )
 
-    SideEffect { navigator?.annotations(annotations.highlights) }
+    SideEffect {
+        navigator?.annotations(annotations.highlights)
+    }
 
     ReaderTheme(theme) {
         CompositionLocalProvider(LocalDeftNoticeState provides notices) {
@@ -195,7 +201,7 @@ internal fun ReaderScreen(
                             factory = { context ->
                                 ReaderContainer(
                                     context,
-                                    model.interaction::userInput,
+                                    navigator::manualGesture,
                                     { navigator.handlesSwipes },
                                     navigator::swipe,
                                     { navigator.nativeSwipes },
@@ -222,6 +228,7 @@ internal fun ReaderScreen(
                         state = state.chromeState(),
                         positions = progressPositions,
                         showLocations = preferences.showPageNumber,
+                        measuredPace = measuredPace,
                         onInteraction = { chromeInteraction++ },
                         onScrubbing = { scrubbing = it },
                         onSearch = { sheet = ReaderSheet.SEARCH },
@@ -233,7 +240,11 @@ internal fun ReaderScreen(
                             scope.launch { model.progressionLocator(progress)?.let { navigator.go(it) } }
                         },
                         onReturn = { model.interaction.returnPoint()?.let { navigator.go(it, remember = false) } },
-                    )
+                    ) {
+                        ReaderPlaybackControl(preferences, state, tracking, chrome, overlays, navigator.playback) {
+                            sheet = ReaderSheet.AUTO_SCROLL
+                        }
+                    }
                 }
                 if (state.loading) {
                     Column(
@@ -264,7 +275,11 @@ internal fun ReaderScreen(
                 )
                 DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
-            ReaderSheets(sheet, state, model, navigator, contentsState) {
+            ReaderSheets(sheet, state, model, navigator, contentsState, measuredPace, startAutoScroll = { pace ->
+                sheet = null
+                chrome = false
+                navigator?.playback?.request(pace)
+            }) {
                 model.search.cancel()
                 sheet = null
             }
@@ -288,6 +303,43 @@ internal fun ReaderScreen(
             )
         }
     }
+}
+
+@Composable
+private fun ReaderPlaybackControl(
+    preferences: ReaderPreferences,
+    state: ReaderState,
+    tracking: ReaderTrackingState,
+    chrome: Boolean,
+    overlays: ReaderOverlays,
+    playback: ReaderAutoPlayback,
+    openPaceSettings: () -> Unit,
+) {
+    val enabled = preferences.autoScrollEnabled && state.session?.reflowable == true && state.rendered
+    val unattended = tracking.idle || (tracking.active && !tracking.keepAwake)
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val available = enabled && !overlays.open && !tracking.finishPrompt && focused && !unattended
+    LaunchedEffect(playback, enabled, available, chrome, unattended) {
+        if (!enabled || unattended) playback.stop()
+        playback.visible(available && !chrome)
+    }
+    ReaderPlaybackButton(available, chrome, preferences.scroll, playback.requested) {
+        if (playback.requested) playback.stop() else openPaceSettings()
+    }
+}
+
+@Composable
+private fun visibleReaderPace(
+    model: ReaderViewModel,
+    state: ReaderState,
+    chrome: Boolean,
+    sheet: ReaderSheet?,
+): Double? {
+    val visible = sheet == ReaderSheet.AUTO_SCROLL || (chrome && sheet == null)
+    val bookId = state.session?.bookId
+    if (!visible || bookId == null || state.locator?.locations?.totalProgression == null) return null
+    val pace by remember(model, bookId) { model.measuredPace(bookId) }.collectAsStateWithLifecycle(null)
+    return pace
 }
 
 @Composable
@@ -344,9 +396,10 @@ private fun ReaderNavigationEffects(
     )
     val overlayOpen = sheetOpen || imageOpen
     val readingIdle = state.rendered && !scrubbing
-    LaunchedEffect(chrome, overlayOpen, state.rendered, interaction, scrubbing) {
+    val chromeTimeout = readerControlTimeoutMillis()
+    LaunchedEffect(chrome, overlayOpen, state.rendered, interaction, scrubbing, chromeTimeout) {
         if (chrome && !overlayOpen && readingIdle) {
-            delay(CHROME_TIMEOUT_MILLIS)
+            delay(chromeTimeout)
             hideChrome()
         }
     }
@@ -461,10 +514,12 @@ internal fun ReaderChrome(
     onProgress: (Float) -> Unit,
     onReturn: () -> Unit,
     onSearch: () -> Unit = {},
+    measuredPace: Double? = null,
     positions: List<org.readium.r2.shared.publication.Locator> = emptyList(),
     showLocations: Boolean = false,
     onInteraction: () -> Unit = {},
     onScrubbing: (Boolean) -> Unit = {},
+    playbackControl: @Composable () -> Unit = {},
 ) {
     val sliderInteraction = remember { MutableInteractionSource() }
     val dragging by sliderInteraction.collectIsDraggedAsState()
@@ -513,96 +568,100 @@ internal fun ReaderChrome(
                 }
             }
         }
-        AnimatedVisibility(
-            visible,
-            Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn() + slideInVertically { it },
-            exit =
-                fadeOut() + slideOutVertically { it },
-        ) {
-            Surface(shadowElevation = 3.dp) {
-                Column(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(
-                        start = 18.dp,
-                        end = 18.dp,
-                        top = 16.dp,
-                        bottom = 4.dp,
-                    ),
-                ) {
-                    if (state.canReturn) {
-                        TextButton(onClick = {
-                            onInteraction()
-                            onReturn()
-                        }) {
-                            Icon(ReaderIcons.Return, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("go back to where I was")
-                        }
-                    }
-                    val target = progressTarget(positions, slider ?: progress)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+        Column(Modifier.align(Alignment.BottomEnd), horizontalAlignment = Alignment.End) {
+            playbackControl()
+            AnimatedVisibility(
+                visible,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom),
+            ) {
+                Surface(shadowElevation = 3.dp) {
+                    Column(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(
+                            start = 18.dp,
+                            end = 18.dp,
+                            top = if (state.canReturn) 0.dp else 12.dp,
+                            bottom = 4.dp,
+                        ),
                     ) {
-                        Text(
-                            if (slider !=
-                                null
-                            ) {
-                                target?.title?.takeIf(String::isNotBlank) ?: state.section
-                            } else {
-                                state.section
+                        if (state.canReturn) {
+                            TextButton(onClick = {
+                                onInteraction()
+                                onReturn()
+                            }) {
+                                Icon(ReaderIcons.Return, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("go back to where I was")
+                            }
+                        }
+                        val target = progressTarget(positions, slider ?: progress)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (slider !=
+                                    null
+                                ) {
+                                    target?.title?.takeIf(String::isNotBlank) ?: state.section
+                                } else {
+                                    state.section
+                                },
+                                Modifier.weight(1f).padding(end = 12.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            Text(
+                                listOfNotNull(
+                                    progressLabel(slider ?: progress, positions, showLocations),
+                                    remainingTimeLabel(slider ?: progress, positions.size, measuredPace),
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        Slider(
+                            value = slider ?: progress,
+                            onValueChange = {
+                                slider = it
+                                onInteraction()
                             },
-                            Modifier.weight(1f).padding(end = 12.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        Text(
-                            progressLabel(slider ?: progress, positions, showLocations),
-                            style = MaterialTheme.typography.labelMedium,
+                            onValueChangeFinished = {
+                                slider?.let(onProgress)
+                                slider = null
+                            },
+                            enabled = state.rendered,
+                            interactionSource = sliderInteraction,
+                            thumb = {
+                                // Center the dot inside the full-height, top-aligned slider thumb wrapper.
+                                Box(Modifier.size(width = 12.dp, height = 32.dp), contentAlignment = Alignment.Center) {
+                                    Surface(
+                                        Modifier.size(12.dp).testTag("reader-progress-thumb"),
+                                        shape = androidx.compose.foundation.shape.CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    ) {}
+                                }
+                            },
+                            track = { sliderState ->
+                                val active = MaterialTheme.colorScheme.primary
+                                val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+                                Canvas(Modifier.fillMaxWidth().height(32.dp).testTag("reader-progress-track")) {
+                                    drawLine(inactive, Offset(0f, center.y), Offset(size.width, center.y), 3.dp.toPx())
+                                    drawLine(
+                                        active,
+                                        Offset(0f, center.y),
+                                        Offset(size.width * sliderState.value, center.y),
+                                        3.dp.toPx(),
+                                    )
+                                }
+                            },
+                            modifier =
+                                Modifier.fillMaxWidth().height(32.dp).semantics {
+                                    contentDescription =
+                                        "Book progress"
+                                },
                         )
                     }
-                    Slider(
-                        value = slider ?: progress,
-                        onValueChange = {
-                            slider = it
-                            onInteraction()
-                        },
-                        onValueChangeFinished = {
-                            slider?.let(onProgress)
-                            slider = null
-                        },
-                        enabled = state.rendered,
-                        interactionSource = sliderInteraction,
-                        thumb = {
-                            // Center the dot inside the full-height, top-aligned slider thumb wrapper.
-                            Box(Modifier.size(width = 12.dp, height = 32.dp), contentAlignment = Alignment.Center) {
-                                Surface(
-                                    Modifier.size(12.dp).testTag("reader-progress-thumb"),
-                                    shape = androidx.compose.foundation.shape.CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                ) {}
-                            }
-                        },
-                        track = { sliderState ->
-                            val active = MaterialTheme.colorScheme.primary
-                            val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
-                            Canvas(Modifier.fillMaxWidth().height(32.dp).testTag("reader-progress-track")) {
-                                drawLine(inactive, Offset(0f, center.y), Offset(size.width, center.y), 3.dp.toPx())
-                                drawLine(
-                                    active,
-                                    Offset(0f, center.y),
-                                    Offset(size.width * sliderState.value, center.y),
-                                    3.dp.toPx(),
-                                )
-                            }
-                        },
-                        modifier =
-                            Modifier.fillMaxWidth().height(32.dp).semantics {
-                                contentDescription =
-                                    "Book progress"
-                            },
-                    )
                 }
             }
         }
@@ -658,6 +717,8 @@ private fun ReaderSheets(
     model: ReaderViewModel,
     navigator: ReaderNavigator?,
     contentsState: ReaderContentsState,
+    measuredPace: Double?,
+    startAutoScroll: (AutoScrollPace) -> Unit,
     dismiss: () -> Unit,
 ) {
     if (sheet == null) return
@@ -667,6 +728,16 @@ private fun ReaderSheets(
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         when (sheet) {
+            ReaderSheet.AUTO_SCROLL -> {
+                val session = state.session ?: return@ModalBottomSheet
+                val href = state.locator?.href
+                val positions = remember(session, href) { session.positions.count { it.href == href } }
+                val preferences by model.preferences.collectAsStateWithLifecycle()
+                ReaderAutoScrollPanel(preferences, measuredPace, positions) { pace, custom ->
+                    model.saveAutoScrollPace(pace.measured, custom)
+                    startAutoScroll(pace)
+                }
+            }
             ReaderSheet.SEARCH -> {
                 val search by model.search.state.collectAsStateWithLifecycle()
                 val advanced by model.advancedSearch.collectAsStateWithLifecycle()
@@ -725,8 +796,6 @@ private const val SURFACE_TINT_ALPHA = 0.12f
 private const val MIN_CONTROL_CONTRAST = 4.5f
 private const val CONTROL_COLOR_STEPS = 20
 private const val WCAG_LUMINANCE_OFFSET = 0.05f
-
-private const val CHROME_TIMEOUT_MILLIS = 4_000L
 
 private data class ReaderOverlays(
     val sheet: ReaderSheet?,

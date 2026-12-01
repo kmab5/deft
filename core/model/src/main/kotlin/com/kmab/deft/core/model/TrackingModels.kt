@@ -15,6 +15,7 @@ data class ReadThrough(
     val endedAt: Instant?,
     val outcome: ReadThroughOutcome,
     val finishPromptShown: Boolean = false,
+    val endZoneOffsetSeconds: Int? = null,
 )
 
 /** Cumulative session values. A checkpoint contains only observed, confirmed reading time. */
@@ -36,6 +37,7 @@ data class ReadingSession(
     val zoneOffsetSeconds: Int = 0,
     val finalized: Boolean = false,
     val minimumSessionSeconds: Int = TrackingPreferences.DEFAULT_MINIMUM_SESSION_SECONDS,
+    val manualPositionDelta: Int? = null,
 ) {
     init {
         require(id.isNotBlank())
@@ -85,14 +87,46 @@ data class BookTrackingSnapshot(
     private val countedSessions get() = sessions.filter { !it.browsing && it.qualifies }
 }
 
+enum class StatGroup {
+    TIME,
+    PACE,
+    FINISHES,
+    STREAKS,
+    RECORDS,
+}
+
+enum class YearReviewMetric { TIME, BOOKS, PAGES, STREAK }
+
+enum class YearReviewDetail { CALENDAR, TOP_RATED, LONGEST_BOOK, AUTHOR, BUSIEST_MONTH, FAVORITE_HOUR }
+
+data class YearReviewStyle(
+    val featured: YearReviewMetric = YearReviewMetric.TIME,
+    val books: Boolean = true,
+    val rhythm: Boolean = true,
+    val hiddenMetrics: Set<YearReviewMetric> = emptySet(),
+    val hiddenDetails: Set<YearReviewDetail> = emptySet(),
+    val compact: Boolean = false,
+) {
+    val visibleMetrics get() = YearReviewMetric.entries.filterNot(hiddenMetrics::contains)
+    val highlighted get() = featured.takeIf { it in visibleMetrics } ?: visibleMetrics.firstOrNull()
+}
+
 data class TrackingPreferences(
     val reflowableIdleMinutes: Int? = DEFAULT_REFLOWABLE_MINUTES,
     val fixedLayoutIdleMinutes: Int? = DEFAULT_FIXED_MINUTES,
     val showIndicator: Boolean = false,
     val celebrations: Boolean = true,
     val minimumSessionSeconds: Int = DEFAULT_MINIMUM_SESSION_SECONDS,
+    val annualBookGoal: Int? = null,
+    val dailyMinutesGoal: Int? = null,
+    val streakMinutes: Int = 1,
+    val yearReviewStyle: YearReviewStyle = YearReviewStyle(),
+    val statsResetAt: Map<StatGroup, Long> = emptyMap(),
 ) {
     init {
+        require(annualBookGoal == null || annualBookGoal in BOOK_GOAL_RANGE)
+        require(dailyMinutesGoal == null || dailyMinutesGoal in MINUTES_PER_DAY_RANGE)
+        require(streakMinutes in MINUTES_PER_DAY_RANGE)
         require(reflowableIdleMinutes == null || reflowableIdleMinutes in 1..MAX_IDLE_MINUTES)
         require(fixedLayoutIdleMinutes == null || fixedLayoutIdleMinutes in 1..MAX_IDLE_MINUTES)
         require(minimumSessionSeconds in MINIMUM_SESSION_RANGE)
@@ -103,6 +137,8 @@ data class TrackingPreferences(
         const val DEFAULT_FIXED_MINUTES = 10
         const val MAX_IDLE_MINUTES = 60
         const val DEFAULT_MINIMUM_SESSION_SECONDS = 30
+        val BOOK_GOAL_RANGE = 1..9999
+        val MINUTES_PER_DAY_RANGE = 1..1440
         val MINIMUM_SESSION_RANGE = 1..300
     }
 }

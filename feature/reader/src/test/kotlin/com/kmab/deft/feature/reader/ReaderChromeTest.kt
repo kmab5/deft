@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,6 +28,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kmab.deft.core.database.entity.BookmarkEntity
+import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.ReaderThemes
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,6 +72,33 @@ class ReaderChromeTest {
 
     @OptIn(ExperimentalRoborazziApi::class)
     @Test
+    fun automaticPageTurnControlsValidateCustomTimeAndSwitchToMeasuredPace() {
+        var started: AutoScrollPace? = null
+        compose.setContent {
+            ReaderTheme(ReaderThemes.builtIn.first()) {
+                androidx.compose.material3.Surface(Modifier.testTag("pace")) {
+                    ReaderAutoScrollPanel(ReaderPreferences(), 72.0, 20) { pace, _ -> started = pace }
+                }
+            }
+        }
+        compose.onNodeWithText("Start turning pages").assertIsDisplayed()
+        val output = File("build/reports/screenshots/reader-automatic-pages.png").apply { parentFile?.mkdirs() }
+        compose.onNodeWithTag("pace").captureRoboImage(
+            output.path,
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
+        )
+        compose.onNode(hasSetTextAction()).performTextReplacement("3600")
+        compose.onNodeWithText("Start turning pages").performClick()
+        assertEquals(AutoScrollPace(3600.0), started)
+        compose.onNode(hasSetTextAction()).performTextReplacement("3601")
+        compose.onNodeWithText("Start turning pages").assertIsNotEnabled()
+        compose.onNodeWithText("Measured pace").performClick()
+        compose.onNodeWithText("Start turning pages").performClick()
+        assertEquals(AutoScrollPace(50.0, measured = true), started)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
     fun largeTextChromeKeepsActionsAccessibleAndReturnsAfterJump() {
         RuntimeEnvironment.setFontScale(1.5f)
         val state =
@@ -102,7 +131,9 @@ class ReaderChromeTest {
                         returns++
                         state.value = state.value.copy(canReturn = false)
                     },
-                )
+                ) {
+                    ReaderPlaybackButton(available = true, chrome = true, scroll = true, active = true) {}
+                }
             }
         }
         listOf("Close reader", "Contents and bookmarks", "Add bookmark", "Reading settings", "Book progress").forEach {

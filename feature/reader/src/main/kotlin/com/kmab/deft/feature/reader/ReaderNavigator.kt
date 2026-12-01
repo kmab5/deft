@@ -30,6 +30,8 @@ internal data class ReaderMediaActions(
     val external: (String) -> Unit = {},
 )
 
+// Keeps navigator commands on the same host across paged and continuous renderers.
+@Suppress("TooManyFunctions")
 internal class ReaderNavigator(
     private val activity: FragmentActivity,
     private val model: ReaderViewModel,
@@ -48,9 +50,52 @@ internal class ReaderNavigator(
     private var preferences = ReaderPreferences()
     private var theme: ReaderTheme? = null
     private val onSelectionStarted: (Locator) -> Unit = { locator ->
+        playback.stop()
         activity.window.decorView.performDeftHaptic(DeftHaptic.SELECTION)
         model.interaction.selection(locator)
     }
+    private val pagedPlayback = ReaderPagedPlayback(session.positions.groupingBy { it.href.toString() }.eachCount())
+    private var autoPageJob: Job? = null
+    private var automatedPage = false
+    val playback = ReaderAutoPlayback(::playAutomatically, ::suspendPlayback)
+
+    private fun playAutomatically(
+        pace: AutoScrollPace,
+        token: Int,
+    ) {
+        val scrolling = continuous
+        val paged = fragment
+        when {
+            !activity.lifecycle.currentState.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.RESUMED,
+            ) -> playback.ended(token)
+            pagedAnnotations.hasToolbar -> playback.ended(token)
+            scrolling != null -> scrolling.autoScroll(pace, token)
+            paged != null ->
+                autoPageJob =
+                    activity.lifecycleScope.launch {
+                        pagedPlayback.play(pace) {
+                            automatedPage = true
+                            paged.goForward(nativeSwipes)
+                        }
+                        playback.ended(token)
+                    }
+            else -> playback.ended(token)
+        }
+    }
+
+    private fun suspendPlayback() {
+        continuous?.autoScroll(null, 0)
+        autoPageJob?.cancel()
+        autoPageJob = null
+    }
+
+    fun manualGesture() {
+        automatedPage = false
+        playback.stop()
+        model.interaction.userInput()
+    }
+
     val handlesSwipes: Boolean
         get() =
             !preferences.scroll && !pagedAnnotations.hasToolbar
@@ -69,8 +114,16 @@ internal class ReaderNavigator(
         theme = initialTheme
         if (initialPreferences.scroll) {
             attachContinuous(container, initialPreferences, initialTheme)
-            return
+        } else {
+            attachPaged(container, initialPreferences, initialTheme)
         }
+    }
+
+    private fun attachPaged(
+        container: FrameLayout,
+        initialPreferences: ReaderPreferences,
+        initialTheme: ReaderTheme,
+    ) {
         pagedAnnotations.pendingRange =
             (model.state.value.locator ?: session.initialLocator)?.takeIf {
                 it.locations.otherLocations.containsKey("domRange")
@@ -80,10 +133,11 @@ internal class ReaderNavigator(
                 onSelectionStarted,
                 annotationActions.selection,
                 mediaActions.external,
+                pageChanged = { index, count, locator -> pagedPlayback.changed(locator.href.toString(), index, count) },
             ) {
                 fragment?.let {
                     hardenWebViews(it.view)
-                    model.interaction.rendered(generation, it.currentLocator.value)
+                    model.interaction.rendered(generation, it.currentLocator.value, automatic = automatedPage)
                     applyLinkColor(activity, fragment, theme)
                     pagedAnnotations.apply(annotations)
                 }
@@ -96,7 +150,7 @@ internal class ReaderNavigator(
             )
         fragment = navigator
         val inputActions =
-            ReaderInputActions(mediaActions.image, { preferences.tapToTurn }) { action ->
+            ReaderInputActions(mediaActions.image, { preferences.tapToTurn && !playback.requested }) { action ->
                 when (action) {
                     ReaderTapAction.CHROME -> toggleChrome()
                     ReaderTapAction.LEFT -> turnPhysical(right = false)
@@ -114,7 +168,7 @@ internal class ReaderNavigator(
         collection =
             navigator.observeReadingLocation(
                 activity,
-                onLocation = { model.interaction.location(generation, it) },
+                onLocation = { model.interaction.location(generation, it, automatic = automatedPage) },
                 onResourceChanged = {
                     applyLinkColor(activity, fragment, theme)
                     pagedAnnotations.apply(annotations)
@@ -144,15 +198,14 @@ internal class ReaderNavigator(
     }
 
     fun turn(forward: Boolean) {
+        manualGesture()
         pagedAnnotations.pendingRange = null
         pagedAnnotations.clearSearch()
         continuous?.let {
-            model.interaction.userInput()
             it.turn(forward)
             return
         }
         val navigator = fragment ?: return
-        model.interaction.userInput()
         val animated = preferences.pageAnimation == PageAnimation.SLIDE && ValueAnimator.areAnimatorsEnabled()
         if (forward) navigator.goForward(animated) else navigator.goBackward(animated)
     }
@@ -160,6 +213,7 @@ internal class ReaderNavigator(
     fun swipe(offset: Float) = turnPhysical(right = offset < 0)
 
     val onSelectionTouch: (Boolean) -> Unit = { down ->
+        playback.touch(down)
         pagedAnnotations.selectionTouch(down)
         continuous?.selectionTouch(down)
     }
@@ -171,6 +225,7 @@ internal class ReaderNavigator(
     }
 
     fun go(link: Link) {
+        automatedPage = false
         pagedAnnotations.pendingRange = null
         pagedAnnotations.clearSearch()
         continuous?.let {
@@ -197,6 +252,7 @@ internal class ReaderNavigator(
         remember: Boolean = true,
         search: Boolean = false,
     ) {
+        automatedPage = false
         continuous?.let {
             if (remember) model.interaction.beforeJump()
             it.go(locator, search)
@@ -222,6 +278,10 @@ internal class ReaderNavigator(
     }
 
     fun detach() {
+        playback.stop()
+        playback.touch(false)
+        pagedPlayback.clear()
+        automatedPage = false
         pagedAnnotations.close()
         collection?.cancel()
         collection = null
@@ -257,6 +317,8 @@ internal class ReaderNavigator(
                 callbacks =
                     ContinuousReaderCallbacks(
                         onLocation = { model.interaction.rendered(token, it) },
+                        onAutoLocation = { model.interaction.location(token, it, automatic = true) },
+                        onAutoStopped = playback::ended,
                         onTap = toggleChrome,
                         onImage = mediaActions.image,
                         onLink = { href ->

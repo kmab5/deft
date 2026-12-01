@@ -8,8 +8,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class ReadingVisit(
+    val bookId: Long,
+    val startedAt: Instant,
+)
 
 @Singleton
 class ReaderLauncher
@@ -19,14 +25,40 @@ class ReaderLauncher
         private val settings: ReaderSettingsRepository,
         private val books: BookRepository,
     ) {
+        private var visit: ReadingVisit? = null
+        private val returned = MutableStateFlow<ReadingVisit?>(null)
+        val returnedVisit = returned.asStateFlow()
+
+        internal fun onClosing(
+            bookId: Long,
+            finished: Boolean,
+        ): () -> Unit {
+            val closing = visit
+            return {
+                if (visit == closing) {
+                    returned.value = closing?.takeIf { it.bookId == bookId && !finished }
+                    visit = null
+                }
+            }
+        }
+
+        fun acknowledgeReturn() {
+            returned.value = null
+        }
+
         private val completion = MutableStateFlow<Long?>(null)
         val pendingCompletion = completion.asStateFlow()
 
+        var completionVisitStart: Long? = null
+            private set
+
         fun acknowledgeCompletion() {
             completion.value = null
+            completionVisitStart = null
         }
 
         internal fun completed(bookId: Long) {
+            completionVisitStart = visit?.takeIf { it.bookId == bookId }?.startedAt?.toEpochMilli()
             completion.value = bookId
         }
 
@@ -46,6 +78,8 @@ class ReaderLauncher
             locatorJson: String?,
         ) {
             require(bookId > 0)
+            returned.value = null
+            visit = ReadingVisit(bookId, Instant.now())
             context.startActivity(
                 Intent(
                     context,

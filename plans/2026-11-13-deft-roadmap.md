@@ -6,7 +6,7 @@
 
 **Rule for every milestone:** it ends with an installable app that is better than the previous milestone's, all tests green, CI green, and the design doc updated if a decision changed (add a row to the design doc's Decision log, §20).
 
-**Completed: M1–M5. Current release: `v0.5.3-3`. Next: M6 statistics and goals.**
+**Completed: M1–M6. Current release: `v0.6.4-1`. Next: M7 data exchange.**
 
 **Review history:** M1 merged as `v0.1.2-1`, M2 as `v0.2.5-1`, and M3 after its accepted review and final polish. EPUB/library search, image viewing, launch-last-book and navigation refinements shipped ahead of the original M5 boundary. M4 acceptance and final changes are recorded in its checklist. Dated plans and validation reports remain historical evidence; see the [documentation index](README.md) for current guidance and review records.
 
@@ -51,9 +51,10 @@
 **Acceptance:** highlights render on reopen at the same text; selecting text alone creates no persistent highlight. Colorless removes the visible highlight while retaining an explicitly saved note. Deleting the file keeps notes visible on the Notes screen.
 
 ## M6 — Stats, goals, year in review
+**Status:** Accepted and merged at `v0.6.4-1` with a compact annual heatmap. [Plan](2026-11-30-m6-stats.md) · [device checklist](m6-test-checklist.md).
 **Spec:** §13, §14 (Stats).
 **Delivers:** pure-Kotlin stats calculators over sessions/read-throughs (timezone-correct per §13), per-book/category/author/series stats on their pages, overall Stats screen with range selector, heatmap, streaks, distributions, goals (yearly books, daily minutes), year in review (visual §11.7), personal bests and the remaining celebrations (visual §8.2–8.3).
-**Reader addition after speed metrics:** opt-in auto-scroll for reflowable books, using measured reading speed or a custom interval. Start/pause explicitly, pause on touch/selection, overlays, background and chapter/end boundaries as appropriate; automated motion never masquerades as human interaction or defeats idle/screen-off protection. Calibrate only from manual reading and expose a manual fallback when speed data is insufficient.
+**Reader addition after speed metrics:** opt-in auto-scroll for reflowable books, using measured reading speed or a custom interval. Support continuous scroll and paged turns across chapters. Pause while reader controls are visible, stop on explicit pause, background, idle or book end; automated motion never masquerades as human interaction or defeats idle/screen-off protection. Calibrate only from manual reading and expose a manual fallback when speed data is insufficient.
 **Acceptance:** golden-dataset tests for every metric, including sessions crossing midnight and zone changes; auto-scroll respects explicit stop and tracking safeguards, without counting unattended automatic movement as reading.
 
 ## M7 — Data exchange: matching, exports, backup

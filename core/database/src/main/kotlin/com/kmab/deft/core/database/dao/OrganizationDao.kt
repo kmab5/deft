@@ -118,9 +118,10 @@ interface OrganizationDao {
 
     @Query(
         "SELECT bookId, SUM(activeSeconds) AS activeSeconds FROM reading_sessions " +
-            "WHERE browsing = 0 AND activeSeconds >= minimumSessionSeconds GROUP BY bookId",
+            "WHERE browsing = 0 AND finalized = 1 AND activeSeconds >= minimumSessionSeconds " +
+            "AND startedAt >= :since GROUP BY bookId",
     )
-    suspend fun timeTotals(): List<OrganizationTimeTotal>
+    suspend fun timeTotals(since: Long): List<OrganizationTimeTotal>
 
     @Query("SELECT * FROM authors")
     suspend fun authors(): List<AuthorEntity>
