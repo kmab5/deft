@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -132,7 +134,7 @@ internal fun ReadingCalendar(
             Text("More", style = DeftTypography.monoSmall, color = c.muted)
             if (days.values.any { it.finishes > 0 }) {
                 Spacer(Modifier.size(4.dp))
-                Icon(DeftActionIcons.Finished, null, Modifier.size(14.dp), tint = c.finishedText)
+                Box(Modifier.size(14.dp).border(2.dp, c.finishedText, RoundedCornerShape(3.dp)))
                 Text("Book finished", style = DeftTypography.monoSmall, color = c.muted)
             }
         }
@@ -198,9 +200,16 @@ private fun CalendarDay(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(day.dayOfMonth.toString(), style = DeftTypography.label, color = if (details.seconds > 0) ink else c.muted)
-        if (completed) Icon(DeftActionIcons.Finished, null, Modifier.size(12.dp), tint = ink)
-        Box(Modifier.size(12.dp, 2.dp).background(if (selected) ink else Color.Transparent, shape))
+        val numberColor = if (selected) shade else ink
+        Text(
+            day.dayOfMonth.toString(),
+            modifier =
+                Modifier
+                    .background(if (selected) ink else Color.Transparent, CircleShape)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            style = DeftTypography.label,
+            color = if (selected || details.seconds > 0) numberColor else c.muted,
+        )
     }
 }
 

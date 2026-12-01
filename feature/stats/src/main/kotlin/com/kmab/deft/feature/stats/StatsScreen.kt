@@ -1,6 +1,7 @@
 package com.kmab.deft.feature.stats
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kmab.deft.core.designsystem.DeftShapes
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
@@ -237,7 +239,15 @@ private fun DateRangeControl(
         }
     Box {
         StatsLinkWithDate(range.label, dates) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface) {
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = DeftShapes.card,
+            containerColor = c.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, c.line),
+        ) {
             Range.entries.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.label, color = c.text, style = DeftTypography.body) },
