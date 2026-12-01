@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -20,13 +21,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +46,8 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -58,16 +62,20 @@ import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.designsystem.privateCoverFile
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewDetail
 import com.kmab.deft.core.model.YearReviewMetric
 import com.kmab.deft.core.model.YearReviewStyle
 import com.kmab.deft.tracking.StatsBook
 import com.kmab.deft.tracking.StatsHistory
 import com.kmab.deft.tracking.YearReview
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -80,12 +88,28 @@ internal fun YearReviewScreen(
     onBack: () -> Unit,
 ) {
     var year by rememberSaveable { mutableIntStateOf(currentYear) }
-    var featured by rememberSaveable { mutableStateOf(preferences.yearReviewStyle.featured) }
-    var books by rememberSaveable { mutableStateOf(preferences.yearReviewStyle.books) }
-    var rhythm by rememberSaveable { mutableStateOf(preferences.yearReviewStyle.rhythm) }
+    var style by remember { mutableStateOf(preferences.yearReviewStyle) }
     var options by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var pending by remember { mutableIntStateOf(0) }
     var saveError by remember { mutableStateOf(false) }
+    LaunchedEffect(preferences.yearReviewStyle) {
+        if (pending == 0) style = preferences.yearReviewStyle
+    }
+    val change: (YearReviewStyle) -> Unit = { updated ->
+        style = updated
+        pending++
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                saveStyle(updated)
+                saveError = false
+            } catch (_: IOException) {
+                saveError = true
+            } finally {
+                pending--
+            }
+        }
+    }
     Dialog(
         onDismissRequest = onBack,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -96,10 +120,23 @@ internal fun YearReviewScreen(
                 val review by produceState<YearReview?>(null) {
                     value = withContext(Dispatchers.Default) { history.yearInReview(year, preferences.streakMinutes) }
                 }
+                var month by rememberSaveable { mutableIntStateOf(0) }
+                if (month > 0) ReviewMonthDetails(YearMonth.of(year, month), history) { month = 0 }
                 val content = review
                 val layer = rememberGraphicsLayer()
+                var capture by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
+                val context = LocalContext.current
                 Column(Modifier.safeDrawingPadding()) {
-                    ReviewToolbar(onBack, { options = true }, layer, year, content?.hasReading() == true)
+                    ReviewToolbar(onBack, content?.hasReading() == true) {
+                        val recorded = CompletableDeferred<Unit>()
+                        capture = recorded
+                        try {
+                            recorded.await()
+                            shareYearReview(context, layer, year)
+                        } finally {
+                            capture = null
+                        }
+                    }
                     if (saveError) {
                         Text(
                             "Couldn’t save review preferences.",
@@ -107,28 +144,27 @@ internal fun YearReviewScreen(
                             color = c.error,
                         )
                     }
-                    YearSelector(year, currentYear) { year = it }
+                    YearSelector(year, currentYear, { options = true }) { year = it }
                     when {
                         content == null -> LoadingStats()
                         !content.hasReading() -> Box(Modifier.padding(16.dp)) { EmptyReview() }
-                        else -> ReviewDigest(content, year, featured, books, rhythm, preferences.celebrations, layer)
+                        else ->
+                            ReviewDigest(
+                                content,
+                                year,
+                                style,
+                                preferences.celebrations,
+                                layer,
+                                capture,
+                                feature = { change(style.copy(featured = it)) },
+                                inspect = { month = it },
+                            )
                     }
                 }
             }
         }
         if (options) {
-            YearReviewOptions(featured, { featured = it }, books, { books = it }, rhythm, { rhythm = it }) {
-                options = false
-                scope.launch {
-                    saveError =
-                        try {
-                            saveStyle(YearReviewStyle(featured, books, rhythm))
-                            false
-                        } catch (_: IOException) {
-                            true
-                        }
-                }
-            }
+            YearReviewOptions(style, change) { options = false }
         }
     }
 }
@@ -140,26 +176,22 @@ internal fun YearReview.hasReading(): Boolean =
 @Composable
 private fun ReviewToolbar(
     onBack: () -> Unit,
-    customize: () -> Unit,
-    layer: GraphicsLayer,
-    year: Int,
     shareable: Boolean,
+    share: suspend () -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(DeftActionIcons.Back, "back to stats") }
         Text("Year in review", Modifier.weight(1f), style = DeftTypography.title)
-        IconButton(onClick = customize) { Icon(DeftActionIcons.Settings, "Customize year in review") }
         IconButton(
             onClick = {
                 sharing = true
                 error = null
                 scope.launch {
                     try {
-                        shareYearReview(context, layer, year)
+                        share()
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: IOException) {
@@ -189,19 +221,32 @@ private fun ReviewToolbar(
 private fun YearSelector(
     year: Int,
     currentYear: Int,
+    customize: () -> Unit,
     select: (Int) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
     ) {
         IconButton(onClick = { select(year - 1) }, enabled = year > 1) {
             Icon(DeftActionIcons.ChevronRight, "previous year", Modifier.rotate(BACKWARD_ROTATION))
         }
-        Text(year.toString(), Modifier.padding(horizontal = 16.dp), style = DeftTypography.headline)
+        Text(year.toString(), style = DeftTypography.headline)
         IconButton(onClick = { select(year + 1) }, enabled = year < currentYear) {
             Icon(DeftActionIcons.ChevronRight, "next year")
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            TextButton(
+                onClick = customize,
+                modifier =
+                    Modifier.semantics {
+                        contentDescription =
+                            "Customize year in review"
+                    },
+            ) {
+                Icon(DeftActionIcons.Settings, null)
+                Text("Customize", Modifier.padding(start = 4.dp))
+            }
         }
     }
 }
@@ -218,11 +263,12 @@ private fun EmptyReview() {
 private fun ReviewDigest(
     review: YearReview,
     year: Int,
-    featured: YearReviewMetric,
-    books: Boolean,
-    rhythm: Boolean,
+    style: YearReviewStyle,
     celebrate: Boolean,
     layer: GraphicsLayer,
+    capture: CompletableDeferred<Unit>?,
+    feature: (YearReviewMetric) -> Unit,
+    inspect: (Int) -> Unit,
 ) {
     val c = LocalDeftColors.current
     val millis = if (celebrate && ValueAnimator.areAnimatorsEnabled()) DeftMotion.MEDIUM else 0
@@ -236,18 +282,36 @@ private fun ReviewDigest(
                     tween(millis),
                 ).widthIn(max = 1040.dp)
                 .fillMaxWidth()
-                .captureYearReview(layer)
+                .captureYearReview(layer) { capture?.complete(Unit) }
                 .background(c.bg)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Deft  ·  $year", style = DeftTypography.mono, color = c.accentText)
-            if (books) {
-                PanelPair({ ReviewTotals(review, featured) }, { ReviewBooks(review) })
-            } else {
-                ReviewTotals(review, featured)
+            val totals: @Composable () -> Unit = {
+                ReviewTotals(review, year, style, celebrate && capture == null, feature)
             }
-            if (rhythm) ReviewRhythm(review)
+            val calendar = YearReviewDetail.CALENDAR !in style.hiddenDetails
+            val highlights: @Composable () -> Unit = {
+                if (style.books && bookDetails.any { it !in style.hiddenDetails }) ReviewBooks(review, style)
+                if (style.rhythm && rhythmDetails.any { it !in style.hiddenDetails }) ReviewRhythm(review, style)
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (calendar && maxWidth >= 720.dp) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            totals()
+                            highlights()
+                        }
+                        Box(Modifier.weight(1f)) { YearActivity(review, year, inspect) }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        totals()
+                        if (calendar) YearActivity(review, year, inspect)
+                        highlights()
+                    }
+                }
+            }
         }
     }
 }
@@ -255,42 +319,53 @@ private fun ReviewDigest(
 @Composable
 private fun ReviewTotals(
     review: YearReview,
-    featured: YearReviewMetric,
+    year: Int,
+    style: YearReviewStyle,
+    animate: Boolean,
+    feature: (YearReviewMetric) -> Unit,
 ) {
-    val c = LocalDeftColors.current
+    val featured = style.highlighted ?: return
+    val others = style.visibleMetrics.filterNot { it == featured }
     StatsPanel {
-        SectionTitle("The reading year", DeftActionIcons.Calendar)
-        Text(featured.value(review.summary), style = DeftTypography.celebrate, color = c.accentText)
-        Text(featured.label, style = DeftTypography.title, color = c.text)
-        HorizontalDivider(color = c.line)
-        YearReviewMetric.entries.filter { it != featured }.forEach { metric ->
-            ValueRow(metric.label, metric.value(review.summary))
+        Text("Deft  ·  $year", style = DeftTypography.mono, color = LocalDeftColors.current.accentText)
+        SectionTitle("The reading year", DeftActionIcons.Reading)
+        val metrics = listOf(featured) + others
+        OverviewTiles(metrics.map { it.overviewMetric }, review.summary, animate) { tile ->
+            feature(metrics.first { it.overviewMetric == tile })
         }
     }
 }
 
 @Composable
-private fun ReviewBooks(review: YearReview) {
+private fun ReviewBooks(
+    review: YearReview,
+    style: YearReviewStyle,
+) {
     val books = review.topRatedBooks
     StatsPanel {
         SectionTitle("Books and authors", DeftActionIcons.Reading)
-        if (books.isNotEmpty()) {
+        if (YearReviewDetail.TOP_RATED !in style.hiddenDetails) {
             Text("Top rated", style = DeftTypography.label, color = LocalDeftColors.current.muted)
-            ReviewCovers(books)
+            if (books.isEmpty()) Text("No rated books", style = DeftTypography.body) else ReviewCovers(books)
         }
-        ReviewHighlight("Longest book", review.longestBook)
-        ReviewHighlight("Most-read author", review.mostReadAuthor)
+        if (YearReviewDetail.LONGEST_BOOK !in style.hiddenDetails) ReviewHighlight("Longest book", review.longestBook)
+        if (YearReviewDetail.AUTHOR !in style.hiddenDetails) ReviewHighlight("Most-read author", review.mostReadAuthor)
     }
 }
 
 @Composable
-private fun ReviewRhythm(review: YearReview) {
+private fun ReviewRhythm(
+    review: YearReview,
+    style: YearReviewStyle,
+) {
     StatsPanel {
         SectionTitle("Reading rhythm", DeftActionIcons.History)
-        YearActivity(review)
-        ReviewHighlight("Busiest month", review.busiestMonth?.getDisplayName(TextStyle.FULL, Locale.getDefault()))
-        ReviewHighlight("Favorite time of day", review.favoriteHour?.let(::hourLabel))
-        ValueRow("Longest streak", "${review.summary.longestStreak} days")
+        if (YearReviewDetail.BUSIEST_MONTH !in style.hiddenDetails) {
+            ReviewHighlight("Busiest month", review.busiestMonth?.getDisplayName(TextStyle.FULL, Locale.getDefault()))
+        }
+        if (YearReviewDetail.FAVORITE_HOUR !in style.hiddenDetails) {
+            ReviewHighlight("Favorite time of day", review.favoriteHour?.let(::hourLabel))
+        }
     }
 }
 

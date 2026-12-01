@@ -30,73 +30,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
-import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.designsystem.icons.DeftIcons
 import com.kmab.deft.tracking.StatsSummary
 import kotlin.math.roundToInt
 
-private enum class Metric(
-    val label: String,
-    val icon: ImageVector,
-) {
-    TIME("time read", DeftActionIcons.History),
-    BOOKS("finished", DeftActionIcons.Finished),
-    PAGES("pages read", DeftActionIcons.Reading),
-    STREAK("current streak", DeftActionIcons.Streak),
-    ;
-
-    fun value(summary: StatsSummary) =
-        when (this) {
-            TIME -> duration(summary.activeSeconds)
-            BOOKS -> summary.finished.toString()
-            PAGES -> summary.pages.toString()
-            STREAK -> days(summary.currentStreak)
-        }
-
-    @Composable
-    fun ink(): Color =
-        when (this) {
-            BOOKS -> LocalDeftColors.current.finishedText
-            STREAK -> LocalDeftColors.current.pausedText
-            else -> LocalDeftColors.current.accentText
-        }
-}
-
 @Composable
 internal fun Overview(summary: StatsSummary) {
-    var order by rememberSaveable { mutableStateOf(ArrayList(Metric.entries.indices.toList())) }
+    var order by rememberSaveable {
+        val dashboard = OverviewMetric.entries.filterNot { it == OverviewMetric.LONGEST_STREAK }
+        mutableStateOf(ArrayList(dashboard.map { it.ordinal }))
+    }
     val highlight: (Int) -> Unit = { slot ->
         order = ArrayList(order).apply { java.util.Collections.swap(this, 0, slot) }
     }
     StatsPanel {
         SectionTitle("Reading overview", DeftIcons.Books)
-        AnimatedContent(Metric.entries[order.first()], label = "featured metric") { FeaturedMetric(it, summary) }
-        if (LocalDensity.current.fontScale > LARGE_TEXT_SCALE) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (slot in 1..order.lastIndex) {
-                    MetricButton(Metric.entries[order[slot]], summary, { highlight(slot) }, Modifier.fillMaxWidth())
-                }
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (slot in 1..order.lastIndex) {
-                    MetricButton(
-                        Metric.entries[order[slot]],
-                        summary,
-                        { highlight(slot) },
-                        Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-            }
+        OverviewTiles(order.map(OverviewMetric.entries::get), summary) { metric ->
+            highlight(order.indexOf(metric.ordinal))
         }
         HorizontalDivider(color = LocalDeftColors.current.line)
         ValueRow("Longest streak in range", days(summary.longestStreak))
@@ -106,9 +63,53 @@ internal fun Overview(summary: StatsSummary) {
 }
 
 @Composable
-private fun FeaturedMetric(
-    metric: Metric,
+internal fun OverviewTiles(
+    order: List<OverviewMetric>,
     summary: StatsSummary,
+    animate: Boolean = true,
+    highlight: (OverviewMetric) -> Unit,
+) {
+    MetricTransition(order.first(), animate) { FeaturedMetric(it, summary, animate) }
+    if (order.size == 1) return
+    if (LocalDensity.current.fontScale > LARGE_TEXT_SCALE) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (slot in 1..order.lastIndex) {
+                MetricButton(order[slot], summary, { highlight(order[slot]) }, Modifier.fillMaxWidth(), animate)
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (slot in 1..order.lastIndex) {
+                MetricButton(
+                    order[slot],
+                    summary,
+                    { highlight(order[slot]) },
+                    Modifier.weight(1f).fillMaxHeight(),
+                    animate,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricTransition(
+    metric: OverviewMetric,
+    animate: Boolean,
+    content: @Composable (OverviewMetric) -> Unit,
+) {
+    if (animate) {
+        AnimatedContent(metric, label = "Metric selection") { content(it) }
+    } else {
+        content(metric)
+    }
+}
+
+@Composable
+private fun FeaturedMetric(
+    metric: OverviewMetric,
+    summary: StatsSummary,
+    animate: Boolean,
 ) {
     val c = LocalDeftColors.current
     val ink = metric.ink()
@@ -121,8 +122,8 @@ private fun FeaturedMetric(
             Text(metric.label, style = DeftTypography.label, color = c.text)
             Text(metric.value(summary), style = DeftTypography.display, color = ink)
         }
-        val enter = remember(metric) { Animatable(0f) }
-        LaunchedEffect(metric) { enter.animateTo(1f, tween(FEATURE_ANIMATION_MS)) }
+        val enter = remember(metric, animate) { Animatable(if (animate) 0f else 1f) }
+        LaunchedEffect(metric, animate) { if (animate) enter.animateTo(1f, tween(FEATURE_ANIMATION_MS)) }
         Box(Modifier.size(48.dp).background(ink.copy(alpha = .14f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(
                 metric.icon,
@@ -130,16 +131,16 @@ private fun FeaturedMetric(
                 Modifier.size(28.dp).graphicsLayer {
                     val remaining = 1f - enter.value
                     when (metric) {
-                        Metric.TIME -> rotationZ = -CLOCK_SWEEP * remaining
-                        Metric.BOOKS -> {
+                        OverviewMetric.TIME -> rotationZ = -CLOCK_SWEEP * remaining
+                        OverviewMetric.BOOKS -> {
                             scaleX = 1f - remaining / 2
                             scaleY = scaleX
                         }
-                        Metric.PAGES -> {
+                        OverviewMetric.PAGES -> {
                             rotationY = PAGE_SWEEP * remaining
                             cameraDistance = CAMERA_DISTANCE * density
                         }
-                        Metric.STREAK -> {
+                        OverviewMetric.STREAK, OverviewMetric.LONGEST_STREAK -> {
                             translationY = size.height * remaining / 2
                             alpha = enter.value
                         }
@@ -153,10 +154,11 @@ private fun FeaturedMetric(
 
 @Composable
 private fun MetricButton(
-    metric: Metric,
+    metric: OverviewMetric,
     summary: StatsSummary,
     select: () -> Unit,
     modifier: Modifier,
+    animate: Boolean,
 ) {
     val c = LocalDeftColors.current
     Surface(
@@ -167,7 +169,7 @@ private fun MetricButton(
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, c.line),
     ) {
-        AnimatedContent(metric, label = "metric selection") { item ->
+        MetricTransition(metric, animate) { item ->
             if (LocalDensity.current.fontScale > LARGE_TEXT_SCALE) {
                 Row(
                     Modifier.fillMaxWidth().padding(10.dp),
@@ -189,7 +191,7 @@ private fun MetricButton(
     }
 }
 
-private const val LARGE_TEXT_SCALE = 1.3f
+internal const val LARGE_TEXT_SCALE = 1.3f
 private const val FEATURE_ANIMATION_MS = 320
 private const val CLOCK_SWEEP = 60f
 private const val PAGE_SWEEP = 75f

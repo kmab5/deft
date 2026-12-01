@@ -11,10 +11,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.kmab.deft.core.designsystem.DeftTheme
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ReadingSession
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewDetail
 import com.kmab.deft.core.model.YearReviewMetric
 import com.kmab.deft.core.model.YearReviewStyle
 import com.kmab.deft.tracking.StatsBook
@@ -51,11 +53,29 @@ class YearReviewOptionsTest {
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("The reading year").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("Customize year in review").performClick()
-        compose.onNode(hasText("Pages read") and hasClickAction()).performClick()
-        compose.onNode(hasText("Books and authors") and hasClickAction()).performClick()
+        compose.onNodeWithContentDescription("Highlight pages read").performClick()
+        compose.runOnIdle { assertEquals(YearReviewMetric.PAGES, saved?.featured) }
+        compose.onNodeWithContentDescription("January,", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("January 2026").assertExists()
         compose.onNodeWithText("Done").performClick()
-        compose.runOnIdle { assertEquals(YearReviewStyle(YearReviewMetric.PAGES, books = false), saved) }
+        compose.onNodeWithContentDescription("Customize year in review").performClick()
+        compose.onNode(hasText("Time read") and hasClickAction()).performClick()
+        compose.onNode(hasText("Reading calendar") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("Books and authors") and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.runOnIdle {
+            assertEquals(
+                YearReviewStyle(
+                    YearReviewMetric.PAGES,
+                    books = false,
+                    hiddenMetrics = setOf(YearReviewMetric.TIME),
+                    hiddenDetails = setOf(YearReviewDetail.CALENDAR),
+                ),
+                saved,
+            )
+        }
+        compose.onNodeWithContentDescription("Highlight time read").assertDoesNotExist()
+        compose.onNodeWithText("Reading calendar").assertDoesNotExist()
         compose.onNodeWithText("Books and authors").assertDoesNotExist()
         compose.onNodeWithText("Reading rhythm").assertExists()
     }

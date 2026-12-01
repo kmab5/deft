@@ -3,6 +3,7 @@ package com.kmab.deft.core.datastore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.kmab.deft.core.model.StatGroup
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewDetail
 import com.kmab.deft.core.model.YearReviewMetric
 import com.kmab.deft.core.model.YearReviewStyle
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +35,14 @@ class TrackingSettingsRepositoryTest {
             assertEquals(30, repository.preferences.first().minimumSessionSeconds)
             val changed =
                 TrackingPreferences(null, 60, true, false, minimumSessionSeconds = 300).copy(
-                    yearReviewStyle = YearReviewStyle(YearReviewMetric.PAGES, books = false, rhythm = false),
+                    yearReviewStyle =
+                        YearReviewStyle(
+                            YearReviewMetric.PAGES,
+                            books = false,
+                            rhythm = false,
+                            hiddenMetrics = setOf(YearReviewMetric.BOOKS),
+                            hiddenDetails = setOf(YearReviewDetail.AUTHOR),
+                        ),
                     annualBookGoal = 40,
                     dailyMinutesGoal = 20,
                     streakMinutes = 5,

@@ -95,13 +95,20 @@ enum class StatGroup {
     RECORDS,
 }
 
-enum class YearReviewMetric { TIME, BOOKS, PAGES }
+enum class YearReviewMetric { TIME, BOOKS, PAGES, STREAK }
+
+enum class YearReviewDetail { CALENDAR, TOP_RATED, LONGEST_BOOK, AUTHOR, BUSIEST_MONTH, FAVORITE_HOUR }
 
 data class YearReviewStyle(
     val featured: YearReviewMetric = YearReviewMetric.TIME,
     val books: Boolean = true,
     val rhythm: Boolean = true,
-)
+    val hiddenMetrics: Set<YearReviewMetric> = emptySet(),
+    val hiddenDetails: Set<YearReviewDetail> = emptySet(),
+) {
+    val visibleMetrics get() = YearReviewMetric.entries.filterNot(hiddenMetrics::contains)
+    val highlighted get() = featured.takeIf { it in visibleMetrics } ?: visibleMetrics.firstOrNull()
+}
 
 data class TrackingPreferences(
     val reflowableIdleMinutes: Int? = DEFAULT_REFLOWABLE_MINUTES,

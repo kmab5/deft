@@ -7,8 +7,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.kmab.deft.core.model.StatGroup
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewDetail
 import com.kmab.deft.core.model.YearReviewMetric
 import com.kmab.deft.core.model.YearReviewStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,6 +32,14 @@ class TrackingSettingsRepository
                 value.annualBookGoal?.let { saved[ANNUAL_GOAL] = it } ?: saved.remove(ANNUAL_GOAL)
                 value.dailyMinutesGoal?.let { saved[DAILY_GOAL] = it } ?: saved.remove(DAILY_GOAL)
                 saved[REVIEW_FEATURE] = value.yearReviewStyle.featured.name
+                saved[HIDDEN_METRICS] =
+                    value.yearReviewStyle.hiddenMetrics
+                        .map { it.name }
+                        .toSet()
+                saved[HIDDEN_DETAILS] =
+                    value.yearReviewStyle.hiddenDetails
+                        .map { it.name }
+                        .toSet()
                 saved[REVIEW_BOOKS] = value.yearReviewStyle.books
                 saved[REVIEW_RHYTHM] = value.yearReviewStyle.rhythm
                 saved[STREAK] = value.streakMinutes
@@ -77,6 +87,8 @@ class TrackingSettingsRepository
                             ?: YearReviewMetric.TIME,
                         saved[REVIEW_BOOKS] ?: true,
                         saved[REVIEW_RHYTHM] ?: true,
+                        YearReviewMetric.entries.filter { it.name in saved[HIDDEN_METRICS].orEmpty() }.toSet(),
+                        YearReviewDetail.entries.filter { it.name in saved[HIDDEN_DETAILS].orEmpty() }.toSet(),
                     ),
                 reflowableIdleMinutes = timeout(saved[REFLOWABLE], TrackingPreferences.DEFAULT_REFLOWABLE_MINUTES),
                 fixedLayoutIdleMinutes = timeout(saved[FIXED], TrackingPreferences.DEFAULT_FIXED_MINUTES),
@@ -111,6 +123,8 @@ class TrackingSettingsRepository
             const val OFF = 0
             val ANNUAL_GOAL = intPreferencesKey("annual_book_goal")
             val DAILY_GOAL = intPreferencesKey("daily_reading_goal")
+            val HIDDEN_METRICS = stringSetPreferencesKey("year_review_hidden_metrics")
+            val HIDDEN_DETAILS = stringSetPreferencesKey("year_review_hidden_details")
             val REVIEW_FEATURE = stringPreferencesKey("year_review_featured_metric")
             val REVIEW_BOOKS = booleanPreferencesKey("year_review_books")
             val REVIEW_RHYTHM = booleanPreferencesKey("year_review_rhythm")

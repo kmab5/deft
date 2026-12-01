@@ -21,7 +21,10 @@ import java.io.IOException
 import kotlin.math.roundToInt
 
 /** Record the complete digest inside its scrolling viewport, including sections below the fold. */
-internal fun Modifier.captureYearReview(layer: GraphicsLayer): Modifier =
+internal fun Modifier.captureYearReview(
+    layer: GraphicsLayer,
+    recorded: () -> Unit = {},
+): Modifier =
     drawWithContent {
         val factor = (MAX_IMAGE_EDGE / maxOf(size.width, size.height)).coerceAtMost(1f)
         val pixels = IntSize((size.width * factor).roundToInt(), (size.height * factor).roundToInt())
@@ -30,6 +33,7 @@ internal fun Modifier.captureYearReview(layer: GraphicsLayer): Modifier =
                 scale(factor, pivot = Offset.Zero) { this@drawWithContent.drawContent() }
             }
             if (factor == 1f) drawLayer(layer) else drawContent()
+            recorded()
         }
     }
 
