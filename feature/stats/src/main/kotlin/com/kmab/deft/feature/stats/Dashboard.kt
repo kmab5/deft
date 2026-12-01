@@ -1,38 +1,66 @@
 package com.kmab.deft.feature.stats
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
-import com.kmab.deft.core.designsystem.DeftButton
-import com.kmab.deft.core.designsystem.DeftButtonStyle
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
-import com.kmab.deft.core.designsystem.StatTile
+import com.kmab.deft.core.designsystem.icons.DeftActionIcons
+import com.kmab.deft.core.designsystem.icons.DeftIcons
 import com.kmab.deft.core.model.TrackingPreferences
 import com.kmab.deft.tracking.GoalProgress
 import com.kmab.deft.tracking.PersonalRecords
+import com.kmab.deft.tracking.StatsHistory
 import com.kmab.deft.tracking.StatsSummary
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
+internal data class DashboardRequest(
+    val history: StatsHistory,
+    val preferences: TrackingPreferences,
+    val today: LocalDate,
+    val start: LocalDate?,
+    val end: LocalDate,
+) {
+    fun calculate() =
+        Dashboard(
+            this,
+            history.summary(start, end, preferences.streakMinutes),
+            history.goals(today, preferences.annualBookGoal, preferences.dailyMinutesGoal),
+        )
+}
+
 internal data class Dashboard(
+    val request: DashboardRequest,
     val summary: StatsSummary,
     val goals: GoalProgress,
 ) {
@@ -48,41 +76,110 @@ internal fun DashboardCharts(
     val first =
         start
             ?: listOfNotNull(summary.secondsByDate.keys.minOrNull(), summary.finishesByDate.keys.minOrNull(), end).min()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("time read", duration(summary.activeSeconds), Modifier.weight(1f))
-            StatTile("books finished", summary.finished.toString(), Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("current streak", days(summary.currentStreak), Modifier.weight(1f))
-            StatTile("pages", summary.pages.toString(), Modifier.weight(1f))
-        }
-        Text("longest streak · ${days(summary.longestStreak)}", style = DeftTypography.mono)
-        Text("average speed · ${speed(summary.pagesPerHour)}", style = DeftTypography.mono)
-        val rate = summary.abandonedRate?.let { "${(it * PERCENT).roundToInt()}%" } ?: "—"
-        Text("abandoned rate · $rate", style = DeftTypography.mono)
-    }
-    ReadingCalendar(first, end, summary.secondsByDate)
+
     val finishes = remember(summary, first, end) { finishBars(summary.finishesByDate, first, end) }
-    BarChart("books finished", finishes)
-    BarChart(
-        "time of day",
-        (0 until HOURS_PER_DAY).map {
-            val amount = summary.secondsByHour[it] ?: 0
-            ChartBar(hourLabel(it), amount, duration(amount))
-        },
-    )
-    BarChart(
-        "day of week",
-        DayOfWeek.values().map {
-            val amount = summary.secondsByWeekday[it] ?: 0
-            ChartBar(it.getDisplayName(TextStyle.SHORT, Locale.getDefault()), amount, duration(amount))
-        },
-    )
-    BarChart("formats", summary.formats.map { booksBar(it.key, it.value) })
-    BarChart("book length", summary.lengths.map { booksBar(it.key, it.value) })
-    BarChart("ratings", summary.ratings.toSortedMap().map { booksBar("${it.key} ★", it.value) })
+    PanelPair({ Overview(summary) }, { ReadingCalendar(first, end, summary.secondsByDate) })
+    PanelPair({ PatternCharts(summary, finishes) }, { BookCharts(summary) })
     PersonalBests(summary.records)
+}
+
+@Composable
+private fun Overview(summary: StatsSummary) {
+    StatsPanel {
+        SectionTitle("Reading overview", DeftIcons.Books)
+        Text("time read", style = DeftTypography.label, color = LocalDeftColors.current.muted)
+        Text(
+            duration(summary.activeSeconds),
+            style = DeftTypography.display,
+            color = LocalDeftColors.current.accentText,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MiniMetric("finished", summary.finished.toString(), Modifier.weight(1f))
+            MiniMetric("pages read", summary.pages.toString(), Modifier.weight(1f))
+            MiniMetric("current streak", days(summary.currentStreak), Modifier.weight(1f))
+        }
+        HorizontalDivider(color = LocalDeftColors.current.line)
+        ValueRow("Longest streak", days(summary.longestStreak))
+        ValueRow("Average speed", speed(summary.pagesPerHour))
+        ValueRow("Abandoned rate", summary.abandonedRate?.let { "${(it * PERCENT).roundToInt()}%" } ?: "—")
+    }
+}
+
+@Composable
+private fun PatternCharts(
+    summary: StatsSummary,
+    finishes: List<ChartBar>,
+) {
+    ChartPanel("Reading patterns", listOf("Time of day", "Day of week", "Books finished")) { mode ->
+        when (mode) {
+            "Time of day" ->
+                (0 until HOURS_PER_DAY).map {
+                    val amount = summary.secondsByHour[it] ?: 0
+                    ChartBar(hourLabel(it), amount, duration(amount))
+                }
+            "Day of week" ->
+                DayOfWeek.values().map {
+                    val amount = summary.secondsByWeekday[it] ?: 0
+                    ChartBar(it.getDisplayName(TextStyle.FULL, Locale.getDefault()), amount, duration(amount))
+                }
+            else -> finishes
+        }
+    }
+}
+
+@Composable
+private fun BookCharts(summary: StatsSummary) {
+    ChartPanel("Book breakdown", listOf("Formats", "Book length", "Ratings")) { mode ->
+        when (mode) {
+            "Formats" -> summary.formats.map { booksBar(it.key, it.value) }
+            "Book length" -> summary.lengths.map { booksBar(it.key, it.value) }
+            else -> summary.ratings.toSortedMap().map { booksBar("${it.key} ★", it.value) }
+        }
+    }
+}
+
+@Composable
+private fun MiniMetric(
+    label: String,
+    value: String,
+    modifier: Modifier,
+) {
+    Column(modifier) {
+        Text(value, style = DeftTypography.statMedium)
+        Text(label, style = DeftTypography.label, color = LocalDeftColors.current.muted)
+    }
+}
+
+@Composable
+private fun ChartPanel(
+    title: String,
+    choices: List<String>,
+    data: (String) -> List<ChartBar>,
+) {
+    var selected by rememberSaveable { mutableStateOf(choices.first()) }
+    var menu by remember { mutableStateOf(false) }
+    StatsPanel {
+        SectionTitle(title, DeftIcons.Stats)
+        Box {
+            OutlinedButton(onClick = { menu = true }) {
+                Text(selected)
+                Icon(DeftActionIcons.ChevronRight, null, Modifier.size(18.dp).rotate(DROPDOWN_ROTATION))
+            }
+            DropdownMenu(
+                expanded = menu,
+                onDismissRequest = { menu = false },
+                containerColor = LocalDeftColors.current.surface,
+            ) {
+                choices.forEach { choice ->
+                    DropdownMenuItem(text = { Text(choice) }, onClick = {
+                        selected = choice
+                        menu = false
+                    }, trailingIcon = { if (choice == selected) Icon(DeftActionIcons.Check, "selected") })
+                }
+            }
+        }
+        Crossfade(selected, label = "chart measure") { choice -> BarChart(choice, data(choice)) }
+    }
 }
 
 private fun finishBars(
@@ -97,22 +194,20 @@ private fun finishBars(
                 finishes.entries.groupBy { it.key.year }.mapValues { (_, entries) ->
                     entries.sumOf { it.value }
                 }
-            (start.year..end.year).map { booksBar(it.toString(), counts[it] ?: 0) }
+            counts.toSortedMap().map { (year, count) -> booksBar(year.toString(), count) }
         }
         ChronoUnit.DAYS.between(start, end) > DAYS_BEFORE_MONTHLY -> {
             val counts =
                 finishes.entries.groupBy { YearMonth.from(it.key) }.mapValues { (_, entries) ->
                     entries.sumOf { it.value }
                 }
-            (0L..months).map {
-                val month = YearMonth.from(start).plusMonths(it)
-                booksBar(month.toString(), counts[month] ?: 0)
+            counts.toSortedMap().map { (month, count) ->
+                booksBar(month.format(DateTimeFormatter.ofPattern("MMM yyyy")), count)
             }
         }
         else ->
-            (start.toEpochDay()..end.toEpochDay()).map {
-                val date = LocalDate.ofEpochDay(it)
-                booksBar(date.toString(), finishes[date] ?: 0)
+            finishes.toSortedMap().map { (date, count) ->
+                booksBar(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), count)
             }
     }
 }
@@ -128,15 +223,9 @@ private fun PersonalBests(records: PersonalRecords) {
             "longest streak" to days(records.longestStreak),
             "books in one month" to records.mostBooksInMonth.toString(),
         )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("personal bests in this range", style = DeftTypography.title)
-        rows.forEach { (label, value) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(5.dp).background(LocalDeftColors.current.accent))
-                Text(label, Modifier.weight(1f), style = DeftTypography.body)
-                Text(value, style = DeftTypography.mono)
-            }
-        }
+    StatsPanel {
+        SectionTitle("Personal bests", DeftActionIcons.Trophy)
+        rows.forEach { (label, value) -> ValueRow(label, value) }
     }
 }
 
@@ -146,8 +235,8 @@ internal fun GoalSection(
     progress: GoalProgress,
     onOpenGoals: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("goals", style = DeftTypography.title)
+    StatsPanel {
+        SectionTitle("Goals", DeftActionIcons.Finished)
         preferences.annualBookGoal?.let { target ->
             GoalMeter("${progress.yearFinished} / $target books this year", progress.yearFinished.toFloat() / target)
             val difference = progress.paceDifference
@@ -157,7 +246,7 @@ internal fun GoalSection(
                     difference < 0 -> "${difference.absoluteValue} behind schedule"
                     else -> "on schedule"
                 }
-            Text(pace, style = DeftTypography.mono)
+            Text(pace, style = DeftTypography.label, color = LocalDeftColors.current.muted)
         }
         preferences.dailyMinutesGoal?.let { target ->
             val minutes = progress.todaySeconds / SECONDS_PER_MINUTE
@@ -166,7 +255,7 @@ internal fun GoalSection(
                 progress.todaySeconds.toFloat() / (target * SECONDS_PER_MINUTE),
             )
         }
-        DeftButton("edit goals", onOpenGoals, style = DeftButtonStyle.Secondary)
+        StatsLink("edit goals", DeftActionIcons.Settings, onOpenGoals)
     }
 }
 
@@ -176,8 +265,9 @@ private fun GoalMeter(
     fraction: Float,
 ) {
     Text(label, style = DeftTypography.mono)
+    val progress by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "goal progress")
     LinearProgressIndicator(
-        progress = { fraction.coerceIn(0f, 1f) },
+        progress = { progress },
         modifier = Modifier.fillMaxWidth(),
         color = LocalDeftColors.current.accent,
         trackColor = LocalDeftColors.current.surface2,
@@ -189,17 +279,10 @@ internal fun hourLabel(hour: Int) = "%02d:00".format(Locale.getDefault(), hour)
 private fun booksBar(
     label: String,
     value: Int,
-) = ChartBar(
-    label,
-    value.toLong(),
-    if (value ==
-        1
-    ) {
-        "1 book"
-    } else {
-        "$value books"
-    },
-)
+): ChartBar {
+    val amount = if (value == 1) "1 book" else "$value books"
+    return ChartBar(label, value.toLong(), amount)
+}
 
 private fun days(count: Int) = if (count == 1) "1 day" else "$count days"
 

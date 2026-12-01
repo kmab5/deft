@@ -1,30 +1,42 @@
 package com.kmab.deft.feature.stats
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kmab.deft.core.designsystem.DeftButton
-import com.kmab.deft.core.designsystem.DeftButtonStyle
 import com.kmab.deft.core.designsystem.DeftTypography
-import com.kmab.deft.core.designsystem.FilterChip
+import com.kmab.deft.core.designsystem.LocalDeftColors
+import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.model.TrackingPreferences
 import com.kmab.deft.tracking.StatsHistory
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +44,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
 
 @Composable
@@ -47,10 +61,22 @@ fun StatsScreen(onOpenGoals: () -> Unit) {
     }
     val current = history
     val settings = preferences
-    if (current != null && settings != null) StatsContent(current, settings, today, onOpenGoals)
+    if (current != null && settings != null) {
+        StatsContent(current, settings, today, onOpenGoals)
+    } else {
+        LoadingStats()
+    }
 }
 
-private enum class Range { WEEK, MONTH, YEAR, ALL, CUSTOM }
+private enum class Range(
+    val label: String,
+) {
+    WEEK("This week"),
+    MONTH("This month"),
+    YEAR("This year"),
+    ALL("All time"),
+    CUSTOM("Custom dates"),
+}
 
 @Composable
 internal fun StatsContent(
@@ -82,48 +108,67 @@ internal fun StatsContent(
             pickingDates = false
         }
     }
-    Column(Modifier.verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Range.entries.forEach { option ->
-                FilterChip(option.name.lowercase(), option == range, {
-                    if (option == Range.CUSTOM) pickingDates = true else range = option
-                })
+    val request = DashboardRequest(history, preferences, today, start, end)
+    val result by produceState<Dashboard?>(initialValue = null, key1 = request) {
+        value = withContext(Dispatchers.Default) { request.calculate() }
+    }
+    val pending = result?.request != request
+    var showProgress by remember(request) { mutableStateOf(false) }
+    LaunchedEffect(request, pending) {
+        if (pending) delay(LOADING_DELAY_MILLIS)
+        showProgress = pending
+    }
+    Column(Modifier.verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
+            DateRangeControl(range, start, end) { option ->
+                if (option == Range.CUSTOM) pickingDates = true else range = option
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp)) {
+                if (showProgress) LoadingStats()
             }
         }
-        key(history, today, start, end, preferences) {
-            val result by produceState<Dashboard?>(null) {
-                value =
-                    withContext(Dispatchers.Default) {
-                        Dashboard(
-                            history.summary(start, end, preferences.streakMinutes),
-                            history.goals(today, preferences.annualBookGoal, preferences.dailyMinutesGoal),
-                        )
-                    }
+        result?.let { dashboard ->
+            val source = dashboard.request
+            if (dashboard.empty) {
+                EmptyPeriod(source.history.sessions.isEmpty() && source.history.readThroughs.isEmpty())
+            } else {
+                DashboardCharts(dashboard.summary, source.start, source.end)
             }
-            result?.let { dashboard ->
-                val summary = dashboard.summary
-                if (dashboard.empty) {
-                    if (range == Range.CUSTOM) Text("$start – $end", style = DeftTypography.mono)
-                    EmptyPeriod(history.sessions.isEmpty() && history.readThroughs.isEmpty())
-                } else {
-                    DashboardCharts(summary, start, end)
-                }
-                GoalSection(preferences, dashboard.goals, onOpenGoals)
-                DeftButton("year in review", { reviewing = true }, Modifier.fillMaxWidth(), DeftButtonStyle.Secondary)
-            }
+            GoalSection(source.preferences, dashboard.goals, onOpenGoals)
+            StatsLink("year in review", DeftActionIcons.Reading) { reviewing = true }
         }
     }
 }
+
+@Composable
+internal fun LoadingStats() {
+    val c = LocalDeftColors.current
+    LinearProgressIndicator(
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Loading reading statistics" },
+        color = c.accent,
+        trackColor = c.surface2,
+    )
+}
+
+private const val LOADING_DELAY_MILLIS = 180L
 
 private const val DATE_REFRESH_MILLIS = 60_000L
 
 @Composable
 private fun EmptyPeriod(noHistory: Boolean) {
-    if (noHistory) {
-        Text("no sessions yet.", style = DeftTypography.headline)
-        Text("Open a book. The clock starts itself.")
-    } else {
-        Text("no reading in this range.", style = DeftTypography.headline)
+    val guidance =
+        if (noHistory) {
+            "Open a book. The clock starts itself."
+        } else {
+            "Choose a different date range to see your reading."
+        }
+    StatsPanel {
+        SectionTitle(if (noHistory) "no sessions yet." else "no reading in this range.", DeftActionIcons.Reading)
+        Text(
+            guidance,
+            style = DeftTypography.body,
+            color = LocalDeftColors.current.muted,
+        )
     }
 }
 
@@ -138,3 +183,75 @@ private fun Range.startDate(
         Range.ALL -> null
         Range.CUSTOM -> LocalDate.ofEpochDay(customStart)
     }
+
+@Composable
+private fun DateRangeControl(
+    range: Range,
+    start: LocalDate?,
+    end: LocalDate,
+    select: (Range) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val c = LocalDeftColors.current
+    val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val dates =
+        if (start ==
+            null
+        ) {
+            "Through " + end.format(format)
+        } else {
+            start.format(format) + " – " + end.format(format)
+        }
+    Box {
+        StatsLinkWithDate(range.label, dates) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface) {
+            Range.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label, color = c.text, style = DeftTypography.body) },
+                    trailingIcon = {
+                        if (option == range) Icon(DeftActionIcons.Check, "selected", tint = c.accentText)
+                    },
+                    onClick = {
+                        open = false
+                        select(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsLinkWithDate(
+    label: String,
+    dates: String,
+    open: () -> Unit,
+) {
+    val c = LocalDeftColors.current
+    Surface(
+        onClick = open,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "change date range" },
+        shape =
+            androidx.compose.foundation.shape
+                .RoundedCornerShape(12.dp),
+        color = c.surface2,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(DeftActionIcons.Calendar, null, tint = c.accentText)
+            Column(Modifier.weight(1f)) {
+                Text(label, style = DeftTypography.title, color = c.text)
+                Text(dates, style = DeftTypography.mono, color = c.muted)
+            }
+            Icon(
+                DeftActionIcons.ChevronRight,
+                null,
+                Modifier.size(20.dp).rotate(DROPDOWN_ROTATION),
+                tint = c.accentText,
+            )
+        }
+    }
+}

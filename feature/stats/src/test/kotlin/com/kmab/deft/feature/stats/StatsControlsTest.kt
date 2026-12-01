@@ -45,7 +45,7 @@ class StatsControlsTest {
         assertEquals(true, openedGoals)
         compose.onNodeWithText("year in review").performScrollTo().performClick()
         compose.onNodeWithText("2026").assertExists()
-        compose.onNodeWithText("previous year").performClick()
+        compose.onNodeWithContentDescription("previous year").performClick()
         compose.onNodeWithText("2025").assertExists()
     }
 
@@ -61,9 +61,10 @@ class StatsControlsTest {
             DeftTheme { StatsContent(history, TrackingPreferences(dailyMinutesGoal = 10), today) {} }
         }
         awaitText("no reading in this range.")
-        compose.onNodeWithText("all").performClick()
+        compose.onNodeWithContentDescription("change date range").performClick()
+        compose.onNodeWithText("All time").performClick()
         awaitText("time read")
-        compose.onNodeWithText("2025-06-09 – 2026-11-30").performScrollTo().assertExists()
+        compose.onNodeWithText("June 2025").performScrollTo().assertExists()
         compose.onNodeWithText("0 / 10 minutes today").performScrollTo().assertExists()
     }
 
@@ -78,6 +79,8 @@ class StatsControlsTest {
                 CustomDates(today.minusDays(6), today, {}, { start, end -> selection = start to end })
             }
         }
+        compose.onNodeWithContentDescription("choose start date").performClick()
+        compose.onNodeWithText("choose date").performClick()
         compose.onNodeWithText("start date").performTextReplacement("2026-12-01")
         compose.onNodeWithText("apply").assertIsNotEnabled()
         compose.onNodeWithText("start date").performTextReplacement("2026-11-01")
@@ -87,10 +90,16 @@ class StatsControlsTest {
 
     @Test fun calendarCellsExposeDatesAndRevealExactTime() {
         compose.setContent {
-            DeftTheme { ReadingCalendar(today.minusDays(6), today, mapOf(today to 7500L)) }
+            DeftTheme { ReadingCalendar(today.minusMonths(1), today, mapOf(today to 7500L)) }
         }
         compose.onNodeWithContentDescription("2026-11-30, 2h 5m").performClick()
-        compose.onNodeWithText("2026-11-30 · 2h 5m").assertExists()
+        compose.onNodeWithText("Mon, Nov 30 · 2h 5m").assertExists()
+        compose.onNodeWithContentDescription("next month").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("previous month").performClick()
+        compose.onNodeWithText("October 2026").assertExists()
+        compose.onNodeWithContentDescription("previous month").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("2026-10-30, 0m").performClick()
+        compose.onNodeWithText("Fri, Oct 30 · 0m").assertExists()
     }
 
     @Test fun chartBarsRevealValues() {
@@ -98,6 +107,6 @@ class StatsControlsTest {
             DeftTheme { BarChart("formats", listOf(ChartBar("EPUB", 4, "4 books"))) }
         }
         compose.onNodeWithContentDescription("EPUB, 4 books").performClick()
-        compose.onNodeWithText("EPUB · 4 books").assertExists()
+        compose.onNodeWithText("100% of total").assertExists()
     }
 }

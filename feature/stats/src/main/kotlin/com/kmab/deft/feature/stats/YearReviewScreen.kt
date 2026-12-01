@@ -1,7 +1,8 @@
 package com.kmab.deft.feature.stats
 
 import android.animation.ValueAnimator
-import androidx.compose.foundation.background
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,16 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -28,16 +28,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import com.kmab.deft.core.designsystem.CoverImage
+import com.kmab.deft.core.designsystem.DeftMotion
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.GeneratedCover
 import com.kmab.deft.core.designsystem.LocalDeftColors
+import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.designsystem.privateCoverFile
 import com.kmab.deft.core.model.TrackingPreferences
 import com.kmab.deft.tracking.StatsBook
@@ -56,78 +58,117 @@ internal fun YearReviewScreen(
     onBack: () -> Unit,
 ) {
     var year by rememberSaveable { mutableIntStateOf(currentYear) }
-    Column(Modifier.fillMaxSize()) {
-        TextButton(onClick = onBack) { Text("back to stats") }
+    val c = LocalDeftColors.current
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(DeftActionIcons.Back, "back to stats") }
+            Text("Year in review", Modifier.weight(1f), style = DeftTypography.title, color = c.text)
+        }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton(onClick = { year-- }, enabled = year > 1) { Text("previous year") }
-            Text(year.toString(), style = DeftTypography.statMedium)
-            TextButton(onClick = { year++ }, enabled = year < currentYear) { Text("next year") }
-        }
-        key(history, year, preferences.streakMinutes) {
-            val review by produceState<YearReview?>(null) {
-                value = withContext(Dispatchers.Default) { history.yearInReview(year, preferences.streakMinutes) }
+            IconButton(onClick = { year-- }, enabled = year > 1) {
+                Icon(DeftActionIcons.ChevronRight, "previous year", Modifier.rotate(BACKWARD_ROTATION))
             }
-            review?.let {
-                val pages = remember(it) { reviewPages(it) }
-                if (preferences.celebrations && ValueAnimator.areAnimatorsEnabled()) {
-                    val state = rememberPagerState { pages.size }
-                    Text(
-                        "${state.currentPage + 1} / ${pages.size}",
-                        Modifier.padding(horizontal = 16.dp),
-                        style = DeftTypography.mono,
-                    )
-                    VerticalPager(state, modifier = Modifier.fillMaxSize()) { page ->
-                        ReviewPage(pages[page], Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
-                    }
-                } else {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        pages.forEach { page -> ReviewPage(page, Modifier.fillMaxWidth()) }
-                    }
+            Text(year.toString(), style = DeftTypography.display, color = c.accentText)
+            IconButton(
+                onClick = { year++ },
+                enabled = year < currentYear,
+            ) { Icon(DeftActionIcons.ChevronRight, "next year") }
+        }
+        val review by produceState<YearReview?>(null, history, year, preferences.streakMinutes) {
+            value = withContext(Dispatchers.Default) { history.yearInReview(year, preferences.streakMinutes) }
+        }
+        val motion = preferences.celebrations && ValueAnimator.areAnimatorsEnabled()
+        val transitionMillis = if (motion) DeftMotion.MEDIUM else 0
+        Crossfade(review, animationSpec = tween(transitionMillis), label = "Year in review") { current ->
+            if (current != null) ReviewDigest(current) else LoadingStats()
+        }
+    }
+}
+
+private enum class ReviewScene(
+    val caption: String,
+) {
+    TOTALS("The reading year"),
+    BOOKS("Books and authors"),
+    RHYTHM("Reading rhythm"),
+}
+
+@Composable
+private fun ReviewDigest(review: YearReview) {
+    val summary = review.summary
+    if (summary.activeSeconds == 0L && summary.finished == 0 && summary.abandonedRate == null) {
+        StatsPanel {
+            SectionTitle("No reading this year", DeftActionIcons.Reading)
+            Text(
+                "Choose another year to see your reading history.",
+                style = DeftTypography.body,
+                color = LocalDeftColors.current.muted,
+            )
+        }
+    } else {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PanelPair(
+                { ReviewSceneCard(ReviewScene.TOTALS, review) },
+                { ReviewSceneCard(ReviewScene.BOOKS, review) },
+            )
+            ReviewSceneCard(ReviewScene.RHYTHM, review)
+        }
+    }
+}
+
+@Composable
+private fun ReviewSceneCard(
+    scene: ReviewScene,
+    review: YearReview,
+) {
+    val c = LocalDeftColors.current
+    StatsPanel {
+        when (scene) {
+            ReviewScene.TOTALS -> {
+                SectionTitle(scene.caption, DeftActionIcons.History)
+                Text(duration(review.summary.activeSeconds), style = DeftTypography.celebrate, color = c.accentText)
+                Text("time read", style = DeftTypography.title, color = c.muted)
+                HorizontalDivider(color = c.line)
+                ValueRow("Books finished", review.summary.finished.toString())
+                ValueRow("Pages read", review.summary.pages.toString())
+            }
+            ReviewScene.BOOKS -> {
+                SectionTitle(scene.caption, DeftActionIcons.Reading)
+                if (review.topRatedBooks.isNotEmpty()) {
+                    Text("Top rated", style = DeftTypography.label, color = c.muted)
+                    ReviewCovers(review.topRatedBooks)
                 }
+                ReviewHighlight("Longest book", review.longestBook)
+                ReviewHighlight("Most-read author", review.mostReadAuthor)
+            }
+            ReviewScene.RHYTHM -> {
+                SectionTitle(scene.caption, DeftActionIcons.History)
+                ReviewHighlight(
+                    "Busiest month",
+                    review.busiestMonth?.getDisplayName(TextStyle.FULL, Locale.getDefault()),
+                )
+                ReviewHighlight("Favorite time of day", review.favoriteHour?.let(::hourLabel))
+                ValueRow("Longest streak", "${review.summary.longestStreak} days")
             }
         }
     }
 }
 
-private data class ReviewPageData(
-    val caption: String,
-    val value: String,
-    val books: List<StatsBook> = emptyList(),
-)
-
-private fun reviewPages(review: YearReview) =
-    listOf(
-        ReviewPageData("books finished", review.summary.finished.toString()),
-        ReviewPageData("time read", duration(review.summary.activeSeconds)),
-        ReviewPageData("pages read", review.summary.pages.toString()),
-        ReviewPageData("top rated", review.topRatedBooks.firstOrNull()?.title ?: "—", review.topRatedBooks),
-        ReviewPageData("longest book", review.longestBook ?: "—"),
-        ReviewPageData("most-read author", review.mostReadAuthor ?: "—"),
-        ReviewPageData(
-            "busiest month",
-            review.busiestMonth?.getDisplayName(TextStyle.FULL, Locale.getDefault()) ?: "—",
-        ),
-        ReviewPageData("favorite time of day", review.favoriteHour?.let(::hourLabel) ?: "—"),
-    )
-
 @Composable
-private fun ReviewPage(
-    page: ReviewPageData,
-    modifier: Modifier,
+private fun ReviewHighlight(
+    label: String,
+    value: String?,
 ) {
-    val colors = LocalDeftColors.current
-    Column(modifier.background(colors.surface).padding(20.dp), verticalArrangement = Arrangement.Center) {
-        Text(page.caption, style = DeftTypography.title, color = colors.muted)
-        Text(
-            page.value,
-            style = DeftTypography.statLarge.copy(fontSize = 56.sp, lineHeight = 62.sp),
-            color = colors.text,
-        )
-        if (page.books.isNotEmpty()) ReviewCovers(page.books)
+    Column {
+        Text(label, style = DeftTypography.label, color = LocalDeftColors.current.muted)
+        Text(value ?: "—", style = DeftTypography.headline, color = LocalDeftColors.current.text)
     }
 }
 

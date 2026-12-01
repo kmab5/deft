@@ -1,0 +1,183 @@
+package com.kmab.deft.feature.stats
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.kmab.deft.core.designsystem.DeftTypography
+import com.kmab.deft.core.designsystem.LocalDeftColors
+import com.kmab.deft.core.designsystem.icons.DeftActionIcons
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+@Composable
+internal fun ReadingCalendar(
+    start: LocalDate,
+    end: LocalDate,
+    seconds: Map<LocalDate, Long>,
+) {
+    val c = LocalDeftColors.current
+    var focus by rememberSaveable(start, end) { mutableLongStateOf((seconds.keys.maxOrNull() ?: end).toEpochDay()) }
+    val selected = LocalDate.ofEpochDay(focus)
+    val month = YearMonth.from(selected)
+    val first = month.atDay(1)
+    val last = month.atEndOfMonth()
+    val max = seconds.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    StatsPanel {
+        SectionTitle("Reading calendar", DeftActionIcons.Calendar)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            var jump by rememberSaveable { mutableStateOf(false) }
+            if (jump) {
+                StatsDatePicker(selected, start, end, onDismiss = { jump = false }) {
+                    focus = it.toEpochDay()
+                    jump = false
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                TextButton(onClick = { jump = true }) {
+                    Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), style = DeftTypography.title)
+                }
+            }
+            MonthArrow(false, start < first) { focus = first.minusDays(1).toEpochDay() }
+            MonthArrow(true, end > last) { focus = last.plusDays(1).toEpochDay() }
+        }
+        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                DayOfWeek.values().forEach {
+                    Text(
+                        it.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        style = DeftTypography.monoSmall,
+                        color = c.muted,
+                    )
+                }
+            }
+            val offset = first.dayOfWeek.value - 1
+            val firstVisible = maxOf(first, start)
+            val lastVisible = minOf(last, end)
+            val firstWeek = (offset + firstVisible.dayOfMonth - 1) / DAYS_IN_WEEK
+            val lastWeek = (offset + lastVisible.dayOfMonth - 1) / DAYS_IN_WEEK
+            for (week in firstWeek..lastWeek) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(DAYS_IN_WEEK) { weekday ->
+                        val day = first.plusDays((week * DAYS_IN_WEEK + weekday - offset).toLong())
+                        if (day in firstVisible..lastVisible) {
+                            val amount = seconds[day] ?: 0
+                            CalendarDay(day, amount, amount.toFloat() / max, day == selected, Modifier.weight(1f)) {
+                                focus = day.toEpochDay()
+                            }
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            selected.format(DateTimeFormatter.ofPattern("EEE, MMM d")) + " · " + duration(seconds[selected] ?: 0),
+            style = DeftTypography.label,
+            color = c.text,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Less", style = DeftTypography.monoSmall, color = c.muted)
+            repeat(HEAT_STEPS + 1) { level ->
+                Box(Modifier.size(12.dp).background(heatColor(level.toFloat() / HEAT_STEPS), RoundedCornerShape(3.dp)))
+            }
+            Text("More", style = DeftTypography.monoSmall, color = c.muted)
+        }
+    }
+}
+
+@Composable
+private fun MonthArrow(
+    next: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(
+            DeftActionIcons.ChevronRight,
+            if (next) "next month" else "previous month",
+            Modifier.rotate(if (next) 0f else BACKWARD_ROTATION),
+        )
+    }
+}
+
+@Composable
+private fun heatColor(intensity: Float): Color {
+    val c = LocalDeftColors.current
+    val level =
+        kotlin.math
+            .ceil(intensity * HEAT_STEPS)
+            .toInt()
+            .coerceIn(0, HEAT_STEPS)
+    return lerp(c.surface2, c.accent, level.toFloat() / HEAT_STEPS)
+}
+
+@Composable
+private fun CalendarDay(
+    day: LocalDate,
+    amount: Long,
+    intensity: Float,
+    selected: Boolean,
+    modifier: Modifier,
+    choose: () -> Unit,
+) {
+    val c = LocalDeftColors.current
+    val shade by animateColorAsState(heatColor(intensity), label = "reading intensity")
+    val shape = RoundedCornerShape(6.dp)
+    val ink = if (shade.luminance() > CONTRAST_THRESHOLD) Color.Black else Color.White
+    Column(
+        modifier
+            .clip(shape)
+            .background(shade)
+            .selectable(selected, role = Role.Button, onClick = choose)
+            .semantics { contentDescription = "$day, ${duration(amount)}" }
+            .heightIn(min = 44.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(day.dayOfMonth.toString(), style = DeftTypography.label, color = if (amount > 0) ink else c.muted)
+        Box(Modifier.size(12.dp, 2.dp).background(if (selected) ink else Color.Transparent, shape))
+    }
+}
+
+private const val DAYS_IN_WEEK = 7
+private const val HEAT_STEPS = 4
+private const val CONTRAST_THRESHOLD = 0.179f
