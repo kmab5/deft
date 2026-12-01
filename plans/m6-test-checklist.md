@@ -1,14 +1,18 @@
-# M6 device checklist · Deft 0.6.3
+# M6 device checklist · Deft 0.6.4
 
-Install the signed `deft-0.6.3.apk` over 0.6.2.
+## 0.6.4 compact annual heatmap
+
+- [ ] In Stats, select Year and toggle compact mode. Follow the 100 cells from January to December and switch back to the detailed calendar.
+- [ ] Enable compact mode in Year in review. Check that all enabled totals, book highlights and reading rhythm fit together at normal text size. At larger text sizes, check that everything remains reachable.
+- [ ] Compare the compact recap with its shared PNG. Change years, including a leap year, and confirm the heatmap reflects the selected year.
 
 ## 0.6.3 retest
 
-- [ ] Finish a book that earns multiple records. Watch the personal-best value fade to the next record and wrap around. Try a single record, disable system animations, and read the records with TalkBack.
-- [ ] Open the date-range dropdown and the three-dot menu in Paper and Ink. Compare their faint outlines.
-- [ ] Find a finish date in Stats. Check its outline, tap it to read the titles, then open the day. Compare a quiet day and a busy day at normal and large text in portrait and landscape.
-- [ ] In Year in review, tap different overview totals to feature them. Hide individual totals and recap sections, switch years, then close and reopen the recap to check your choices.
-- [ ] Inspect the annual heatmap for a year you read in. Compare its activity against Stats and share the year as a PNG. Check the image matches your chosen totals and sections. Repeat with the heatmap hidden.
+- [X] Finish a book that earns multiple records. Watch the personal-best value fade to the next record and wrap around. Try a single record, disable system animations, and read the records with TalkBack.
+- [X] Open the date-range dropdown and the three-dot menu in Paper and Ink. Compare their faint outlines.
+- [X] Find a finish date in Stats. Check its outline, tap it to read the titles, then open the day. Compare a quiet day and a busy day at normal and large text in portrait and landscape.
+- [X] In Year in review, tap different overview totals to feature them. Hide individual totals and recap sections, switch years, then close and reopen the recap to check your choices.
+- [X] Inspect the annual heatmap for a year you read in. Compare its activity against Stats and share the year as a PNG. Check the image matches your chosen totals and sections. Repeat with the heatmap hidden.
 
 ## 0.6.2 retest
 
@@ -66,10 +70,8 @@ Install the signed `deft-0.6.3.apk` over 0.6.2.
 
 ## Acceptance
 
-- [ ] M6 accepted for merge into main.
+- [X] M6 accepted for merge into main.
 
 ### Feedback
 
-- the outline on days with completed books is enough, get rid of the tick right under the date number
-- some spacing, orientation and hierarchy issues in the day view
-- i love the new stats reading overview design, we still need to work on the year in review, the customizable-ness took a step forward but the design itself took a step back, make the customization more intuitive, make the components themselves interactive (for example for the overview, you could do the same this as the one on the stats page, then allow the user to show or hide specific stats), add a heatmap for the year as well, work on the design
+- one minor addition, for both the year in review and normal stats tab, for the yearly heatmap, add a toggle for compact mode that compacts the heatmap of the entire year into a 10 by 10 grid representing the 100 percent of the year. the goal for the year in review is to make all the stats fit one screen with the compact mode enabled. once you make this edit, no need to run local build, just merge onto main and push
