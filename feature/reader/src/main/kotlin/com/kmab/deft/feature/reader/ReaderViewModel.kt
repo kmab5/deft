@@ -162,7 +162,10 @@ internal class ReaderViewModel
         fun measuredPace(bookId: Long) =
             stats.observe().map { history -> history.book(bookId).pagesPerHour ?: history.overallPagesPerHour }
 
-        fun saveAutoScrollSeconds(seconds: Int) = action { settings.update { it.copy(autoScrollSeconds = seconds) } }
+        fun saveAutoScrollPace(
+            measured: Boolean,
+            seconds: Int,
+        ) = action { settings.update { it.copy(autoScrollMeasured = measured, autoScrollSeconds = seconds) } }
 
         fun chooseReading(choice: ReaderOpenChoice) {
             if (state.value.choosing) return

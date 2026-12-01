@@ -23,6 +23,7 @@ internal data class ReaderPagedCallbacks(
     val selected: (Locator) -> Unit,
     val action: (ReaderSelectionAction, Locator) -> Unit,
     val external: (String) -> Unit,
+    val pageChanged: (Int, Int, Locator) -> Unit,
     val loaded: () -> Unit,
 )
 
@@ -68,6 +69,12 @@ internal class ReaderPagedFactory(
                     },
                 paginationListener =
                     object : EpubNavigatorFragment.PaginationListener {
+                        override fun onPageChanged(
+                            pageIndex: Int,
+                            totalPages: Int,
+                            locator: Locator,
+                        ) = callbacks.pageChanged(pageIndex, totalPages, locator)
+
                         override fun onPageLoaded() = callbacks.loaded()
                     },
             )

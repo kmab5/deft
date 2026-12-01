@@ -39,6 +39,9 @@ internal class ContinuousReaderView(
     private var annotations = emptyList<HighlightEntity>()
     private var ready = false
     private var destroyed = false
+    private val positionCounts by lazy {
+        JSONObject(session.positions.groupingBy { it.href.toString().substringBefore('#') }.eachCount())
+    }
     private var css = continuousReaderStyles(preferences, theme, session.fonts)
     private var target = initialLocator
     private var targetSearch = false
@@ -137,7 +140,8 @@ internal class ContinuousReaderView(
         if (pace == null) {
             script("deftContinuous.pauseAutoScroll();")
         } else if (ready && !destroyed) {
-            script("deftContinuous.startAutoScroll(${pace.seconds},$token,${pace.chapterPositions});")
+            val positions = if (pace.measured) positionCounts.toString() else "null"
+            script("deftContinuous.startAutoScroll(${pace.seconds},$token,$positions);")
         } else {
             callbacks.onAutoStopped(token)
         }

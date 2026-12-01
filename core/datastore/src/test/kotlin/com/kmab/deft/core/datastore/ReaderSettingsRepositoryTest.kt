@@ -61,6 +61,8 @@ class ReaderSettingsRepositoryTest {
                     fullScreen = false,
                     tapToTurn = false,
                     orientation = ReaderOrientation.LANDSCAPE,
+                    autoScrollEnabled = true,
+                    autoScrollMeasured = true,
                     autoScrollSeconds = 75,
                 )
             try {

@@ -49,6 +49,7 @@ internal class ReaderInteraction(
     fun rendered(
         token: Long,
         locator: Locator,
+        automatic: Boolean = false,
     ) {
         if (token != generation) return
         if (!state.value.rendered) {
@@ -56,7 +57,7 @@ internal class ReaderInteraction(
             state.update { it.copy(rendered = true, locator = locator) }
             visibility.rendered(true)
         }
-        location(token, locator)
+        location(token, locator, automatic)
     }
 
     fun location(

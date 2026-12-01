@@ -31,6 +31,8 @@ data class ReaderPreferences(
     val fullScreen: Boolean = true,
     val tapToTurn: Boolean = true,
     val orientation: ReaderOrientation = ReaderOrientation.SYSTEM,
+    val autoScrollEnabled: Boolean = false,
+    val autoScrollMeasured: Boolean = false,
     val autoScrollSeconds: Int = 30,
 ) {
     fun normalized(): ReaderPreferences =

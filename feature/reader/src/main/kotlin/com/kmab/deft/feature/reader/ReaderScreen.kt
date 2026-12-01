@@ -41,6 +41,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -182,7 +184,6 @@ internal fun ReaderScreen(
     )
 
     SideEffect {
-        pauseObscuredAutoScroll(navigator, tracking, overlays.open, state.rendered)
         navigator?.annotations(annotations.highlights)
     }
 
@@ -199,7 +200,7 @@ internal fun ReaderScreen(
                             factory = { context ->
                                 ReaderContainer(
                                     context,
-                                    model.interaction::userInput,
+                                    navigator::manualGesture,
                                     { navigator.handlesSwipes },
                                     navigator::swipe,
                                     { navigator.nativeSwipes },
@@ -223,8 +224,6 @@ internal fun ReaderScreen(
                     }
                     ReaderChrome(
                         visible = chrome,
-                        showAutoScroll = session.supportsAutoScroll(preferences),
-                        onAutoScroll = { sheet = ReaderSheet.AUTO_SCROLL },
                         state = state.chromeState(),
                         positions = progressPositions,
                         showLocations = preferences.showPageNumber,
@@ -242,7 +241,15 @@ internal fun ReaderScreen(
                         onReturn = { model.interaction.returnPoint()?.let { navigator.go(it, remember = false) } },
                     )
                 }
-                AutoScrollPauseButton(navigator, Modifier.align(Alignment.BottomEnd))
+                ReaderPlaybackControl(
+                    preferences,
+                    state,
+                    tracking,
+                    chrome,
+                    overlays,
+                    navigator?.playback,
+                    Modifier.align(Alignment.BottomEnd),
+                ) { sheet = ReaderSheet.AUTO_SCROLL }
                 if (state.loading) {
                     Column(
                         Modifier.align(Alignment.Center),
@@ -275,7 +282,7 @@ internal fun ReaderScreen(
             ReaderSheets(sheet, state, model, navigator, contentsState, measuredPace, startAutoScroll = { pace ->
                 sheet = null
                 chrome = false
-                navigator?.startAutoScroll(pace)
+                navigator?.playback?.request(pace)
             }) {
                 model.search.cancel()
                 sheet = null
@@ -303,6 +310,58 @@ internal fun ReaderScreen(
 }
 
 @Composable
+private fun ReaderPlaybackControl(
+    preferences: ReaderPreferences,
+    state: ReaderState,
+    tracking: ReaderTrackingState,
+    chrome: Boolean,
+    overlays: ReaderOverlays,
+    playback: ReaderAutoPlayback?,
+    modifier: Modifier,
+    openPaceSettings: () -> Unit,
+) {
+    val showPlayback = preferences.autoScrollEnabled && state.session?.reflowable == true && state.rendered
+    val unattended = tracking.idle || (tracking.active && !tracking.keepAwake)
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val unobscured = showPlayback && !chrome && !overlays.open && !tracking.finishPrompt && focused
+    LaunchedEffect(playback, showPlayback, unobscured, unattended) {
+        if (!showPlayback || unattended) playback?.stop()
+        playback?.visible(unobscured && !unattended)
+    }
+    PlaybackButton(unobscured && !unattended, preferences.scroll, playback, modifier, openPaceSettings)
+}
+
+@Composable
+private fun PlaybackButton(
+    visible: Boolean,
+    scroll: Boolean,
+    playback: ReaderAutoPlayback?,
+    modifier: Modifier,
+    openPaceSettings: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        val active = playback?.requested == true
+        val label = if (scroll) "auto-scroll" else "automatic page turns"
+        SmallFloatingActionButton(
+            onClick = { if (active) playback?.stop() else openPaceSettings() },
+            modifier = Modifier.navigationBarsPadding().padding(end = 14.dp, bottom = 32.dp),
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) {
+            Icon(
+                if (active) DeftActionIcons.Paused else DeftActionIcons.Play,
+                if (active) "Pause $label" else "Start $label",
+            )
+        }
+    }
+}
+
+@Composable
 private fun visibleReaderPace(
     model: ReaderViewModel,
     state: ReaderState,
@@ -314,32 +373,6 @@ private fun visibleReaderPace(
     if (!visible || bookId == null || state.locator?.locations?.totalProgression == null) return null
     val pace by remember(model, bookId) { model.measuredPace(bookId) }.collectAsStateWithLifecycle(null)
     return pace
-}
-
-private fun ReaderSession.supportsAutoScroll(preferences: ReaderPreferences): Boolean = preferences.scroll && reflowable
-
-private fun pauseObscuredAutoScroll(
-    navigator: ReaderNavigator?,
-    tracking: ReaderTrackingState,
-    overlay: Boolean,
-    rendered: Boolean,
-) {
-    val unattended = tracking.idle || (tracking.active && !tracking.keepAwake)
-    val obscured = overlay || tracking.finishPrompt || !rendered
-    if (obscured || unattended) navigator?.pauseAutoScroll()
-}
-
-@Composable
-private fun AutoScrollPauseButton(
-    navigator: ReaderNavigator?,
-    modifier: Modifier,
-) {
-    if (navigator?.autoScrolling == true) {
-        FilledTonalButton(
-            onClick = navigator::pauseAutoScroll,
-            modifier = modifier.navigationBarsPadding().padding(16.dp),
-        ) { Text("Pause auto-scroll") }
-    }
 }
 
 @Composable
@@ -514,8 +547,6 @@ internal fun ReaderChrome(
     onReturn: () -> Unit,
     onSearch: () -> Unit = {},
     measuredPace: Double? = null,
-    showAutoScroll: Boolean = false,
-    onAutoScroll: () -> Unit = {},
     positions: List<org.readium.r2.shared.publication.Locator> = emptyList(),
     showLocations: Boolean = false,
     onInteraction: () -> Unit = {},
@@ -584,9 +615,6 @@ internal fun ReaderChrome(
                         bottom = 4.dp,
                     ),
                 ) {
-                    if (showAutoScroll) {
-                        TextButton(onClick = onAutoScroll, enabled = state.rendered) { Text("Auto-scroll") }
-                    }
                     if (state.canReturn) {
                         TextButton(onClick = {
                             onInteraction()
@@ -734,7 +762,11 @@ private fun ReaderSheets(
                 val session = state.session ?: return@ModalBottomSheet
                 val href = state.locator?.href
                 val positions = remember(session, href) { session.positions.count { it.href == href } }
-                ReaderAutoScrollPanel(model, measuredPace, positions, startAutoScroll)
+                val preferences by model.preferences.collectAsStateWithLifecycle()
+                ReaderAutoScrollPanel(preferences, measuredPace, positions) { pace, custom ->
+                    model.saveAutoScrollPace(pace.measured, custom)
+                    startAutoScroll(pace)
+                }
             }
             ReaderSheet.SEARCH -> {
                 val search by model.search.state.collectAsStateWithLifecycle()

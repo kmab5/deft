@@ -231,14 +231,18 @@ async function main() {
   await pause(200);
   assert.equal(await evaluate('scrollY'), stoppedAt, 'touch pauses auto-scroll');
   assert.ok(await evaluate('calls.some(c=>c[0]==="autoLocation") && calls.some(c=>c[0]==="autoStopped" && c[1]===1)'), 'automated movement is tagged separately');
-  await evaluate('deftContinuous.startAutoScroll(1,3,10000)');
+  await evaluate('deftContinuous.startAutoScroll(1,3,{"OPS/chapters/0.xhtml":10000})');
   await pause(250);
   await evaluate('deftContinuous.pauseAutoScroll()');
   assert.ok(Math.abs(await evaluate('scrollY') - stoppedAt) <= 1, 'measured pace uses chapter height per publication position');
   assert.ok(await evaluate('calls.some(c=>c[0]==="autoStopped" && c[1]===3)'), 'explicit pause acknowledged');
   await evaluate('window.scrollTo(0,document.querySelectorAll("section")[1].offsetTop-20);deftContinuous.startAutoScroll(1,2)');
-  await until('calls.some(c=>c[0]==="autoStopped" && c[1]===2)', 'chapter boundary pauses');
-  assert.ok(await evaluate('Math.abs(scrollY-document.querySelectorAll("section")[1].offsetTop)<=2'), 'stop at chapter boundary');
+  await until('scrollY > document.querySelectorAll("section")[1].offsetTop + 40', 'auto-scroll enters the following chapter');
+  assert.equal(await evaluate('calls.some(c=>c[0]==="autoStopped" && c[1]===2)'), false, 'chapter transition preserves playback');
+  await evaluate('deftContinuous.pauseAutoScroll()');
+  await evaluate('calls.length=0;deftContinuous.go("OPS/chapters/18.xhtml",0,null);deftContinuous.startAutoScroll(1,6)');
+  await until('calls.some(c=>c[0]==="autoLocation" && c[1]==="OPS/chapters/18.xhtml" && c[2]>0)', 'resume waits for a Contents jump to load');
+  await evaluate('deftContinuous.pauseAutoScroll()');
   assert.equal(errors.length, 0, JSON.stringify(errors));
   console.log('PASS continuous XHTML: shared viewport, wheel boundary, CSS/image URLs, script sandbox, quote jump, reflow anchor, selection, end clamp, bounded frames.');
 }

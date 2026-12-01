@@ -56,8 +56,7 @@
 
   function startAutoScroll(seconds, token, chapterPositions = null) {
     pauseAutoScroll();
-    const entry = entryAt(scrollY);
-    if (!(seconds > 0 && Number.isFinite(seconds)) || pending || !entry?.ready || selection(true) || document.hidden) {
+    if (!(seconds > 0 && Number.isFinite(seconds)) || !entries.length || selection(true) || document.hidden) {
       bridge("autoStopped", token);
       return;
     }
@@ -65,15 +64,23 @@
     automatic = run;
     function advance(now) {
       if (automatic !== run) return;
-      const boundary = Math.min(entry.section.offsetTop + entry.height,
-        document.documentElement.scrollHeight - innerHeight);
+      const entry = pending?.entry || entryAt(scrollY);
+      if (!entry || entry.failed) { pauseAutoScroll(); return; }
+      if (pending || !entry.ready) {
+        load(entry);
+        run.previous = now;
+        run.frame = requestAnimationFrame(advance);
+        return;
+      }
+      const boundary = Math.max(0, document.documentElement.scrollHeight - innerHeight);
       // Discard long frame gaps instead of catching up after a suspended WebView.
-      const unitHeight = chapterPositions > 0 ? entry.height / chapterPositions : innerHeight;
+      const positions = chapterPositions?.[entry.href];
+      const unitHeight = positions > 0 ? entry.height / positions : innerHeight;
       const distance = run.remainder + unitHeight * Math.min(now - run.previous, 100) / (seconds * 1000);
       run.previous = now;
       run.remainder = distance - Math.floor(distance);
       if (distance >= 1) window.scrollTo(0, Math.min(boundary, scrollY + Math.floor(distance)));
-      if (scrollY >= boundary - 0.5 || !entry.ready) { pauseAutoScroll(); return; }
+      if (scrollY >= boundary - 0.5) { pauseAutoScroll(); return; }
       if (now - run.reported >= 1000) { reportLocation(true); run.reported = now; }
       run.frame = requestAnimationFrame(advance);
     }

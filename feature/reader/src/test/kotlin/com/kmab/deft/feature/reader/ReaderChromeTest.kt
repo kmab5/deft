@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,6 +28,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kmab.deft.core.database.entity.BookmarkEntity
+import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.ReaderThemes
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,6 +68,30 @@ class ReaderChromeTest {
                 assertTrue(contrast(colors.primary, colors.surface) >= 4.5f)
             }
         }
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun automaticPageTurnControlsValidateCustomTimeAndSwitchToMeasuredPace() {
+        var started: AutoScrollPace? = null
+        compose.setContent {
+            ReaderTheme(ReaderThemes.builtIn.first()) {
+                androidx.compose.material3.Surface(Modifier.testTag("pace")) {
+                    ReaderAutoScrollPanel(ReaderPreferences(), 72.0, 20) { pace, _ -> started = pace }
+                }
+            }
+        }
+        compose.onNodeWithText("Start turning pages").assertIsDisplayed()
+        val output = File("build/reports/screenshots/reader-automatic-pages.png").apply { parentFile?.mkdirs() }
+        compose.onNodeWithTag("pace").captureRoboImage(
+            output.path,
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
+        )
+        compose.onNode(hasSetTextAction()).performTextReplacement("301")
+        compose.onNodeWithText("Start turning pages").assertIsNotEnabled()
+        compose.onNodeWithText("Measured pace").performClick()
+        compose.onNodeWithText("Start turning pages").performClick()
+        assertEquals(AutoScrollPace(50.0, measured = true), started)
     }
 
     @OptIn(ExperimentalRoborazziApi::class)

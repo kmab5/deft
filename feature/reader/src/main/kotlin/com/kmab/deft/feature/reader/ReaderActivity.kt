@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
-import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -43,7 +42,7 @@ class ReaderActivity : FragmentActivity() {
                 intent: Intent?,
             ) {
                 if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                    navigator?.pauseAutoScroll()
+                    navigator?.playback?.stop()
                     model.interaction.visibility(false)
                 }
             }
@@ -90,7 +89,7 @@ class ReaderActivity : FragmentActivity() {
     }
 
     override fun onPause() {
-        navigator?.pauseAutoScroll()
+        navigator?.playback?.stop()
         model.interaction.visibility(false)
         resetWindow()
         super.onPause()
@@ -135,11 +134,6 @@ class ReaderActivity : FragmentActivity() {
                 hide(WindowInsetsCompat.Type.systemBars())
             }
         }
-    }
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) navigator?.pauseAutoScroll()
-        return super.dispatchTouchEvent(event)
     }
 
     override fun onKeyDown(
