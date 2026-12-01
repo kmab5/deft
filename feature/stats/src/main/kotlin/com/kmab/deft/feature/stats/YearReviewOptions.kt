@@ -61,6 +61,7 @@ internal fun YearReviewOptions(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Choose what appears in your review and shared image.", style = DeftTypography.body)
+                SectionSwitch("Compact mode", style.compact) { change(style.copy(compact = it)) }
                 Text("Overview", style = DeftTypography.title)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     YearReviewMetric.entries.forEach { metric ->

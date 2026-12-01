@@ -75,18 +75,17 @@ internal data class Dashboard(
 
 @Composable
 internal fun DashboardCharts(
-    summary: StatsSummary,
-    start: LocalDate?,
-    end: LocalDate,
-    calendar: Map<LocalDate, ReadingDay>,
+    dashboard: Dashboard,
+    yearly: Boolean,
     openDay: (LocalDate) -> Unit,
 ) {
-    val first =
-        start
-            ?: calendar.keys.minOrNull() ?: end
+    val calendar = dashboard.calendar
+    val summary = dashboard.summary
+    val end = dashboard.request.end
+    val first = dashboard.request.start ?: calendar.keys.minOrNull() ?: end
 
     val finishes = remember(summary, first, end) { finishBars(summary.finishesByDate, first, end) }
-    PanelPair({ Overview(summary) }, { ReadingCalendar(first, end, calendar, openDay) })
+    PanelPair({ Overview(summary) }, { ReadingCalendar(first, end, calendar, yearly, openDay) })
     PanelPair({ PatternCharts(summary, finishes) }, { BookCharts(summary) })
     PersonalBests(summary.records)
 }

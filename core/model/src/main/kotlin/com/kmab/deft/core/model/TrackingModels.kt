@@ -105,6 +105,7 @@ data class YearReviewStyle(
     val rhythm: Boolean = true,
     val hiddenMetrics: Set<YearReviewMetric> = emptySet(),
     val hiddenDetails: Set<YearReviewDetail> = emptySet(),
+    val compact: Boolean = false,
 ) {
     val visibleMetrics get() = YearReviewMetric.entries.filterNot(hiddenMetrics::contains)
     val highlighted get() = featured.takeIf { it in visibleMetrics } ?: visibleMetrics.firstOrNull()

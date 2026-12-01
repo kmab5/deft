@@ -31,6 +31,7 @@ class TrackingSettingsRepository
                 val value = transform(decode(saved))
                 value.annualBookGoal?.let { saved[ANNUAL_GOAL] = it } ?: saved.remove(ANNUAL_GOAL)
                 value.dailyMinutesGoal?.let { saved[DAILY_GOAL] = it } ?: saved.remove(DAILY_GOAL)
+                saved[COMPACT_YEAR] = value.yearReviewStyle.compact
                 saved[REVIEW_FEATURE] = value.yearReviewStyle.featured.name
                 saved[HIDDEN_METRICS] =
                     value.yearReviewStyle.hiddenMetrics
@@ -89,6 +90,7 @@ class TrackingSettingsRepository
                         saved[REVIEW_RHYTHM] ?: true,
                         YearReviewMetric.entries.filter { it.name in saved[HIDDEN_METRICS].orEmpty() }.toSet(),
                         YearReviewDetail.entries.filter { it.name in saved[HIDDEN_DETAILS].orEmpty() }.toSet(),
+                        compact = saved[COMPACT_YEAR] ?: false,
                     ),
                 reflowableIdleMinutes = timeout(saved[REFLOWABLE], TrackingPreferences.DEFAULT_REFLOWABLE_MINUTES),
                 fixedLayoutIdleMinutes = timeout(saved[FIXED], TrackingPreferences.DEFAULT_FIXED_MINUTES),
@@ -125,6 +127,7 @@ class TrackingSettingsRepository
             val DAILY_GOAL = intPreferencesKey("daily_reading_goal")
             val HIDDEN_METRICS = stringSetPreferencesKey("year_review_hidden_metrics")
             val HIDDEN_DETAILS = stringSetPreferencesKey("year_review_hidden_details")
+            val COMPACT_YEAR = booleanPreferencesKey("compact_year_heatmap")
             val REVIEW_FEATURE = stringPreferencesKey("year_review_featured_metric")
             val REVIEW_BOOKS = booleanPreferencesKey("year_review_books")
             val REVIEW_RHYTHM = booleanPreferencesKey("year_review_rhythm")

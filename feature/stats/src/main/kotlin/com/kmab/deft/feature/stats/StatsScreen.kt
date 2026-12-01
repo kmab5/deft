@@ -152,7 +152,7 @@ internal fun StatsContent(
             }
         }
         result?.let { dashboard ->
-            DashboardReading(dashboard) { selectedDay = it.toEpochDay() }
+            DashboardReading(dashboard, range == Range.YEAR && !pending) { selectedDay = it.toEpochDay() }
             val source = dashboard.request
             GoalSection(source.preferences, dashboard.goals, onOpenGoals)
             StatsLink("year in review", DeftActionIcons.Reading) { reviewing = true }
@@ -163,14 +163,16 @@ internal fun StatsContent(
 @Composable
 private fun DashboardReading(
     dashboard: Dashboard,
+    yearly: Boolean,
     openDay: (LocalDate) -> Unit,
 ) {
     val source = dashboard.request
     if (dashboard.empty) {
         EmptyPeriod(source.history.sessions.isEmpty() && source.history.readThroughs.isEmpty())
+        if (yearly) ReadingCalendar(source.end.withDayOfYear(1), source.end, dashboard.calendar, true, openDay)
         if (dashboard.hasRecords) PersonalBests(dashboard.summary.records)
     } else {
-        DashboardCharts(dashboard.summary, source.start, source.end, dashboard.calendar, openDay)
+        DashboardCharts(dashboard, yearly, openDay)
     }
 }
 

@@ -42,6 +42,7 @@ class TrackingSettingsRepositoryTest {
                             rhythm = false,
                             hiddenMetrics = setOf(YearReviewMetric.BOOKS),
                             hiddenDetails = setOf(YearReviewDetail.AUTHOR),
+                            compact = true,
                         ),
                     annualBookGoal = 40,
                     dailyMinutesGoal = 20,

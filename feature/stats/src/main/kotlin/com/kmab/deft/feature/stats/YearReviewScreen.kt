@@ -284,31 +284,35 @@ private fun ReviewDigest(
                 .fillMaxWidth()
                 .captureYearReview(layer) { capture?.complete(Unit) }
                 .background(c.bg)
-                .padding(16.dp),
+                .padding(if (style.compact) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val totals: @Composable () -> Unit = {
-                ReviewTotals(review, year, style, celebrate && capture == null, feature)
-            }
-            val calendar = YearReviewDetail.CALENDAR !in style.hiddenDetails
-            val highlights: @Composable () -> Unit = {
-                if (style.books && bookDetails.any { it !in style.hiddenDetails }) ReviewBooks(review, style)
-                if (style.rhythm && rhythmDetails.any { it !in style.hiddenDetails }) ReviewRhythm(review, style)
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (calendar && maxWidth >= 720.dp) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (style.compact) {
+                CompactYearReview(review, year, style, feature)
+            } else {
+                val totals: @Composable () -> Unit = {
+                    ReviewTotals(review, year, style, celebrate && capture == null, feature)
+                }
+                val calendar = YearReviewDetail.CALENDAR !in style.hiddenDetails
+                val highlights: @Composable () -> Unit = {
+                    if (style.books && bookDetails.any { it !in style.hiddenDetails }) ReviewBooks(review, style)
+                    if (style.rhythm && rhythmDetails.any { it !in style.hiddenDetails }) ReviewRhythm(review, style)
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (calendar && maxWidth >= 720.dp) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                totals()
+                                highlights()
+                            }
+                            Box(Modifier.weight(1f)) { YearActivity(review, year, inspect) }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             totals()
+                            if (calendar) YearActivity(review, year, inspect)
                             highlights()
                         }
-                        Box(Modifier.weight(1f)) { YearActivity(review, year, inspect) }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        totals()
-                        if (calendar) YearActivity(review, year, inspect)
-                        highlights()
                     }
                 }
             }

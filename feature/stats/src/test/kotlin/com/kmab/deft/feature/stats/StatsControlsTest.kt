@@ -55,6 +55,24 @@ class StatsControlsTest {
         compose.onNodeWithText("2025").assertExists()
     }
 
+    @Test fun yearlyRangeCanSwitchBetweenCalendarAndFullYearGrid() {
+        compose.setContent {
+            DeftTheme {
+                StatsContent(StatsHistory(emptyList(), emptyList(), emptyList()), TrackingPreferences(), today) {}
+            }
+        }
+        awaitText("no sessions yet.")
+        compose.onNodeWithText("Compact mode").assertDoesNotExist()
+        compose.onNodeWithContentDescription("change date range").performClick()
+        compose.onNodeWithText("This year").performClick()
+        awaitText("Compact mode")
+        compose.onNodeWithText("Compact mode").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("100%:", substring = true).assertExists()
+        compose.onNodeWithText("Compact mode").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("100%:", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("next month").assertExists()
+    }
+
     @Test fun switchingToAllTimeIncludesPreviousYears() {
         val instant = Instant.parse("2025-06-09T10:00:00Z")
         val history =
