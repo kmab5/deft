@@ -159,7 +159,7 @@ class ReaderNavigatorAttachmentTest {
                 launcher,
                 NotesRepository(db),
                 com.kmab.deft.tracking
-                    .StatsRepository(db),
+                    .StatsRepository(db, trackingSettings),
             )
         return model to launcher
     }

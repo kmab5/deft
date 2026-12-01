@@ -80,6 +80,20 @@ internal fun ReadingSession.hourSlices(): List<HourSlice> {
     }
 }
 
+data class ReadingStreak(
+    val days: Int,
+    val extendedToday: Boolean,
+)
+
+internal fun Map<LocalDate, Long>.streakAt(
+    end: LocalDate,
+    minutes: Int,
+): ReadingStreak =
+    ReadingStreak(
+        streaks(filterKeys { it <= end }, end, minutes).first,
+        (this[end] ?: 0L) >= minutes * SECONDS_PER_MINUTE.toLong(),
+    )
+
 internal fun streaks(
     days: Map<LocalDate, Long>,
     end: LocalDate,

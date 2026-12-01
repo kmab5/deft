@@ -5,6 +5,7 @@ import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.ReadThrough
 import com.kmab.deft.core.model.ReadThroughOutcome
 import com.kmab.deft.core.model.ReadingSession
+import com.kmab.deft.core.model.StatGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -74,6 +75,30 @@ class StatsHistoryTest {
             ZoneOffset.UTC,
         )
 
+    @Test fun resettingOneCounterPreservesOtherCountersAndTheOriginalHistory() {
+        val cut = second.plusSeconds(3600).toEpochMilli()
+        val changed = history.withResets(mapOf(StatGroup.PACE to cut))
+        val totals = changed.summary(null, jan2)
+        assertNull(totals.pagesPerHour)
+        assertEquals(0, totals.pages)
+        assertEquals(5400L, totals.activeSeconds)
+        assertEquals(2, totals.finished)
+        assertEquals(3, totals.currentStreak)
+        assertEquals(history.summary(null, jan2).records, totals.records)
+        assertNull(changed.book(1).pagesPerHour)
+        assertEquals(history.sessions, changed.sessions)
+        val reset = history.withResets(StatGroup.entries.associateWith { cut })
+        assertEquals(0, reset.book(1).readCount)
+        assertEquals(0L, reset.breakdown(setOf(1)).activeSeconds)
+        assertEquals(0L, reset.yearInReview(2025).summary.activeSeconds)
+        assertEquals(0, reset.goals(jan2, 5, 10).yearFinished)
+        assertEquals(emptyMap<LocalDate, ReadingDay>(), reset.calendar(null, jan2))
+        assertEquals(0, reset.summary(null, jan2).records.longestStreak)
+        val partial = history.withResets(StatGroup.entries.associateWith { second.toEpochMilli() })
+        assertEquals(1, partial.summary(null, jan2).finished)
+        assertEquals(1800L, partial.book(1).activeSeconds)
+    }
+
     @Test fun calendarAndRateRespectLocalMidnightOffsetsAndRange() {
         val stats = history.summary(jan1, jan2, 1)
         assertEquals(mapOf(jan1 to 2700L, jan2 to 1800L), stats.secondsByDate)
@@ -85,6 +110,18 @@ class StatsHistoryTest {
         assertEquals(3, stats.currentStreak)
         assertEquals(0, history.summary(jan1, jan2.plusDays(2), 1).currentStreak)
         assertEquals(1, history.summary(jan1, jan2, 40).longestStreak)
+    }
+
+    @Test fun dailyDetailsShareLocalFinishDatesAndSplitReadingAcrossMidnight() {
+        val calendar = history.calendar(jan1, jan2)
+        val day = calendar.getValue(jan1)
+        assertEquals("Cloud", day.books.single().title)
+        assertEquals(1, day.books.single().finishes)
+        assertEquals(1, day.sessions)
+        assertEquals(2700L, day.seconds)
+        assertEquals(45, day.pages)
+        assertEquals(mapOf(0 to 1800L, 1 to 900L), day.hours)
+        assertEquals(setOf(jan1, jan2), calendar.keys)
     }
 
     @Test fun finishesDistributionsAndRecordsUseReadThroughsAndUniqueBooks() {

@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -58,6 +59,27 @@ class TrackingRepositoryTest {
                         addedAt = now,
                     ),
                 )
+        }
+
+    @Test fun booksStreakHonorsTheThresholdDayAndIndependentReset() =
+        runBlocking {
+            val day = now.atOffset(java.time.ZoneOffset.UTC).toLocalDate()
+            sessions.finish(session())
+            val repository = StatsRepository(db)
+            assertEquals(ReadingStreak(1, true), repository.observeStreak(flowOf(day), flowOf(1)).first())
+            assertEquals(ReadingStreak(1, false), repository.observeStreak(flowOf(day.plusDays(1)), flowOf(1)).first())
+            assertEquals(ReadingStreak(0, false), repository.observeStreak(flowOf(day), flowOf(2)).first())
+            val since = mapOf(com.kmab.deft.core.model.StatGroup.STREAKS to now.plusSeconds(1).toEpochMilli())
+            val reset = StatsRepository(db, flowOf(since))
+            assertEquals(ReadingStreak(0, false), reset.observeStreak(flowOf(day), flowOf(1)).first())
+            assertEquals(
+                60L,
+                reset
+                    .observe()
+                    .first()
+                    .book(book)
+                    .activeSeconds,
+            )
         }
 
     @Test fun statsFollowLibraryVisibilityAndCompletedSessions() =

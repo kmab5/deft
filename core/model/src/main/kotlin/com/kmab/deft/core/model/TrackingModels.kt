@@ -87,6 +87,22 @@ data class BookTrackingSnapshot(
     private val countedSessions get() = sessions.filter { !it.browsing && it.qualifies }
 }
 
+enum class StatGroup {
+    TIME,
+    PACE,
+    FINISHES,
+    STREAKS,
+    RECORDS,
+}
+
+enum class YearReviewMetric { TIME, BOOKS, PAGES }
+
+data class YearReviewStyle(
+    val featured: YearReviewMetric = YearReviewMetric.TIME,
+    val books: Boolean = true,
+    val rhythm: Boolean = true,
+)
+
 data class TrackingPreferences(
     val reflowableIdleMinutes: Int? = DEFAULT_REFLOWABLE_MINUTES,
     val fixedLayoutIdleMinutes: Int? = DEFAULT_FIXED_MINUTES,
@@ -96,6 +112,8 @@ data class TrackingPreferences(
     val annualBookGoal: Int? = null,
     val dailyMinutesGoal: Int? = null,
     val streakMinutes: Int = 1,
+    val yearReviewStyle: YearReviewStyle = YearReviewStyle(),
+    val statsResetAt: Map<StatGroup, Long> = emptyMap(),
 ) {
     init {
         require(annualBookGoal == null || annualBookGoal in BOOK_GOAL_RANGE)

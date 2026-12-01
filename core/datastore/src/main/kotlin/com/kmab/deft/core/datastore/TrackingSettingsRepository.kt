@@ -5,7 +5,12 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.kmab.deft.core.model.StatGroup
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewMetric
+import com.kmab.deft.core.model.YearReviewStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -24,12 +29,32 @@ class TrackingSettingsRepository
                 val value = transform(decode(saved))
                 value.annualBookGoal?.let { saved[ANNUAL_GOAL] = it } ?: saved.remove(ANNUAL_GOAL)
                 value.dailyMinutesGoal?.let { saved[DAILY_GOAL] = it } ?: saved.remove(DAILY_GOAL)
+                saved[REVIEW_FEATURE] = value.yearReviewStyle.featured.name
+                saved[REVIEW_BOOKS] = value.yearReviewStyle.books
+                saved[REVIEW_RHYTHM] = value.yearReviewStyle.rhythm
                 saved[STREAK] = value.streakMinutes
                 saved[REFLOWABLE] = value.reflowableIdleMinutes ?: OFF
                 saved[FIXED] = value.fixedLayoutIdleMinutes ?: OFF
                 saved[INDICATOR] = value.showIndicator
                 saved[CELEBRATIONS] = value.celebrations
                 saved[MINIMUM_SESSION] = value.minimumSessionSeconds
+            }
+        }
+
+        suspend fun resetStats(
+            groups: Set<StatGroup>,
+            at: Long = System.currentTimeMillis(),
+        ) {
+            if (groups.isEmpty()) return
+            store.edit { saved ->
+                groups.forEach { saved[resetKey(it)] = at }
+                if (StatGroup.FINISHES in groups) {
+                    saved
+                        .asMap()
+                        .keys
+                        .filter { it.name.startsWith("achieved_book_goal_") }
+                        .forEach { saved.remove(it) }
+                }
             }
         }
 
@@ -46,8 +71,20 @@ class TrackingSettingsRepository
 
         private fun decode(saved: Preferences) =
             TrackingPreferences(
+                yearReviewStyle =
+                    YearReviewStyle(
+                        YearReviewMetric.entries.firstOrNull { it.name == saved[REVIEW_FEATURE] }
+                            ?: YearReviewMetric.TIME,
+                        saved[REVIEW_BOOKS] ?: true,
+                        saved[REVIEW_RHYTHM] ?: true,
+                    ),
                 reflowableIdleMinutes = timeout(saved[REFLOWABLE], TrackingPreferences.DEFAULT_REFLOWABLE_MINUTES),
                 fixedLayoutIdleMinutes = timeout(saved[FIXED], TrackingPreferences.DEFAULT_FIXED_MINUTES),
+                statsResetAt =
+                    StatGroup.entries
+                        .mapNotNull { group ->
+                            saved[resetKey(group)]?.let { group to it }
+                        }.toMap(),
                 annualBookGoal = saved[ANNUAL_GOAL]?.takeIf { it in TrackingPreferences.BOOK_GOAL_RANGE },
                 dailyMinutesGoal = saved[DAILY_GOAL]?.takeIf { it in TrackingPreferences.MINUTES_PER_DAY_RANGE },
                 streakMinutes = saved[STREAK]?.takeIf { it in TrackingPreferences.MINUTES_PER_DAY_RANGE } ?: 1,
@@ -57,6 +94,8 @@ class TrackingSettingsRepository
                     saved[MINIMUM_SESSION]?.takeIf { it in TrackingPreferences.MINIMUM_SESSION_RANGE }
                         ?: TrackingPreferences.DEFAULT_MINIMUM_SESSION_SECONDS,
             )
+
+        private fun resetKey(group: StatGroup) = longPreferencesKey("stats_reset_${group.name}")
 
         private fun timeout(
             value: Int?,
@@ -72,6 +111,9 @@ class TrackingSettingsRepository
             const val OFF = 0
             val ANNUAL_GOAL = intPreferencesKey("annual_book_goal")
             val DAILY_GOAL = intPreferencesKey("daily_reading_goal")
+            val REVIEW_FEATURE = stringPreferencesKey("year_review_featured_metric")
+            val REVIEW_BOOKS = booleanPreferencesKey("year_review_books")
+            val REVIEW_RHYTHM = booleanPreferencesKey("year_review_rhythm")
             val STREAK = intPreferencesKey("streak_minutes")
             val REFLOWABLE = intPreferencesKey("tracking_reflowable_idle_minutes")
             val FIXED = intPreferencesKey("tracking_fixed_layout_idle_minutes")

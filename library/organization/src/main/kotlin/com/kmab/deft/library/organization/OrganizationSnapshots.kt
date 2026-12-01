@@ -13,6 +13,7 @@ import java.util.Locale
 /** Bounded per-table reads and indexed grouping avoid per-book database queries. */
 internal class OrganizationSnapshots(
     private val db: AppDatabase,
+    private val timeSince: Long,
 ) {
     suspend fun load(): OrganizationSnapshot {
         val dao = db.organizationDao()
@@ -42,7 +43,7 @@ internal class OrganizationSnapshots(
     ): List<OrganizedBook> {
         val dao = db.organizationDao()
         val states = db.trackingDao().latestReadThroughs().associate { it.bookId to it.outcome.state() }
-        val seconds = dao.timeTotals().associate { it.bookId to it.activeSeconds }
+        val seconds = dao.timeTotals(timeSince).associate { it.bookId to it.activeSeconds }
         return dao
             .books()
             .map { row ->

@@ -61,7 +61,7 @@ fun TrackingSettingsScreen(
             viewModel.error.value = null
         }
     }
-    TrackingSettingsContent(preferences, onBack, viewModel::update)
+    TrackingSettingsContent(preferences, onBack, viewModel::update, viewModel::resetStats)
 }
 
 @Composable
@@ -69,6 +69,7 @@ internal fun TrackingSettingsContent(
     preferences: TrackingPreferences,
     onBack: () -> Unit,
     update: ((TrackingPreferences) -> TrackingPreferences) -> Unit,
+    reset: (suspend (Set<com.kmab.deft.core.model.StatGroup>) -> Boolean)? = null,
 ) {
     val c = LocalDeftColors.current
     Scaffold(containerColor = c.bg, contentColor = c.text, topBar = {
@@ -143,6 +144,7 @@ internal fun TrackingSettingsContent(
                     color = c.muted,
                 )
             }
+            if (reset != null) ResetStatistics(reset)
         }
     }
 }
