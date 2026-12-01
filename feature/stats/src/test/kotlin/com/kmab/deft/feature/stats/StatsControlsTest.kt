@@ -1,6 +1,7 @@
 package com.kmab.deft.feature.stats
 
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -8,13 +9,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import com.kmab.deft.core.designsystem.DeftTheme
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ReadingSession
+import com.kmab.deft.core.model.StatGroup
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.tracking.DailyBook
+import com.kmab.deft.tracking.ReadingDay
 import com.kmab.deft.tracking.StatsBook
 import com.kmab.deft.tracking.StatsHistory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,6 +70,8 @@ class StatsControlsTest {
         compose.onNodeWithContentDescription("change date range").performClick()
         compose.onNodeWithText("All time").performClick()
         awaitText("time read")
+        compose.onNodeWithContentDescription("Highlight pages read").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Highlight time read").assertExists()
         compose.onNodeWithText("June 2025").performScrollTo().assertExists()
         compose.onNodeWithText("0 / 10 minutes today").performScrollTo().assertExists()
     }
@@ -88,18 +96,66 @@ class StatsControlsTest {
         assertEquals(today.withDayOfMonth(1) to today, selection)
     }
 
+    @Test fun resettingAllButRecordsKeepsPersonalBestsVisible() {
+        val start = Instant.parse("2026-11-30T10:00:00Z")
+        val resets =
+            StatGroup.entries
+                .filterNot { it == StatGroup.RECORDS }
+                .associateWith { start.plusSeconds(180).toEpochMilli() }
+        val history =
+            StatsHistory(
+                listOf(StatsBook(1, "Earthsea", emptyList(), BookFormat.EPUB, 100, 1.0, null, null)),
+                emptyList(),
+                listOf(ReadingSession("one", 1, null, start, start.plusSeconds(120), 120, finalized = true)),
+            ).withResets(resets)
+        compose.setContent { DeftTheme { StatsContent(history, TrackingPreferences(), today) {} } }
+        awaitText("no reading in this range.")
+        compose.onNodeWithText("Personal bests").performScrollTo().assertExists()
+        compose.onNodeWithText("longest session").assertExists()
+    }
+
     @Test fun calendarCellsExposeDatesAndRevealExactTime() {
+        val day = ReadingDay(listOf(DailyBook("Earthsea", 7500L, 15, 1)), 2)
+        var opened: LocalDate? = null
         compose.setContent {
-            DeftTheme { ReadingCalendar(today.minusMonths(1), today, mapOf(today to 7500L)) }
+            DeftTheme { ReadingCalendar(today.minusMonths(1), today, mapOf(today to day)) { opened = it } }
         }
-        compose.onNodeWithContentDescription("2026-11-30, 2h 5m").performClick()
-        compose.onNodeWithText("Mon, Nov 30 · 2h 5m").assertExists()
+        val cell = compose.onNodeWithContentDescription("2026-11-30, 2h 5m, 1 finished")
+        compose.onNodeWithContentDescription("2026-11-29, 0m").performClick()
+        awaitText("Sun, Nov 29")
+        assertNull(opened)
+        cell.performClick()
+        awaitText("Finished · Earthsea")
+        compose.onNodeWithText("2h 5m read · 2 sessions · 15 pages").assertExists()
+        cell.performTouchInput { doubleClick() }
+        assertEquals(today, opened)
         compose.onNodeWithContentDescription("next month").assertIsNotEnabled()
         compose.onNodeWithContentDescription("previous month").performClick()
         compose.onNodeWithText("October 2026").assertExists()
         compose.onNodeWithContentDescription("previous month").assertIsNotEnabled()
         compose.onNodeWithContentDescription("2026-10-30, 0m").performClick()
-        compose.onNodeWithText("Fri, Oct 30 · 0m").assertExists()
+        awaitText("Fri, Oct 30")
+        assertEquals(today, opened)
+    }
+
+    @Test fun todayOpensAnEmptyDayAndArrowsChangeItsDate() {
+        compose.setContent {
+            DeftTheme {
+                StatsContent(
+                    StatsHistory(emptyList(), emptyList(), emptyList()),
+                    TrackingPreferences(),
+                    today,
+                ) {}
+            }
+        }
+        compose.onNodeWithContentDescription("change date range").performClick()
+        compose.onNodeWithText("Today").performClick()
+        awaitText("No reading recorded on this day.")
+        compose.onNodeWithContentDescription("Next day").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Previous day").performClick()
+        compose.onNodeWithText("Nov 29, 2026").assertExists()
+        compose.onNodeWithContentDescription("Close day statistics").performClick()
+        compose.onNodeWithText("Day statistics").assertDoesNotExist()
     }
 
     @Test fun chartBarsRevealValues() {

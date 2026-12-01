@@ -4,6 +4,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -91,10 +92,17 @@ class StatsScreenshotTest {
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Reading calendar").fetchSemanticsNodes().isNotEmpty() }
         val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
         compose.onRoot().captureRoboImage("build/reports/screenshots/stats-$name.png", roborazziOptions = options)
+        compose.onNodeWithContentDescription("Highlight current streak").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Highlight time read").assertExists()
+        compose.onNodeWithText("Finished · A Wizard of Earthsea").performScrollTo()
+        compose.onRoot().captureRoboImage("build/reports/screenshots/calendar-$name.png", roborazziOptions = options)
         compose.onNodeWithContentDescription("21:00, 35m").performScrollTo()
         compose.onRoot().captureRoboImage("build/reports/screenshots/patterns-$name.png", roborazziOptions = options)
         compose.onNodeWithText("year in review").performScrollTo().performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("The reading year").fetchSemanticsNodes().isNotEmpty() }
-        compose.onRoot().captureRoboImage("build/reports/screenshots/year-$name.png", roborazziOptions = options)
+        compose
+            .onNodeWithTag(
+                "year_review",
+            ).captureRoboImage("build/reports/screenshots/year-$name.png", roborazziOptions = options)
     }
 }

@@ -2,7 +2,10 @@ package com.kmab.deft.feature.stats
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,12 +34,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
+import com.kmab.deft.tracking.ReadingDay
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -49,15 +53,16 @@ import java.util.Locale
 internal fun ReadingCalendar(
     start: LocalDate,
     end: LocalDate,
-    seconds: Map<LocalDate, Long>,
+    days: Map<LocalDate, ReadingDay>,
+    openDay: (LocalDate) -> Unit,
 ) {
     val c = LocalDeftColors.current
-    var focus by rememberSaveable(start, end) { mutableLongStateOf((seconds.keys.maxOrNull() ?: end).toEpochDay()) }
+    var focus by rememberSaveable(start, end) { mutableLongStateOf((days.keys.maxOrNull() ?: end).toEpochDay()) }
     val selected = LocalDate.ofEpochDay(focus)
     val month = YearMonth.from(selected)
     val first = month.atDay(1)
     val last = month.atEndOfMonth()
-    val max = seconds.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    val max = days.values.maxOfOrNull { it.seconds }?.coerceAtLeast(1L) ?: 1L
     StatsPanel {
         SectionTitle("Reading calendar", DeftActionIcons.Calendar)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -98,10 +103,19 @@ internal fun ReadingCalendar(
                     repeat(DAYS_IN_WEEK) { weekday ->
                         val day = first.plusDays((week * DAYS_IN_WEEK + weekday - offset).toLong())
                         if (day in firstVisible..lastVisible) {
-                            val amount = seconds[day] ?: 0
-                            CalendarDay(day, amount, amount.toFloat() / max, day == selected, Modifier.weight(1f)) {
-                                focus = day.toEpochDay()
-                            }
+                            val details = days[day] ?: ReadingDay()
+                            CalendarDay(
+                                day,
+                                details,
+                                details.seconds.toFloat() / max,
+                                day == selected,
+                                Modifier.weight(1f),
+                                choose = { focus = day.toEpochDay() },
+                                open = {
+                                    focus = day.toEpochDay()
+                                    openDay(day)
+                                },
+                            )
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
@@ -109,17 +123,18 @@ internal fun ReadingCalendar(
                 }
             }
         }
-        Text(
-            selected.format(DateTimeFormatter.ofPattern("EEE, MMM d")) + " · " + duration(seconds[selected] ?: 0),
-            style = DeftTypography.label,
-            color = c.text,
-        )
+        CalendarInfo(selected, days[selected] ?: ReadingDay()) { openDay(selected) }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Less", style = DeftTypography.monoSmall, color = c.muted)
             repeat(HEAT_STEPS + 1) { level ->
                 Box(Modifier.size(12.dp).background(heatColor(level.toFloat() / HEAT_STEPS), RoundedCornerShape(3.dp)))
             }
             Text("More", style = DeftTypography.monoSmall, color = c.muted)
+            if (days.values.any { it.finishes > 0 }) {
+                Spacer(Modifier.size(4.dp))
+                Icon(DeftActionIcons.Finished, null, Modifier.size(14.dp), tint = c.finishedText)
+                Text("Book finished", style = DeftTypography.monoSmall, color = c.muted)
+            }
         }
     }
 }
@@ -153,27 +168,38 @@ private fun heatColor(intensity: Float): Color {
 @Composable
 private fun CalendarDay(
     day: LocalDate,
-    amount: Long,
+    details: ReadingDay,
     intensity: Float,
     selected: Boolean,
     modifier: Modifier,
     choose: () -> Unit,
+    open: () -> Unit,
 ) {
     val c = LocalDeftColors.current
     val shade by animateColorAsState(heatColor(intensity), label = "reading intensity")
     val shape = RoundedCornerShape(6.dp)
     val ink = if (shade.luminance() > CONTRAST_THRESHOLD) Color.Black else Color.White
+    val completed = details.finishes > 0
+    val label =
+        buildString {
+            append("$day, ${duration(details.seconds)}")
+            if (completed) append(", ${details.finishes} finished")
+        }
     Column(
         modifier
             .clip(shape)
             .background(shade)
-            .selectable(selected, role = Role.Button, onClick = choose)
-            .semantics { contentDescription = "$day, ${duration(amount)}" }
-            .heightIn(min = 44.dp),
+            .then(if (completed) Modifier.border(BorderStroke(2.dp, c.finishedText), shape) else Modifier)
+            .combinedClickable(onClick = choose, onDoubleClick = open, role = Role.Button)
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+            }.heightIn(min = 44.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(day.dayOfMonth.toString(), style = DeftTypography.label, color = if (amount > 0) ink else c.muted)
+        Text(day.dayOfMonth.toString(), style = DeftTypography.label, color = if (details.seconds > 0) ink else c.muted)
+        if (completed) Icon(DeftActionIcons.Finished, null, Modifier.size(12.dp), tint = ink)
         Box(Modifier.size(12.dp, 2.dp).background(if (selected) ink else Color.Transparent, shape))
     }
 }

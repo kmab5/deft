@@ -38,6 +38,7 @@ import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewStyle
 import com.kmab.deft.tracking.StatsHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -62,7 +63,7 @@ fun StatsScreen(onOpenGoals: () -> Unit) {
     val current = history
     val settings = preferences
     if (current != null && settings != null) {
-        StatsContent(current, settings, today, onOpenGoals)
+        StatsContent(current, settings, today, model::saveReviewStyle, onOpenGoals)
     } else {
         LoadingStats()
     }
@@ -71,6 +72,8 @@ fun StatsScreen(onOpenGoals: () -> Unit) {
 private enum class Range(
     val label: String,
 ) {
+    TODAY("Today"),
+    DAY("Choose a day"),
     WEEK("This week"),
     MONTH("This month"),
     YEAR("This year"),
@@ -83,6 +86,7 @@ internal fun StatsContent(
     history: StatsHistory,
     preferences: TrackingPreferences,
     today: LocalDate,
+    saveReviewStyle: suspend (YearReviewStyle) -> Unit = {},
     onOpenGoals: () -> Unit,
 ) {
     var range by rememberSaveable { mutableStateOf(Range.MONTH) }
@@ -90,10 +94,23 @@ internal fun StatsContent(
     var customEnd by rememberSaveable { mutableStateOf(today.toEpochDay()) }
     var pickingDates by rememberSaveable { mutableStateOf(false) }
     var reviewing by rememberSaveable { mutableStateOf(false) }
+    var selectedDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickingDay by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    if (pickingDay) {
+        StatsDatePicker(today, end = today, onDismiss = { pickingDay = false }) {
+            selectedDay = it.toEpochDay()
+            pickingDay = false
+        }
+    }
+    selectedDay?.let { epoch ->
+        DailyStatsSheet(history, LocalDate.ofEpochDay(epoch), today, { selectedDay = it.toEpochDay() }) {
+            selectedDay = null
+        }
+    }
     if (reviewing) {
         BackHandler { reviewing = false }
-        YearReviewScreen(history, preferences, today.year) { reviewing = false }
+        YearReviewScreen(history, preferences, today.year, saveReviewStyle) { reviewing = false }
         return
     }
     val start = range.startDate(today, customStart)
@@ -121,22 +138,37 @@ internal fun StatsContent(
     Column(Modifier.verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
             DateRangeControl(range, start, end) { option ->
-                if (option == Range.CUSTOM) pickingDates = true else range = option
+                when (option) {
+                    Range.TODAY -> selectedDay = today.toEpochDay()
+                    Range.DAY -> pickingDay = true
+                    Range.CUSTOM -> pickingDates = true
+                    else -> range = option
+                }
             }
             Box(Modifier.fillMaxWidth().height(4.dp)) {
                 if (showProgress) LoadingStats()
             }
         }
         result?.let { dashboard ->
+            DashboardReading(dashboard) { selectedDay = it.toEpochDay() }
             val source = dashboard.request
-            if (dashboard.empty) {
-                EmptyPeriod(source.history.sessions.isEmpty() && source.history.readThroughs.isEmpty())
-            } else {
-                DashboardCharts(dashboard.summary, source.start, source.end)
-            }
             GoalSection(source.preferences, dashboard.goals, onOpenGoals)
             StatsLink("year in review", DeftActionIcons.Reading) { reviewing = true }
         }
+    }
+}
+
+@Composable
+private fun DashboardReading(
+    dashboard: Dashboard,
+    openDay: (LocalDate) -> Unit,
+) {
+    val source = dashboard.request
+    if (dashboard.empty) {
+        EmptyPeriod(source.history.sessions.isEmpty() && source.history.readThroughs.isEmpty())
+        if (dashboard.hasRecords) PersonalBests(dashboard.summary.records)
+    } else {
+        DashboardCharts(dashboard.summary, source.start, source.end, dashboard.calendar, openDay)
     }
 }
 
@@ -177,6 +209,7 @@ private fun Range.startDate(
     customStart: Long,
 ): LocalDate? =
     when (this) {
+        Range.TODAY, Range.DAY -> today
         Range.WEEK -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         Range.MONTH -> today.withDayOfMonth(1)
         Range.YEAR -> today.withDayOfYear(1)

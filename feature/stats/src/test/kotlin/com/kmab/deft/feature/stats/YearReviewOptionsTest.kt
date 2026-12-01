@@ -1,0 +1,62 @@
+package com.kmab.deft.feature.stats
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.kmab.deft.core.designsystem.DeftTheme
+import com.kmab.deft.core.model.BookFormat
+import com.kmab.deft.core.model.ReadingSession
+import com.kmab.deft.core.model.TrackingPreferences
+import com.kmab.deft.core.model.YearReviewMetric
+import com.kmab.deft.core.model.YearReviewStyle
+import com.kmab.deft.tracking.StatsBook
+import com.kmab.deft.tracking.StatsHistory
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class YearReviewOptionsTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun savingAReviewChangesItsFeaturedMetricAndIncludedSections() {
+        val start = Instant.parse("2026-01-04T15:00:00Z")
+        val history =
+            StatsHistory(
+                listOf(StatsBook(1, "Earthsea", emptyList(), BookFormat.EPUB, 100, 0.1, null, null)),
+                emptyList(),
+                listOf(ReadingSession("a", 1, null, start, start.plusSeconds(120), 120, finalized = true)),
+            )
+        var saved: YearReviewStyle? = null
+        compose.setContent {
+            var preferences by remember { mutableStateOf(TrackingPreferences()) }
+            DeftTheme {
+                YearReviewScreen(history, preferences, 2026, {
+                    saved = it
+                    preferences = preferences.copy(yearReviewStyle = it)
+                }) {}
+            }
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("The reading year").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Customize year in review").performClick()
+        compose.onNode(hasText("Pages read") and hasClickAction()).performClick()
+        compose.onNode(hasText("Books and authors") and hasClickAction()).performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.runOnIdle { assertEquals(YearReviewStyle(YearReviewMetric.PAGES, books = false), saved) }
+        compose.onNodeWithText("Books and authors").assertDoesNotExist()
+        compose.onNodeWithText("Reading rhythm").assertExists()
+    }
+}

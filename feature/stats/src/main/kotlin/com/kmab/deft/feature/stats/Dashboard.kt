@@ -31,6 +31,7 @@ import com.kmab.deft.core.designsystem.icons.DeftIcons
 import com.kmab.deft.core.model.TrackingPreferences
 import com.kmab.deft.tracking.GoalProgress
 import com.kmab.deft.tracking.PersonalRecords
+import com.kmab.deft.tracking.ReadingDay
 import com.kmab.deft.tracking.StatsHistory
 import com.kmab.deft.tracking.StatsSummary
 import java.time.DayOfWeek
@@ -56,6 +57,7 @@ internal data class DashboardRequest(
             this,
             history.summary(start, end, preferences.streakMinutes),
             history.goals(today, preferences.annualBookGoal, preferences.dailyMinutesGoal),
+            history.calendar(start, end),
         )
 }
 
@@ -63,8 +65,12 @@ internal data class Dashboard(
     val request: DashboardRequest,
     val summary: StatsSummary,
     val goals: GoalProgress,
+    val calendar: Map<LocalDate, ReadingDay>,
 ) {
-    val empty get() = summary.activeSeconds == 0L && summary.finished == 0 && summary.abandonedRate == null
+    val hasRecords get() = summary.records != EMPTY_RECORDS
+    val empty get() =
+        calendar.isEmpty() && summary.abandonedRate == null && summary.currentStreak == 0 &&
+            summary.longestStreak == 0
 }
 
 @Composable
@@ -72,37 +78,17 @@ internal fun DashboardCharts(
     summary: StatsSummary,
     start: LocalDate?,
     end: LocalDate,
+    calendar: Map<LocalDate, ReadingDay>,
+    openDay: (LocalDate) -> Unit,
 ) {
     val first =
         start
-            ?: listOfNotNull(summary.secondsByDate.keys.minOrNull(), summary.finishesByDate.keys.minOrNull(), end).min()
+            ?: calendar.keys.minOrNull() ?: end
 
     val finishes = remember(summary, first, end) { finishBars(summary.finishesByDate, first, end) }
-    PanelPair({ Overview(summary) }, { ReadingCalendar(first, end, summary.secondsByDate) })
+    PanelPair({ Overview(summary) }, { ReadingCalendar(first, end, calendar, openDay) })
     PanelPair({ PatternCharts(summary, finishes) }, { BookCharts(summary) })
     PersonalBests(summary.records)
-}
-
-@Composable
-private fun Overview(summary: StatsSummary) {
-    StatsPanel {
-        SectionTitle("Reading overview", DeftIcons.Books)
-        Text("time read", style = DeftTypography.label, color = LocalDeftColors.current.muted)
-        Text(
-            duration(summary.activeSeconds),
-            style = DeftTypography.display,
-            color = LocalDeftColors.current.accentText,
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniMetric("finished", summary.finished.toString(), Modifier.weight(1f))
-            MiniMetric("pages read", summary.pages.toString(), Modifier.weight(1f))
-            MiniMetric("current streak", days(summary.currentStreak), Modifier.weight(1f))
-        }
-        HorizontalDivider(color = LocalDeftColors.current.line)
-        ValueRow("Longest streak", days(summary.longestStreak))
-        ValueRow("Average speed", speed(summary.pagesPerHour))
-        ValueRow("Abandoned rate", summary.abandonedRate?.let { "${(it * PERCENT).roundToInt()}%" } ?: "—")
-    }
 }
 
 @Composable
@@ -135,18 +121,6 @@ private fun BookCharts(summary: StatsSummary) {
             "Book length" -> summary.lengths.map { booksBar(it.key, it.value) }
             else -> summary.ratings.toSortedMap().map { booksBar("${it.key} ★", it.value) }
         }
-    }
-}
-
-@Composable
-private fun MiniMetric(
-    label: String,
-    value: String,
-    modifier: Modifier,
-) {
-    Column(modifier) {
-        Text(value, style = DeftTypography.statMedium)
-        Text(label, style = DeftTypography.label, color = LocalDeftColors.current.muted)
     }
 }
 
@@ -213,7 +187,7 @@ private fun finishBars(
 }
 
 @Composable
-private fun PersonalBests(records: PersonalRecords) {
+internal fun PersonalBests(records: PersonalRecords) {
     val rows =
         listOf(
             "longest session" to duration(records.longestSessionSeconds),
@@ -284,11 +258,12 @@ private fun booksBar(
     return ChartBar(label, value.toLong(), amount)
 }
 
-private fun days(count: Int) = if (count == 1) "1 day" else "$count days"
+internal fun days(count: Int) = if (count == 1) "1 day" else "$count days"
 
-private fun speed(value: Double?) = value?.let { "${it.roundToInt()} pages/h" } ?: "—"
+internal fun speed(value: Double?) = value?.let { "${it.roundToInt()} pages/h" } ?: "—"
 
 private const val DAYS_BEFORE_MONTHLY = 45
 private const val MONTHS_BEFORE_YEARLY = 24
 private const val HOURS_PER_DAY = 24
-private const val PERCENT = 100
+
+private val EMPTY_RECORDS = PersonalRecords(0, 0, 0, null, 0, 0)
