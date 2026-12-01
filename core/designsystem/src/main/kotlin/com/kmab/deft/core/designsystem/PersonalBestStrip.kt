@@ -20,6 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 
@@ -53,7 +57,23 @@ fun PersonalBestStrip(
                     style = DeftTypography.title,
                     color = colors.text,
                 )
-                records.forEach { Text(it, style = DeftTypography.body, color = colors.text) }
+                records.forEach { record ->
+                    val label = record.substringBefore(" · ")
+                    val value = record.substringAfter(" · ", "")
+                    Text(
+                        buildAnnotatedString {
+                            append(label)
+                            if (value.isNotEmpty()) {
+                                append(" · ")
+                                withStyle(SpanStyle(color = colors.accentText, fontWeight = FontWeight.Bold)) {
+                                    append(value)
+                                }
+                            }
+                        },
+                        style = DeftTypography.body,
+                        color = colors.muted,
+                    )
+                }
             }
             onDismiss?.let {
                 IconButton(onClick = it) { Icon(DeftActionIcons.Close, "Dismiss personal best", tint = colors.muted) }

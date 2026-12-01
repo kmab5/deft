@@ -48,6 +48,7 @@ fun NavGraphBuilder.libraryGraph(
                 onMinimumRating = viewModel::setMinimumRating,
                 onAddToCategory = addToCategory,
                 selectionResetKey = additions,
+                streakBadge = { BooksStreakBadge() },
             )
         }
     }

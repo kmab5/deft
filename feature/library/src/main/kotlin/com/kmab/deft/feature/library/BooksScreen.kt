@@ -86,6 +86,7 @@ fun BooksScreen(
     onMinimumRating: (Double?) -> Unit = {},
     onAddToCategory: (Set<Long>) -> Unit = {},
     selectionResetKey: Int = 0,
+    streakBadge: @Composable () -> Unit = {},
 ) {
     val c = LocalDeftColors.current
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -138,6 +139,7 @@ fun BooksScreen(
             Spacer(Modifier.width(10.dp))
             Text(visibleBooks.size.toString(), style = DeftTypography.cardTitle, color = c.muted)
             Spacer(Modifier.weight(1f))
+            streakBadge()
             IconButton(onClick = {
                 searching = !searching
                 if (!searching) query = ""

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.Tune
@@ -56,6 +58,7 @@ object DeftActionIcons {
     val Paused get() = Icons.Outlined.PauseCircleOutline
     val Abandoned get() = Icons.Outlined.DoNotDisturb
     val Charging get() = Icons.Outlined.Bolt
+    val Share get() = Icons.Outlined.Share
     val More get() = Icons.Outlined.MoreVert
     val Back get() = Icons.AutoMirrored.Outlined.ArrowBack
     val Close get() = Icons.Outlined.Close
@@ -72,6 +75,7 @@ object DeftActionIcons {
     val Ascending get() = Icons.Outlined.ArrowUpward
     val Descending get() = Icons.Outlined.ArrowDownward
     val Calendar get() = Icons.Outlined.CalendarMonth
+    val Streak get() = Icons.Outlined.LocalFireDepartment
     val Trophy get() = Icons.Outlined.EmojiEvents
     val History get() = Icons.Outlined.History
     val Settings get() = Icons.Outlined.Tune
