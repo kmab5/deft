@@ -37,6 +37,7 @@ data class ReadingSession(
     val zoneOffsetSeconds: Int = 0,
     val finalized: Boolean = false,
     val minimumSessionSeconds: Int = TrackingPreferences.DEFAULT_MINIMUM_SESSION_SECONDS,
+    val manualPositionDelta: Int? = null,
 ) {
     init {
         require(id.isNotBlank())

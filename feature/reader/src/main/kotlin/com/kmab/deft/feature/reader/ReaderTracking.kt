@@ -82,6 +82,7 @@ internal class ReaderTracking(
     private var bookId: Long? = null
     private var readThroughId: Long? = null
     private var unmeasuredInterval = false
+    private var awaitingJumpFrom: ReadingPosition? = null
     private var browsing = false
     private var gated = false
     private var qualificationNeeded = false
@@ -140,6 +141,7 @@ internal class ReaderTracking(
             bookId = id
             readThroughId = snapshot.latest?.id
             unmeasuredInterval = false
+            awaitingJumpFrom = null
             browsing = false
             gated = requiresReadingChoice(snapshot.state)
             qualificationNeeded = snapshot.state == BookState.PAUSED || snapshot.state == BookState.NOT_STARTED
@@ -202,6 +204,7 @@ internal class ReaderTracking(
 
     private suspend fun beginJump(event: ReaderEvent.Jump): List<ReadingSession> {
         unmeasuredInterval = true
+        awaitingJumpFrom = event.position
         if (!readerVisible || !tracker.active) return emptyList()
         save(tracker.hide())
         return show(event.bookId, event.position)
@@ -209,13 +212,20 @@ internal class ReaderTracking(
 
     private suspend fun updateTrackingPosition(event: ReaderEvent) {
         val previous = position
-        event.position?.let { position = it }
+        val arrival = event.position
+        if (arrival != null) position = arrival
         if (unmeasuredInterval && event.isManualReading() && readerVisible) {
             // Navigation and automatic motion can cover arbitrarily many positions.
             // Split again only on real input, so a boundary pause cannot restart an idle clock.
             unmeasuredInterval = false
             save(tracker.hide())
-            save(show(event.bookId, previous ?: checkNotNull(event.position)))
+            save(show(event.bookId, previous ?: checkNotNull(arrival)))
+        }
+        // The first locator at the destination can arrive on the next gesture after closing the TOC.
+        val origin = awaitingJumpFrom
+        if (origin != null && arrival != null && origin.isDifferentPosition(arrival)) {
+            tracker.position(arrival)
+            awaitingJumpFrom = null
         }
     }
 
@@ -394,6 +404,9 @@ internal data class ReadingTime(
         }
     }
 }
+
+private fun ReadingPosition.isDifferentPosition(other: ReadingPosition): Boolean =
+    if (position != null && other.position != null) position != other.position else locatorJson != other.locatorJson
 
 private fun ReaderEvent.isManualReading(): Boolean =
     this is ReaderEvent.PageTurn || this is ReaderEvent.ScrollStep || this is ReaderEvent.Selection ||

@@ -194,6 +194,20 @@ class SessionTrackerTest {
         assertEquals("jump", end.endLocator)
     }
 
+    @Test fun passiveSeeksBetweenManualTurnsDoNotAddToTheMeasuredDistance() {
+        tracker.show(1, null, false, start.copy(position = 1), 300_000)
+        clock.advance(30)
+        tracker.interact(start.copy(position = 2), ReadingActivity.PAGE)
+        tracker.position(start.copy(position = 800))
+        clock.advance(30)
+        tracker.interact(start.copy(position = 803), ReadingActivity.SCROLL)
+        tracker.position(start.copy(position = 950))
+        val saved = tracker.hide().single()
+        assertEquals(4, saved.manualPages)
+        assertEquals(950, saved.endPosition)
+        assertEquals(60L, saved.activeSeconds)
+    }
+
     @Test fun checkpointsKeepStableIdentityAndStartZoneOffset() {
         show(idle = null)
         clock.advance(30)

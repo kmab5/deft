@@ -163,6 +163,23 @@ class ReaderTrackingTest {
             assertEquals(listOf(1, 1), manual.map { it.endPosition!! - it.startPosition!! })
         }
 
+    @Test fun firstGestureAfterSeekDoesNotMeasureAnUnacknowledgedDestination() =
+        runBlocking {
+            tracking.prepare(book)
+            tracking.accept(ReaderEvent.Visibility(book, position, true))
+            tracking.accept(ReaderEvent.Jump(book, position))
+            tracking.accept(ReaderEvent.Visibility(book, position, false))
+            tracking.accept(ReaderEvent.Visibility(book, position, true))
+            val destination = position.copy(position = 700)
+            tracking.accept(ReaderEvent.PageTurn(book, destination))
+            elapsed = 40_000
+            tracking.accept(ReaderEvent.PageTurn(book, destination.copy(position = 701)))
+            tracking.accept(ReaderEvent.Visibility(book, destination, false))
+            tracking.prepare(other)
+            val saved = reads.get(book).sessions.single()
+            assertEquals(1, saved.manualPositionDelta)
+        }
+
     @Test fun wakeAfterReaderHiddenCannotRestartTracking() =
         runBlocking {
             tracking.prepare(book)

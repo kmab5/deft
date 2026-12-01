@@ -15,9 +15,11 @@ internal val ReadingSession.isMeasured: Boolean get() = pagesTurned > 0 && start
 
 internal val ReadingSession.manualPages: Int get() {
     if (pagesTurned == 0) return 0
+    manualPositionDelta?.let { return it.coerceAtLeast(0) }
+    // Older sessions recorded only endpoints. A seek can span a whole book in one turn.
     val first = startPosition ?: return 0
     val last = endPosition ?: return 0
-    return (last - first).coerceAtLeast(0)
+    return (last - first).coerceIn(0, pagesTurned)
 }
 
 internal fun measuredRate(

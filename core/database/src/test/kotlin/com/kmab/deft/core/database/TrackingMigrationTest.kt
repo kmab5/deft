@@ -39,6 +39,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_7_TO_8,
                         DatabaseMigrations.FROM_8_TO_9,
                         DatabaseMigrations.FROM_9_TO_10,
+                        DatabaseMigrations.FROM_10_TO_11,
                     ).build()
             try {
                 val book = db.bookDao().getById(1)!!
@@ -93,6 +94,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_7_TO_8,
                         DatabaseMigrations.FROM_8_TO_9,
                         DatabaseMigrations.FROM_9_TO_10,
+                        DatabaseMigrations.FROM_10_TO_11,
                     ).build()
             try {
                 val sessions = db.trackingDao().getSessions(1)
@@ -136,13 +138,44 @@ class TrackingMigrationTest {
             val db =
                 Room
                     .databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(DatabaseMigrations.FROM_9_TO_10)
+                    .addMigrations(DatabaseMigrations.FROM_9_TO_10, DatabaseMigrations.FROM_10_TO_11)
                     .build()
             try {
                 val reads = db.trackingDao().getReadThroughs(1).associateBy { it.id }
                 assertEquals(-14400, reads.getValue(1).endZoneOffsetSeconds)
                 assertEquals(0, reads.getValue(2).endZoneOffsetSeconds)
                 assertNull(reads.getValue(3).endZoneOffsetSeconds)
+            } finally {
+                db.close()
+                context.deleteDatabase(name)
+            }
+        }
+
+    @Test fun versionTenPreservesLegacySessionEndpointsAndManualTurnCounts() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val name = "manual-distance-migration.db"
+            context.deleteDatabase(name)
+            createDatabase(context, name, 10)
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { old ->
+                old.execSQL(
+                    "INSERT INTO reading_sessions (id, bookId, startedAt, endedAt, activeSeconds, " +
+                        "startProgression, endProgression, pagesTurned, startPosition, endPosition, " +
+                        "browsing, zoneOffsetSeconds, finalized) " +
+                        "VALUES ('legacy', 1, 0, 60000, 60, 0, 1, 3, 1, 950, 0, 0, 1)",
+                )
+            }
+            val db =
+                Room
+                    .databaseBuilder(context, AppDatabase::class.java, name)
+                    .addMigrations(DatabaseMigrations.FROM_10_TO_11)
+                    .build()
+            try {
+                val session = db.trackingDao().getSessions(1).single()
+                assertNull(session.manualPositionDelta)
+                assertEquals(950, session.endPosition)
+                assertEquals(3, session.pagesTurned)
+                assertEquals(60L, session.activeSeconds)
             } finally {
                 db.close()
                 context.deleteDatabase(name)

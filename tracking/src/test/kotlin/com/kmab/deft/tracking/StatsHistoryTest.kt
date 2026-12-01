@@ -28,6 +28,7 @@ class StatsHistoryTest {
             first.plusSeconds(7200),
             3600,
             pagesTurned = 8,
+            manualPositionDelta = 60,
             startPosition = 1,
             endPosition = 61,
             zoneOffsetSeconds = 3600,
@@ -42,6 +43,7 @@ class StatsHistoryTest {
             second.plusSeconds(1800),
             1800,
             pagesTurned = 3,
+            manualPositionDelta = 15,
             startPosition = 100,
             endPosition = 115,
             zoneOffsetSeconds = -3600,
@@ -126,7 +128,14 @@ class StatsHistoryTest {
 
     @Test fun epubLengthUsesStablePositionsAndFastestFinishRequiresOneHundredPages() {
         val short = books.first().copy(pageCount = null, progression = 0.8)
-        val sample = manual.copy(startPosition = 1, endPosition = 40, endProgression = 0.8, pagesTurned = 2)
+        val sample =
+            manual.copy(
+                startPosition = 1,
+                endPosition = 40,
+                endProgression = 0.8,
+                pagesTurned = 2,
+                manualPositionDelta = 39,
+            )
         val shortHistory = StatsHistory(listOf(short), reads.take(1), listOf(sample), ZoneOffset.UTC)
         val stats = shortHistory.summary(null, jan2)
         assertEquals(39, stats.pages)
@@ -139,11 +148,21 @@ class StatsHistoryTest {
     @Test fun finishUsesRecordedOffsetAndManualBacktrackingCountsTowardMeasuredTime() {
         val nearMidnight = Instant.parse("2025-01-01T01:00:00Z")
         val finish = reads.first().copy(endedAt = nearMidnight, endZoneOffsetSeconds = -14400)
-        val backwards = manual.copy(id = "back", startPosition = 61, endPosition = 1)
+        val backwards = manual.copy(id = "back", startPosition = 61, endPosition = 1, manualPositionDelta = -60)
         val sample = StatsHistory(books, listOf(finish), listOf(manual, backwards), ZoneOffset.UTC)
         assertEquals(mapOf(jan1.minusDays(1) to 1), sample.summary(null, jan2).finishesByDate)
         assertEquals(30.0, sample.overallPagesPerHour!!, 0.001)
         assertEquals(30.0, sample.summary(null, jan2).pagesPerHour!!, 0.001)
+    }
+
+    @Test fun legacySeekDistanceIsBoundedByRecordedManualTurnsWithoutLosingReadingTime() {
+        val legacy = manual.copy(startPosition = 2, endPosition = 900, pagesTurned = 3, manualPositionDelta = null)
+        val sample = StatsHistory(books, reads.take(1), listOf(legacy), ZoneOffset.UTC)
+        val summary = sample.summary(null, jan2)
+        assertEquals(3, summary.pages)
+        assertEquals(3.0, summary.records.fastestPagesPerHour!!, 0.001)
+        assertEquals(3.0, sample.book(1).pagesPerHour!!, 0.001)
+        assertEquals(3600L, sample.book(1).activeSeconds)
     }
 
     @Test fun emptyAndUnmeasuredHistory() {

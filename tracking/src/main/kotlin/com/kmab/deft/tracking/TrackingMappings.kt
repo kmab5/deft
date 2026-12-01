@@ -31,6 +31,7 @@ internal fun ReadingSessionEntity.model() =
         zoneOffsetSeconds,
         finalized,
         minimumSessionSeconds,
+        manualPositionDelta,
     )
 
 internal fun ReadingSession.entity() =
@@ -52,4 +53,5 @@ internal fun ReadingSession.entity() =
         zoneOffsetSeconds,
         finalized,
         minimumSessionSeconds,
+        manualPositionDelta,
     )
