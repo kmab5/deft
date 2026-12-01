@@ -1,6 +1,6 @@
 # Deft documentation index
 
-M1–M5 are complete. M6 is in device review on `feat/m6-stats`. See the [M6 implementation plan](2026-11-30-m6-stats.md) and [0.6.2 device checks](m6-test-checklist.md).
+M1–M5 are complete. M6 is in device review on `feat/m6-stats`. See the [M6 implementation plan](2026-11-30-m6-stats.md) and [0.6.3 device checks](m6-test-checklist.md).
 
 See the [0.4.5 implementation record](2026-11-25-m4-045-category-picker.md) and
 [M4 device checks](m4-test-checklist.md#045--create-categories-from-selected-books).
@@ -23,7 +23,7 @@ M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test
 
 | Milestone | Initial version | Scope |
 |---|---|---|
-| M6 | 0.6.2 | Statistics, goals, year in review and optional auto-scroll |
+| M6 | 0.6.3 | Statistics, goals, year in review and optional auto-scroll |
 | M7 | 0.7.0 | Edition matching, CSV/JSON exports and local backup/restore |
 | M8 | 0.8.0 | PDF, CBZ and DjVu readers |
 | M9 | 0.9.0 | TXT, FB2 and MOBI/AZW/AZW3 conversion |

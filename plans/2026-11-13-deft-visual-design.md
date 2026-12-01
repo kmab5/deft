@@ -171,6 +171,8 @@ Draw the fields, lines and sparks in one `Canvas`, with the cover and text as `g
 
 If several celebrations happen at once, play only the biggest: series finished > goal reached > book finished > streak > personal best. Mention the others in the finish sheet.
 
+When several personal bests arrive together, fade between their labels and values under a fixed heading. Keep every record available to screen readers. With motion disabled, show the records together.
+
 ### 8.3 Personal bests tracked
 Longest session, most time in a day, longest book finished, fastest finish (pages per hour, minimum 100 pages), longest streak, most books in a month.
 
@@ -273,10 +275,10 @@ List rows: name (Space Grotesk 500), `mono` "7 books · 5 finished", mini progre
 Filter chips (book, colour, type). Each entry: a 3dp left rule in the highlight colour, the passage in the reader's default font, 13sp italic, the note in Space Grotesk 13sp, book title + location in `monoSmall`. Highlight colours: purple, green, amber, and a neutral `line2` grey (so they don't clash with state colours, they show only as a soft 24% fill in the reader).
 
 ### 11.6 stats
-Keep the current date range readable and provide a single range picker for week, month, year, all time and custom dates. Mark finish dates on the calendar. A single tap selects a date and shows its totals and titles in an info bar. A double tap or the explicit details action opens the daily breakdown. Tapping an overview metric promotes it into the highlighted card. On Books, the flame beside Search lights up once today qualifies. Group reading totals, goals and personal records by purpose. Pair distribution labels with values so sparse or single-format data is readable on a phone.
+Keep the current date range readable and provide a single range picker for week, month, year, all time and custom dates. Outline finish dates on the calendar. Keep the selected date distinct inside its cell. On a phone, lead the daily breakdown with the date and reading totals, then show books and hours. In landscape, place the date and totals beside the activity list when space permits. A single tap selects a date and shows its totals and titles in an info bar. A double tap or the explicit details action opens the daily breakdown. Tapping an overview metric promotes it into the highlighted card. On Books, the flame beside Search lights up once today qualifies. Group reading totals, goals and personal records by purpose. Pair distribution labels with values so sparse or single-format data is readable on a phone.
 
 ### 11.7 year in review
-Open the recap full screen with the year selector above a continuous, vertically scrollable recap. Place customization and PNG sharing in its top bar. Remember the featured metric and section choices and apply them to the shared image. Group time, books and pages together, followed by top-rated covers, longest book, most-read author and reading rhythm. On wide screens the reading totals and books share a row. A year change crossfades between digests when celebrations and system animation are enabled. Empty years show a single message beside the year controls.
+Open the recap full screen with the year selector above a continuous, vertically scrollable recap. Place Customize beside the year controls and PNG sharing in the top bar. Tap a visible overview total to feature it. Allow individual totals and recap sections, including the annual activity heatmap, to be hidden. Remember these choices and apply them to the shared image. Group time, books and pages together, followed by top-rated covers, longest book, most-read author and reading rhythm. On wide screens place the annual calendar beside the overview and highlights. Animate the featured total when celebrations and system animation are enabled. Export the settled digest when sharing. Empty years show a single message beside the year controls.
 
 ### 11.8 reader
 Content full-bleed. A tap in the centre reveals two bars, coloured from the reader theme and fading over `medium`:

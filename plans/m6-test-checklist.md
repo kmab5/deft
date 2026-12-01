@@ -1,15 +1,24 @@
-# M6 device checklist · Deft 0.6.2
+# M6 device checklist · Deft 0.6.3
 
-Install the signed `deft-0.6.2.apk` over 0.6.1.
+Install the signed `deft-0.6.3.apk` over 0.6.2.
+
+## 0.6.3 retest
+
+- [ ] Finish a book that earns multiple records. Watch the personal-best value fade to the next record and wrap around. Try a single record, disable system animations, and read the records with TalkBack.
+- [ ] Open the date-range dropdown and the three-dot menu in Paper and Ink. Compare their faint outlines.
+- [ ] Find a finish date in Stats. Check its outline, tap it to read the titles, then open the day. Compare a quiet day and a busy day at normal and large text in portrait and landscape.
+- [ ] In Year in review, tap different overview totals to feature them. Hide individual totals and recap sections, switch years, then close and reopen the recap to check your choices.
+- [ ] Inspect the annual heatmap for a year you read in. Compare its activity against Stats and share the year as a PNG. Check the image matches your chosen totals and sections. Repeat with the heatmap hidden.
 
 ## 0.6.2 retest
 
-- [ ] In Stats, find a day you finished a book. Tap once to see its titles and reading totals in the info bar. Double-tap to inspect the day's books, hours and pages. Try a day with several finishes and a day without reading. Open Today and another date using the accessible controls.
-- [ ] Tap each overview metric. Check that the selected metric becomes the large card and its icon, value and unit match. Compare the streak with the badge beside Books search before and after qualifying today.
-- [ ] Finish a book and inspect the personal bests at large text. The achieved values should stand out from their labels.
-- [ ] In Settings → Tracking → Reset statistics, select a counter and cancel. Confirm its value survives. Reset one counter and verify the others survive a restart. With disposable history, try Select all. Check historical session entries, book statuses and goal targets, then read again to start the counters.
-- [ ] In both EPUB modes, enter an interval above five minutes. Start, wait for the pause button to fade, show and hide the bars, and check the button moves above the slider and remains reachable. Seek and use the compact return action. Try large text and TalkBack.
-- [ ] Open year in review. Customize the featured metric and optional sections, change year, rotate, and reopen. Share the recap as an image and compare the year, totals, theme, and visible sections to the screen. Back should return to Stats.
+- [X] In Stats, find a day you finished a book. Tap once to see its titles and reading totals in the info bar. Double-tap to inspect the day's books, hours and pages. Try a day with several finishes and a day without reading. Open Today and another date using the accessible controls.
+- [X] Tap each overview metric. Check that the selected metric becomes the large card and its icon, value and unit match. Compare the streak with the badge beside Books search before and after qualifying today.
+- [X] Finish a book and inspect the personal bests at large text. The achieved values should stand out from their labels.
+-- make the info underneath the "Personal best" change/cycle with fading animations for different stats
+- [X] In Settings → Tracking → Reset statistics, select a counter and cancel. Confirm its value survives. Reset one counter and verify the others survive a restart. With disposable history, try Select all. Check historical session entries, book statuses and goal targets, then read again to start the counters.
+- [X] In both EPUB modes, enter an interval above five minutes. Start, wait for the pause button to fade, show and hide the bars, and check the button moves above the slider and remains reachable. Seek and use the compact return action. Try large text and TalkBack.
+- [X] Open year in review. Customize the featured metric and optional sections, change year, rotate, and reopen. Share the recap as an image and compare the year, totals, theme, and visible sections to the screen. Back should return to Stats.
 
 ## 0.6.1 retest
 
@@ -61,15 +70,6 @@ Install the signed `deft-0.6.2.apk` over 0.6.1.
 
 ### Feedback
 
-- on the reading calendar, stylize days a book is finished on differently, and on tap, show what book was finished in the extra descriptions
-- tapping once on the reading calendar shows the details of that day underneath the calendar, put it in its own stylized info bar, and if there is other info to be shown, put it there like that
-- double tapping a day opens the specific stat details of that day (allow the Today and view of specific days)
-- stylize the current streak in the stats tab and put a streak counter on the top bar of the books tab next to the search that is stylized when the streak is extended
-- on completion of a book, the post completion prompt asking for a rating and showing the personal bests, in the personal bests sections, the text underneath has no distinction between the stat and the value (unlike in the reading stats in a book page or the personal bests in the stats tab where they are designed well)
-- in the reading overview, give some separation between the time read and the other stats underneath it, maybe put them all in their own elevated cards? and when tapping the stats, the main highlighted one switches place with the selected one in a smooth animation, and for each of them, they will have a special design for the main highlighted spot with some custom icon/animation for each that corresponds with what they represent
-- allow a way to reset stats in settings, allow the reseting of specific stats or all at once
-- while auto scrolling, allow longer durations/speed for auto scroll
-- while auto scrolling, after a bit, fade out the pause button on the bottom right corner, it hides some of the content of the Page
-- when navigating with the progress bar, there is a huge gap above the "go back to where i was", decrease it
-- when tapping the screen and bringing the progress bar, push the auto scroll pause button above the progress bar smoothly, then when it goes down, push back it down, make it responsive to the presence of the progress bar
-- i like the new style and design of the year in review but you can stand to style it more and make it even more customizable and responsive. also make it full screen, also add a share button on top right to export the year review as a picture
+- the outline on days with completed books is enough, get rid of the tick right under the date number
+- some spacing, orientation and hierarchy issues in the day view
+- i love the new stats reading overview design, we still need to work on the year in review, the customizable-ness took a step forward but the design itself took a step back, make the customization more intuitive, make the components themselves interactive (for example for the overview, you could do the same this as the one on the stats page, then allow the user to show or hide specific stats), add a heatmap for the year as well, work on the design
