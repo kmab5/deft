@@ -51,7 +51,7 @@ fun BookDetailScreen(
     organization: BookOrganizationLinks? = null,
     annotationCount: Int? = null,
     notes: (@Composable (Modifier) -> Unit)? = null,
-    personalRecord: String = "",
+    personalRecord: List<String> = emptyList(),
     clearRecord: () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current

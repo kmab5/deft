@@ -168,12 +168,7 @@ private fun CategoryOverview(
         }
         details.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = DeftTypography.body) }
         OrganizationProgress(category.stats, compactLegend = true)
-        Text(
-            "${timeLabel(category.stats.activeSeconds)} read · " +
-                "book average ${ratingLabel(category.stats.averageRating)}",
-            style = DeftTypography.mono,
-            color = LocalDeftColors.current.muted,
-        )
+        OrganizationReadingMetrics(category.stats)
         HorizontalDivider(color = LocalDeftColors.current.line)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             CategoryRatingSummary(category, { action("rating") }, Modifier.weight(1f))

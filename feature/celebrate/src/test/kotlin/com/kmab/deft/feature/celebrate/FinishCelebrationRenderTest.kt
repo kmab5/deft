@@ -86,10 +86,14 @@ class FinishCelebrationRenderTest {
                     {},
                     {},
                     {},
+                    moment =
+                        FinishMoment(records = listOf("Longest book finished · 250 pages", "Longest streak · 7 days")),
                 )
             }
         }
         compose.onNodeWithText("how was it?").assertExists()
+        compose.onNodeWithText("Personal bests").assertExists()
+        compose.onNodeWithText("Longest streak · 7 days").assertExists()
         compose.onNodeWithText("done").assertExists()
         val file = File("build/reports/screenshots/finish-quiet-ink-large.png").also { it.parentFile?.mkdirs() }
         compose.onNodeWithTag("finish_sheet").captureRoboImage(

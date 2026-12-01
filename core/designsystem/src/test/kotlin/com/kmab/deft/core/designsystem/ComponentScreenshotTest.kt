@@ -152,7 +152,7 @@ private fun Gallery() {
             ContinueCard("A quiet book", "An author", 0.43f, "2h 10m", {})
             DeftSnackbar("added 12 · missing 1 · 0 errors", action = "undo")
         }
-        PersonalBestStrip("fastest finish")
+        PersonalBestStrip(listOf("Fastest finish · 42 pages/h"))
         DeftBottomBar(0, {})
     }
 }

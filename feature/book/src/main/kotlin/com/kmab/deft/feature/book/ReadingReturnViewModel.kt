@@ -68,7 +68,7 @@ fun ReadingReturn(
     bookId: Long,
     startedAt: Instant,
     handled: () -> Unit,
-    showRecord: (String) -> Unit,
+    showRecord: (List<String>) -> Unit,
     model: ReadingReturnViewModel = hiltViewModel(),
 ) {
     val notices = LocalDeftNoticeState.current
@@ -102,7 +102,7 @@ fun ReadingReturn(
                     notices?.show(label, DeftNoticeKind.Success)
                 }
             }
-            animate && moment.records.isNotEmpty() -> showRecord(moment.records.joinToString(" · "))
+            animate && moment.records.isNotEmpty() -> showRecord(moment.records)
         }
         handled()
     }

@@ -333,8 +333,8 @@ class OrganizationEditorTest {
                 }
             }
         }
-        compose.onNodeWithText("1 h 1 min read").assertExists()
-        compose.onNodeWithText("average rating · 4.5").assertExists()
+        compose.onNode(hasText("Time read") and hasText("1 h 1 min")).assertExists()
+        compose.onNode(hasText("Book average") and hasText("4.5")).assertExists()
         captureDetail("author-detail-ink")
         compose.onNodeWithText(book.book.title).performClick()
         assertEquals(book.book.id, opened)

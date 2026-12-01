@@ -40,7 +40,6 @@ data class FinishMoment(
             series.forEach { add("series finished · $it") }
             goal?.let { add("goal reached · $it books this year") }
             streak?.let { add("$it days in a row") }
-            records.forEach { add("personal best · $it") }
         }
 }
 

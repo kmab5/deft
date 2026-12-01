@@ -86,10 +86,7 @@ internal fun AuthorDetail(
             OrganizationPanel {
                 Text(author.author.name, style = DeftTypography.headline)
                 OrganizationProgress(author.stats)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("${timeLabel(author.stats.activeSeconds)} read", style = DeftTypography.mono)
-                    Text("average rating · ${ratingLabel(author.stats.averageRating)}", style = DeftTypography.mono)
-                }
+                OrganizationReadingMetrics(author.stats)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DeftButton("rename", { action = "rename" }, style = DeftButtonStyle.Secondary)
                     DeftButton("merge author", { action = "merge" }, style = DeftButtonStyle.Text)

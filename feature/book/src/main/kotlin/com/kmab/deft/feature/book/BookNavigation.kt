@@ -54,7 +54,11 @@ fun NavGraphBuilder.bookGraph(
             }
         }
         val bookId = requireNotNull(entry.arguments).getLong("bookId")
-        val record by entry.savedStateHandle.getStateFlow("personalRecord", "").collectAsStateWithLifecycle()
+        val record by entry.savedStateHandle
+            .getStateFlow(
+                "personalRecords",
+                arrayListOf<String>(),
+            ).collectAsStateWithLifecycle()
         NotesPane(onOpenNote, bookId) { count, pane ->
             BookDetailScreen(
                 state,
@@ -76,7 +80,7 @@ fun NavGraphBuilder.bookGraph(
                 annotationCount = count,
                 notes = pane,
                 personalRecord = record,
-                clearRecord = { entry.savedStateHandle["personalRecord"] = "" },
+                clearRecord = { entry.savedStateHandle["personalRecords"] = arrayListOf<String>() },
             )
         }
         BookCompletion(state, viewModel)

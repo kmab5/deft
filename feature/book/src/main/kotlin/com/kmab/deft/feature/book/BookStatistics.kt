@@ -1,6 +1,7 @@
 package com.kmab.deft.feature.book
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,12 +18,14 @@ import kotlin.math.roundToInt
 @Composable
 internal fun BookStatistics(metrics: BookStats) {
     DetailSection("reading statistics", DeftIcons.Stats) {
-        MetricRow("time read", durationLabel(metrics.activeSeconds))
-        MetricRow("sessions", metrics.sessionCount.toString())
-        MetricRow("average session", durationLabel(metrics.averageSessionSeconds))
-        MetricRow("reading speed", metrics.pagesPerHour?.let { "${it.roundToInt()} pages/h" } ?: "unmeasured")
-        MetricRow("estimated time left", metrics.estimatedSecondsLeft?.let(::durationLabel) ?: "unavailable")
-        MetricRow("completed reads", metrics.readCount.toString())
+        Column(Modifier.padding(vertical = 8.dp)) {
+            MetricRow("time read", durationLabel(metrics.activeSeconds))
+            MetricRow("sessions", metrics.sessionCount.toString())
+            MetricRow("average session", durationLabel(metrics.averageSessionSeconds))
+            MetricRow("reading speed", metrics.pagesPerHour?.let { "${it.roundToInt()} pages/h" } ?: "unmeasured")
+            MetricRow("estimated time left", metrics.estimatedSecondsLeft?.let(::durationLabel) ?: "unavailable")
+            MetricRow("completed reads", metrics.readCount.toString())
+        }
     }
 }
 

@@ -130,7 +130,10 @@ internal fun DeftApp(
                             if (navController.currentBackStackEntry?.arguments?.getLong("bookId") != visit.bookId) {
                                 navController.navigate("book/${visit.bookId}") { launchSingleTop = true }
                             }
-                            navController.currentBackStackEntry?.savedStateHandle?.set("personalRecord", record)
+                            navController.currentBackStackEntry?.savedStateHandle?.set(
+                                "personalRecords",
+                                ArrayList(record),
+                            )
                         })
                     }
                     DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter), paused = selectedReport != null)
