@@ -1,16 +1,25 @@
-# M6 device checklist · Deft 0.6.1
+# M6 device checklist · Deft 0.6.2
 
-Install the signed `deft-0.6.1.apk` over 0.6.0. The checked items below record the original device review.
+Install the signed `deft-0.6.2.apk` over 0.6.1.
+
+## 0.6.2 retest
+
+- [ ] In Stats, find a day you finished a book. Tap once to see its titles and reading totals in the info bar. Double-tap to inspect the day's books, hours and pages. Try a day with several finishes and a day without reading. Open Today and another date using the accessible controls.
+- [ ] Tap each overview metric. Check that the selected metric becomes the large card and its icon, value and unit match. Compare the streak with the badge beside Books search before and after qualifying today.
+- [ ] Finish a book and inspect the personal bests at large text. The achieved values should stand out from their labels.
+- [ ] In Settings → Tracking → Reset statistics, select a counter and cancel. Confirm its value survives. Reset one counter and verify the others survive a restart. With disposable history, try Select all. Check historical session entries, book statuses and goal targets, then read again to start the counters.
+- [ ] In both EPUB modes, enter an interval above five minutes. Start, wait for the pause button to fade, show and hide the bars, and check the button moves above the slider and remains reachable. Seek and use the compact return action. Try large text and TalkBack.
+- [ ] Open year in review. Customize the featured metric and optional sections, change year, rotate, and reopen. Share the recap as an image and compare the year, totals, theme, and visible sections to the screen. Back should return to Stats.
 
 ## 0.6.1 retest
 
-- [ ] In Stats, switch between week, month, year, all time and a custom range. Compare a quiet week to a busy month. Inspect a calendar day and the distribution values. Check the range, units and selection remain readable in Paper, Ink, landscape and large text.
-- [ ] Check goals and records, then open year in review. Move through a populated year, choose an empty year and return to Stats. Try the same controls with TalkBack.
-- [ ] Open a book and check the space above time read and below completed reads. Beat a personal record and return to the book. Check the record name and value, dismiss it, and verify it stays dismissed. Finish a book with several records and check the rating controls remain reachable.
-- [ ] In reader settings → Page, enable automatic reading. With the reader bars hidden, use the bottom-right control to start. Open the bars or settings, wait, and hide them again. Check that reading pauses and resumes from the same passage. Explicitly pause and check that hiding the bars cannot restart it.
-- [ ] Repeat in both scroll and paged modes. Try measured pace and a custom interval. Read across a short chapter boundary, then reach the end of the book. Check the last position, stop control and end behavior.
-- [ ] Background the reader or lock the phone during automatic reading. Check it stays paused when you return. Disable automatic reading in Page settings and confirm the floating control disappears.
-- [ ] In a book with a suspicious reading speed, compare its estimate after the upgrade. In a fresh session, read normally, jump far ahead with the slider, jump back via Contents, then read normally again. Close and check speed, ETA and fastest-finish records. Repeat with auto-scroll/page turns and confirm they do not count as manually read pages.
+- [X] In Stats, switch between week, month, year, all time and a custom range. Compare a quiet week to a busy month. Inspect a calendar day and the distribution values. Check the range, units and selection remain readable in Paper, Ink, landscape and large text.
+- [X] Check goals and records, then open year in review. Move through a populated year, choose an empty year and return to Stats. Try the same controls with TalkBack.
+- [X] Open a book and check the space above time read and below completed reads. Beat a personal record and return to the book. Check the record name and value, dismiss it, and verify it stays dismissed. Finish a book with several records and check the rating controls remain reachable.
+- [X] In reader settings → Page, enable automatic reading. With the reader bars hidden, use the bottom-right control to start. Open the bars or settings, wait, and hide them again. Check that reading pauses and resumes from the same passage. Explicitly pause and check that hiding the bars cannot restart it.
+- [X] Repeat in both scroll and paged modes. Try measured pace and a custom interval. Read across a short chapter boundary, then reach the end of the book. Check the last position, stop control and end behavior.
+- [X] Background the reader or lock the phone during automatic reading. Check it stays paused when you return. Disable automatic reading in Page settings and confirm the floating control disappears.
+- [X] In a book with a suspicious reading speed, compare its estimate after the upgrade. In a fresh session, read normally, jump far ahead with the slider, jump back via Contents, then read normally again. Close and check speed, ETA and fastest-finish records. Repeat with auto-scroll/page turns and confirm they do not count as manually read pages.
 
 ## Original 0.6.0 review
 
@@ -52,12 +61,15 @@ Install the signed `deft-0.6.1.apk` over 0.6.0. The checked items below record t
 
 ### Feedback
 
-- most of the technical and mathematical stuff works fine, but the design needs work almost all over the newly added items:
--- the entire tab of stats needs work: the filters dont look good or intuitive, the orientation and coloring of EVERYTHING on this tab needs work, same as the reactivity of components
--- move the autoscroll button from above the progress bar into the page settings and make it a toggle, on toggle, on the reading screen, on the bottom right will appear a floating button for the autoscroll control. tapping on the screen should pause the autoscroll (i.e. when the title and progress bar are visible and when the settings are open) and it should resume autoscrolling when the title and progressbar are hidden
--- auto scroll stops automatically on new chapters
--- add auto scroll/page turn for paged mode as well
--- some vertical padding in the book page above "time read" and under "completed reads"
--- the personal best notifications design needs serious work as well
--- there are some ridiculous reading speeds in some books that i believe came from seeking from the progress bar/table of contents
-- i have pasted screenshots and screen recordings to help you with the design issues. focus mainly on the screen recording as i tried to capture all the design flaws. most everything needs to be overhauled so make sure to pay attention there
+- on the reading calendar, stylize days a book is finished on differently, and on tap, show what book was finished in the extra descriptions
+- tapping once on the reading calendar shows the details of that day underneath the calendar, put it in its own stylized info bar, and if there is other info to be shown, put it there like that
+- double tapping a day opens the specific stat details of that day (allow the Today and view of specific days)
+- stylize the current streak in the stats tab and put a streak counter on the top bar of the books tab next to the search that is stylized when the streak is extended
+- on completion of a book, the post completion prompt asking for a rating and showing the personal bests, in the personal bests sections, the text underneath has no distinction between the stat and the value (unlike in the reading stats in a book page or the personal bests in the stats tab where they are designed well)
+- in the reading overview, give some separation between the time read and the other stats underneath it, maybe put them all in their own elevated cards? and when tapping the stats, the main highlighted one switches place with the selected one in a smooth animation, and for each of them, they will have a special design for the main highlighted spot with some custom icon/animation for each that corresponds with what they represent
+- allow a way to reset stats in settings, allow the reseting of specific stats or all at once
+- while auto scrolling, allow longer durations/speed for auto scroll
+- while auto scrolling, after a bit, fade out the pause button on the bottom right corner, it hides some of the content of the Page
+- when navigating with the progress bar, there is a huge gap above the "go back to where i was", decrease it
+- when tapping the screen and bringing the progress bar, push the auto scroll pause button above the progress bar smoothly, then when it goes down, push back it down, make it responsive to the presence of the progress bar
+- i like the new style and design of the year in review but you can stand to style it more and make it even more customizable and responsive. also make it full screen, also add a share button on top right to export the year review as a picture

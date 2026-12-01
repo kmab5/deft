@@ -135,7 +135,7 @@ Offered, in this order: **original** (the book's own fonts, i.e. publisher defau
 | **Dialogs** | `surface`, 8dp corners, title lowercase `section`, body in sentence case. |
 | **Snackbar** | `text` on `surface2`, 4dp corners, `accent` action. |
 | **Stats tile** | `surface`, 8dp corners, eyebrow in `monoSmall` `muted` lowercase, value in `statLarge`, delta in `mono` (`finished` colour if up, `muted` if down; never red). |
-| **Personal-best strip** | A bordered surface groups the records under one heading. Use a purple trophy, readable record names and achieved values; the book-page notice includes a dismiss button. |
+| **Personal-best strip** | A bordered surface groups the records under one heading. Use a purple trophy, muted record names and bold accent-colored values; the book-page notice includes a dismiss button. |
 | **Continue card** | Top of books: `surface` card with the cover (48×72), "continue" eyebrow, title, a `mono` line "43% · 2h 10m left", and a 2dp purple bar. Tap opens the reader at the saved position. |
 
 ## 8. Celebrations
@@ -273,10 +273,10 @@ List rows: name (Space Grotesk 500), `mono` "7 books · 5 finished", mini progre
 Filter chips (book, colour, type). Each entry: a 3dp left rule in the highlight colour, the passage in the reader's default font, 13sp italic, the note in Space Grotesk 13sp, book title + location in `monoSmall`. Highlight colours: purple, green, amber, and a neutral `line2` grey (so they don't clash with state colours, they show only as a soft 24% fill in the reader).
 
 ### 11.6 stats
-Keep the current date range readable and provide a single range picker for week, month, year, all time and custom dates. Give the calendar the width of the screen. Group reading totals, goals and personal records by purpose. Pair distribution labels with values so sparse or single-format data is readable on a phone.
+Keep the current date range readable and provide a single range picker for week, month, year, all time and custom dates. Mark finish dates on the calendar. A single tap selects a date and shows its totals and titles in an info bar. A double tap or the explicit details action opens the daily breakdown. Tapping an overview metric promotes it into the highlighted card. On Books, the flame beside Search lights up once today qualifies. Group reading totals, goals and personal records by purpose. Pair distribution labels with values so sparse or single-format data is readable on a phone.
 
 ### 11.7 year in review
-The year selector stays visible above a continuous, vertically scrollable recap. Group time, books and pages together, followed by top-rated covers, longest book, most-read author and reading rhythm. On wide screens the reading totals and books share a row. A year change crossfades between digests when celebrations and system animation are enabled. Empty years show a single message beside the year controls.
+Open the recap full screen with the year selector above a continuous, vertically scrollable recap. Place customization and PNG sharing in its top bar. Remember the featured metric and section choices and apply them to the shared image. Group time, books and pages together, followed by top-rated covers, longest book, most-read author and reading rhythm. On wide screens the reading totals and books share a row. A year change crossfades between digests when celebrations and system animation are enabled. Empty years show a single message beside the year controls.
 
 ### 11.8 reader
 Content full-bleed. A tap in the centre reveals two bars, coloured from the reader theme and fading over `medium`:
