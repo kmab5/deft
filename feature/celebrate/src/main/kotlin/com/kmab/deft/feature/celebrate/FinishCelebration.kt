@@ -230,7 +230,7 @@ fun FinishCelebration(
                 }
                 Text(title, style = DeftTypography.body)
                 moment.details.forEach { Text(it, style = DeftTypography.mono, color = c.accentText) }
-                if (moment.records.isNotEmpty()) PersonalBestStrip(moment.records)
+                PersonalBestStrip(moment.records, animate = enabled && animationsEnabled)
                 Text("how was it?", style = DeftTypography.title)
                 AssessmentControls(rating, favorite, onRating, onFavorite, !busy)
                 DeftButton("done", onDismiss, Modifier.fillMaxWidth(), icon = DeftActionIcons.Check)

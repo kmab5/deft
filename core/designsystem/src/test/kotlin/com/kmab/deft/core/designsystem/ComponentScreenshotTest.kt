@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -35,6 +36,21 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ComponentScreenshotTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun personalBestsCycleAndWrap() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            DeftTheme(darkTheme = true) {
+                PersonalBestStrip(listOf("First", "Second"), animate = true)
+            }
+        }
+        compose.onNodeWithText("First", useUnmergedTree = true).assertExists()
+        compose.mainClock.advanceTimeBy(4500)
+        compose.onNodeWithText("Second", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("First", useUnmergedTree = true).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(4000)
+        compose.onNodeWithText("First", useUnmergedTree = true).assertExists()
+    }
 
     @Test fun inkComponents() = screenshot("ink", true)
 
