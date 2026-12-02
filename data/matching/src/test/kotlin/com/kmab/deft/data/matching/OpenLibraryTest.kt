@@ -1,0 +1,56 @@
+package com.kmab.deft.data.matching
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class OpenLibraryTest {
+    @Test fun identicalSearchUsesDiskCacheAfterServerCloses() =
+        runBlocking {
+            val context: Context = ApplicationProvider.getApplicationContext()
+            val executor = Executors.newSingleThreadExecutor()
+            val listener = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+            val endpoint = "http://127.0.0.1:${listener.localPort}/search/editions.json".toHttpUrl()
+            try {
+                val request =
+                    executor.submit<List<String>> {
+                        listener.accept().use { socket ->
+                            val input = socket.getInputStream().bufferedReader()
+                            val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+                            val body = """{"numFound":0,"numFoundExact":true,"docs":[]}"""
+                            socket.getOutputStream().bufferedWriter().use { output ->
+                                output.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n")
+                                output.write("Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body")
+                            }
+                            headers
+                        }
+                    }
+                val provider = OpenLibrary(context, endpoint)
+                val lookup = Lookup("Private local title", "Local writer", "9780441172719")
+                val first = provider.search(lookup)
+                listener.close()
+                assertEquals(first, provider.search(lookup))
+                val headers = request.get(5, TimeUnit.SECONDS)
+                assertTrue(headers.first().contains("9780441172719"))
+                assertTrue(headers.none { it.contains("Private") || it.contains("writer") })
+                assertTrue(headers.any { it.startsWith("User-Agent: Deft/") })
+            } finally {
+                listener.close()
+                executor.shutdownNow()
+            }
+            Unit
+        }
+}

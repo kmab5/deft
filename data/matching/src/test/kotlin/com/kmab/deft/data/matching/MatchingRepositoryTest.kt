@@ -1,0 +1,153 @@
+package com.kmab.deft.data.matching
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.entity.BookEntity
+import com.kmab.deft.core.model.BookFormat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+import java.time.Instant
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class MatchingRepositoryTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var db: AppDatabase
+    private lateinit var repository: MatchingRepository
+    private val numbers = listOf("9780618640157", "9780441172719")
+    private val candidate =
+        Edition(
+            "OL3404981M",
+            "OL27448W",
+            "The Lord of the Rings",
+            listOf("J.R.R. Tolkien"),
+            numbers.take(1),
+            "2005",
+            null,
+        )
+    private var searches = 0
+    private var search: suspend (Lookup) -> SearchResult = { SearchResult(listOf(candidate), true) }
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val provider =
+            object : EditionProvider {
+                override suspend fun search(lookup: Lookup): SearchResult {
+                    searches++
+                    return search.invoke(lookup)
+                }
+
+                override suspend fun isbns(numbers: List<String>): SearchResult = error("Unexpected batch")
+
+                override suspend fun cover(id: Long): ByteArray = error("Unexpected cover request")
+            }
+        repository = MatchingRepository(db, provider, context)
+        repository.consent(false)
+    }
+
+    @After fun close() {
+        db.close()
+    }
+
+    private suspend fun book(
+        id: Int,
+        title: String = candidate.title,
+    ): Long {
+        val book =
+            db.bookDao().insert(
+                BookEntity(
+                    contentHash = "hash-$id",
+                    format = BookFormat.EPUB,
+                    title = title,
+                    sortTitle = title,
+                    isbn13 = numbers[id],
+                    addedAt = Instant.EPOCH,
+                ),
+            )
+        db.authorDao().setBookAuthors(book, listOf("J. R. R. Tolkien"))
+        return book
+    }
+
+    @Test fun manualMatchIsSeparateFromMetadataAndRequiresConsent() =
+        runBlocking {
+            val id = book(0, "Local title")
+            search = { SearchResult(listOf(candidate.copy(authors = listOf("Other Writer", "J.R.R. Tolkien"))), true) }
+            repository.prepare(listOf(id))
+            assertThrows(IllegalStateException::class.java) { runBlocking { repository.run(listOf(id)) } }
+            assertEquals(0, searches)
+            repository.consent(true)
+            repository.run(listOf(id))
+            assertEquals(REVIEW, db.matchingDao().entry(id)?.status)
+            assertNull(db.matchingDao().getMatch(id))
+            repository.confirm(id, candidate.id)
+            assertEquals(candidate.id, db.matchingDao().getMatch(id)?.editionId)
+            assertNull(db.bookDao().getById(id)?.titleOverride)
+            repository.apply(id, title = true, authors = false)
+            assertEquals(candidate.title, db.bookDao().getById(id)?.titleOverride)
+            assertEquals(listOf("J. R. R. Tolkien"), db.bookDao().getAuthorNames(id))
+            repository.apply(id, title = false, authors = true)
+            assertEquals(listOf("Other Writer", "J. R. R. Tolkien"), db.bookDao().getAuthorNames(id))
+            assertFalse(db.organizationDao().authorLinks().all { it.overridden })
+            assertNull(db.bookDao().getById(id)?.coverOverridePath)
+        }
+
+    @Test fun openingOneQueuedBookRequiresManualConfirmation() =
+        runBlocking {
+            val id = book(0)
+            val second = book(1)
+            repository.prepare(listOf(id, second))
+            repository.prepare(listOf(id))
+            repository.consent(true)
+            repository.run(listOf(id))
+            assertEquals(REVIEW, db.matchingDao().entry(id)?.status)
+            assertNull(db.matchingDao().getMatch(id))
+            assertEquals(UNCHECKED, db.matchingDao().entry(second)?.status)
+        }
+
+    @Test fun stoppedQueueKeepsCompletedWorkAndNeedsExplicitResume() =
+        runBlocking {
+            val first = book(0)
+            val second = book(1)
+            val ids = listOf(first, second)
+            val started = CompletableDeferred<Unit>()
+            search = { lookup ->
+                if (lookup.isbn == numbers[1]) {
+                    started.complete(Unit)
+                    awaitCancellation()
+                }
+                SearchResult(listOf(candidate), true)
+            }
+            repository.prepare(ids)
+            repository.consent(true)
+            val job = launch { repository.run(ids) }
+            started.await()
+            job.cancelAndJoin()
+            assertEquals(MATCHED, db.matchingDao().entry(first)?.status)
+            assertEquals(UNCHECKED, db.matchingDao().entry(second)?.status)
+            repository.prepare(ids)
+            assertEquals(2, searches)
+            search = { throw IOException("Offline") }
+            repository.run(ids)
+            assertEquals(FAILED, db.matchingDao().entry(second)?.status)
+            search = { SearchResult(emptyList(), true) }
+            repository.run(ids)
+            assertEquals(NONE, db.matchingDao().entry(second)?.status)
+            assertEquals(candidate.id, db.matchingDao().getMatch(first)?.editionId)
+        }
+}

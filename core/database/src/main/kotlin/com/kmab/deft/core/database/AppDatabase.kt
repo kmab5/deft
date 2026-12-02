@@ -9,6 +9,7 @@ import com.kmab.deft.core.database.dao.BookFileDao
 import com.kmab.deft.core.database.dao.BookmarkDao
 import com.kmab.deft.core.database.dao.HighlightDao
 import com.kmab.deft.core.database.dao.LibraryFolderDao
+import com.kmab.deft.core.database.dao.MatchingDao
 import com.kmab.deft.core.database.dao.OrganizationDao
 import com.kmab.deft.core.database.dao.TrackingDao
 import com.kmab.deft.core.database.entity.AuthorAliasEntity
@@ -23,9 +24,11 @@ import com.kmab.deft.core.database.entity.CategoryMemberEntity
 import com.kmab.deft.core.database.entity.CategorySeriesAliasEntity
 import com.kmab.deft.core.database.entity.CategoryTypeEntity
 import com.kmab.deft.core.database.entity.CategoryTypeLinkEntity
+import com.kmab.deft.core.database.entity.EditionMatchEntity
 import com.kmab.deft.core.database.entity.ExcludedFolderEntity
 import com.kmab.deft.core.database.entity.HighlightEntity
 import com.kmab.deft.core.database.entity.LibraryFolderEntity
+import com.kmab.deft.core.database.entity.MatchingQueueEntity
 import com.kmab.deft.core.database.entity.PendingRootRemovalEntity
 import com.kmab.deft.core.database.entity.ReadThroughEntity
 import com.kmab.deft.core.database.entity.ReadingSessionEntity
@@ -33,6 +36,8 @@ import com.kmab.deft.core.database.entity.ReadingSessionEntity
 @Database(
     entities = [
         BookEntity::class,
+        EditionMatchEntity::class,
+        MatchingQueueEntity::class,
         ReadThroughEntity::class,
         ReadingSessionEntity::class,
         BookmarkEntity::class,
@@ -51,11 +56,13 @@ import com.kmab.deft.core.database.entity.ReadingSessionEntity
         CategorySeriesAliasEntity::class,
         CategoryAutoFillExclusionEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun matchingDao(): MatchingDao
+
     abstract fun organizationDao(): OrganizationDao
 
     abstract fun trackingDao(): TrackingDao

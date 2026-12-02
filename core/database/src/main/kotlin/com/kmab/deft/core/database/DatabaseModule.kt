@@ -15,12 +15,17 @@ object DatabaseModule {
     @Provides @Singleton
     fun database(
         @ApplicationContext context: Context,
+    ): AppDatabase = open(context, "deft.db")
+
+    fun open(
+        context: Context,
+        name: String,
     ): AppDatabase =
         Room
             .databaseBuilder(
                 context,
                 AppDatabase::class.java,
-                "deft.db",
+                name,
             ).addMigrations(
                 DatabaseMigrations.FROM_1_TO_2,
                 DatabaseMigrations.FROM_2_TO_3,
@@ -32,6 +37,7 @@ object DatabaseModule {
                 DatabaseMigrations.FROM_8_TO_9,
                 DatabaseMigrations.FROM_9_TO_10,
                 DatabaseMigrations.FROM_10_TO_11,
+                DatabaseMigrations.FROM_11_TO_12,
             ).build()
 
     @Provides fun books(db: AppDatabase) = db.bookDao()

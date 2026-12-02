@@ -5,6 +5,36 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 object DatabaseMigrations {
     @Suppress("MagicNumber")
+    val FROM_11_TO_12 =
+        object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val reference = "FOREIGN KEY(bookId) REFERENCES books(id) ON UPDATE NO ACTION ON DELETE CASCADE"
+                db.execSQL(
+                    "CREATE TABLE edition_matches (bookId INTEGER PRIMARY KEY NOT NULL, editionId TEXT NOT NULL, " +
+                        "workId TEXT NOT NULL, canonicalTitle TEXT NOT NULL, canonicalAuthors TEXT NOT NULL, " +
+                        "isbn10 TEXT, isbn13 TEXT, year TEXT, coverId INTEGER, $reference)",
+                )
+                db.execSQL(
+                    "CREATE TABLE matching_queue (bookId INTEGER PRIMARY KEY NOT NULL, status TEXT NOT NULL, " +
+                        "candidates TEXT NOT NULL, automatic INTEGER NOT NULL, $reference)",
+                )
+                db.execSQL(
+                    "CREATE TABLE book_authors_new (bookId INTEGER NOT NULL, authorId INTEGER NOT NULL, " +
+                        "position INTEGER NOT NULL, overridden INTEGER NOT NULL, " +
+                        "PRIMARY KEY(bookId, authorId, overridden), " +
+                        "$reference, FOREIGN KEY(authorId) REFERENCES authors(id) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL(
+                    "INSERT INTO book_authors_new SELECT bookId, authorId, position, overridden FROM book_authors",
+                )
+                db.execSQL("DROP TABLE book_authors")
+                db.execSQL("ALTER TABLE book_authors_new RENAME TO book_authors")
+                db.execSQL("CREATE INDEX index_book_authors_authorId ON book_authors(authorId)")
+            }
+        }
+
+    @Suppress("MagicNumber")
     val FROM_10_TO_11 =
         object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
