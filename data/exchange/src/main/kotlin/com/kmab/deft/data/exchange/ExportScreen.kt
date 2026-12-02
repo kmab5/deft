@@ -69,7 +69,7 @@ fun ExportScreen(
     val colors = LocalDeftColors.current
     Scaffold(containerColor = colors.bg, contentColor = colors.text, topBar = {
         DeftSettingsTopBar("export", navigationIcon = {
-            IconButton(onBack) { Icon(DeftActionIcons.Back, "Back", tint = colors.text) }
+            IconButton(onBack) { Icon(DeftActionIcons.Back, "back", tint = colors.text) }
         })
     }) { padding ->
         Column(
@@ -79,7 +79,7 @@ fun ExportScreen(
             val data = snapshot
             when {
                 data != null -> ExportOptions(data, selectedBookIds != null, onMatch)
-                failed -> DeftButton("Retry preview", { retry++ }, icon = DeftActionIcons.Refresh)
+                failed -> DeftButton("retry preview", { retry++ }, icon = DeftActionIcons.Refresh)
                 else -> Text("Preparing preview…", style = DeftTypography.body, color = colors.muted)
             }
         }
@@ -101,7 +101,7 @@ private fun ExportOptions(
         remember(snapshot) { snapshot.books.filter { it.edition == null }.mapTo(mutableSetOf()) { it.id } }
     val count = snapshot.books.size
     val bookCount = if (csv && !unmatched) count - missingMatch.size else count
-    Panel("File format", DeftActionIcons.License) {
+    Panel("file format", DeftActionIcons.License) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip("Reading Profile", !csv, { csv = false })
             FilterChip("CSV", csv, { csv = true })
@@ -114,25 +114,25 @@ private fun ExportOptions(
             },
         )
     }
-    Panel("Include in export", DeftActionIcons.Settings) {
+    Panel("include in export", DeftActionIcons.Settings) {
         Body(if (selected) "$count selected books" else "$count books in your library")
         if (csv) {
             Body("${count - missingMatch.size} of $count books have an edition match.")
             if (missingMatch.isNotEmpty()) {
-                Toggle("Include ${missingMatch.size} unmatched by title and author", unmatched) { unmatched = it }
+                Toggle("include ${missingMatch.size} unmatched by title and author", unmatched) { unmatched = it }
                 Body("Importers may skip books without an ISBN.")
-                DeftButton("Match remaining books", {
+                DeftButton("match remaining books", {
                     onMatch(missingMatch)
                 }, style = DeftButtonStyle.Text, icon = DeftActionIcons.Match)
             }
         }
-        Toggle("Reviews", reviews) { reviews = it }
+        Toggle("reviews", reviews) { reviews = it }
         if (!csv) {
-            Toggle("Personal notes", notes) { notes = it }
-            Toggle("Quoted passages", quotes) { quotes = it }
+            Toggle("personal notes", notes) { notes = it }
+            Toggle("quoted passages", quotes) { quotes = it }
         }
     }
-    Panel("Preview", DeftActionIcons.List) {
+    Panel("preview", DeftActionIcons.List) {
         val marks = remember(snapshot) { snapshot.books.flatMap { it.marks } }
         Body(
             if (csv) {

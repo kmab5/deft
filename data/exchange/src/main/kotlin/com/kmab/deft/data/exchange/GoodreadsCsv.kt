@@ -74,10 +74,15 @@ object GoodreadsCsv {
         }
 
     private fun categoryShelves(categories: List<ExportCategory>): Map<Long, List<String>> =
-        categories.flatMap { category ->
-            val slug = category.name.lowercase(Locale.ROOT).replace(separators, "-").trim('-')
-            category.positions.keys.map { id -> id to slug }
-        }.groupBy({ it.first }, { it.second })
+        categories
+            .flatMap { category ->
+                val slug =
+                    category.name
+                        .lowercase(Locale.ROOT)
+                        .replace(separators, "-")
+                        .trim('-')
+                category.positions.keys.map { id -> id to slug }
+            }.groupBy({ it.first }, { it.second })
 
     private fun escape(value: String): String =
         if (value.any { it in ",\"\r\n" }) "\"" + value.replace("\"", "\"\"") + "\"" else value

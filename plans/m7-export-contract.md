@@ -6,7 +6,7 @@ The [JSON Schema](deft-profile.schema.json) defines the wire format. The [sample
 
 A profile includes all non-ignored books or the books selected in Books. Missing files and formats the reader cannot open remain eligible. Author names follow the reader’s metadata overrides. A category appears when at least one eligible member is in the export. Its average uses only included rated books. Its optional personal rating appears only when every eligible member is included.
 
-Active time and streaks use Deft’s qualifying finalized sessions, recorded local offsets, minimum daily time and stat reset dates. Each export recalculates those values for its scope. Read-through history includes every retained attempt. The optional review, personal note and quoted passage fields have independent switches. Annotations may include a chapter and one-based page where available. The file excludes locators, filesystem paths, bookmark labels, and annotation context outside those fields.
+Active time and streaks use Deft’s qualifying finalized sessions, recorded local offsets, minimum daily time and stat reset dates. Each export recalculates those values for its scope. Read-through history includes every retained attempt. The optional review, personal note and quoted passage fields have independent switches. Annotations may include a chapter and one-based page where available. For EPUB, the Readium position supplies an approximate page when the locator has no explicit page. The file excludes locators, filesystem paths, bookmark labels, and annotation context outside those fields.
 
 ## Goodreads CSV compatibility check, 2 December 2026
 

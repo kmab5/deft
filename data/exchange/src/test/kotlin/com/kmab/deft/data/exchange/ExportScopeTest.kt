@@ -83,14 +83,28 @@ class ExportScopeTest {
             assertEquals(1, scopedCategory.getJSONArray("members").length())
         }
 
-    private suspend fun addNote(book: Long) {
+    @Test fun epubPositionSuppliesPageContextOnlyWhenAnExplicitPageIsAbsent() =
+        runBlocking {
+            val epub = book("a", 3.0, format = BookFormat.EPUB)
+            val pdf = book("b", 4.0, format = BookFormat.PDF)
+            addNote(epub, """{"locations":{"position":23}}""")
+            addNote(epub, """{"locations":{"position":23,"page":7}}""")
+            addNote(pdf, """{"locations":{"position":86}}""")
+            val snapshot = ExportRepository(db) { TrackingPreferences() }.snapshot(null)
+            val epubMarks = snapshot.byId.getValue(epub).marks
+            val pdfMarks = snapshot.byId.getValue(pdf).marks
+            assertEquals(listOf(23, 7), epubMarks.map { it.page })
+            assertEquals(null, pdfMarks.single().page)
+        }
+
+    private suspend fun addNote(
+        book: Long,
+        locator: String = """{"href":"file:///secret/path","title":"Chapter 1","text":{"before":"private context"}}""",
+    ) {
         db.highlightDao().insert(
             HighlightEntity(
                 bookId = book,
-                locator =
-                    """
-                    {"href":"file:///secret/path","title":"Chapter 1","text":{"before":"private context"}}
-                    """.trimIndent(),
+                locator = locator,
                 text = "passage",
                 color = HighlightColor.NONE,
                 note = "my words",
@@ -105,11 +119,12 @@ class ExportScopeTest {
         key: String,
         rating: Double,
         ignored: Boolean = false,
+        format: BookFormat = BookFormat.DJVU,
     ): Long =
         db.bookDao().insert(
             BookEntity(
                 contentHash = key.repeat(64),
-                format = BookFormat.DJVU,
+                format = format,
                 title = key,
                 sortTitle = key,
                 addedAt = now,

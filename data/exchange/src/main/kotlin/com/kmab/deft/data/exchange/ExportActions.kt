@@ -96,9 +96,9 @@ internal fun ExportActions(
     }
     val ready = enabled && !busy && pendingFile == null
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DeftButton("Save file", { export(true) }, enabled = ready, icon = DeftActionIcons.Folder)
+        DeftButton("save file", { export(true) }, enabled = ready, icon = DeftActionIcons.Folder)
         DeftButton(
-            "Share",
+            "share",
             { export(false) },
             style = DeftButtonStyle.Secondary,
             enabled = ready,

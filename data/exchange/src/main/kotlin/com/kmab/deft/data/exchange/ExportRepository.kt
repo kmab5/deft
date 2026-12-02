@@ -123,7 +123,11 @@ class ExportRepository internal constructor(
         val result = mutableMapOf<Long, MutableList<ExportMark>>()
         database.openHelper.readableDatabase
             .query(
-                "SELECT bookId, note, text, locator FROM highlights ORDER BY bookId, totalProgression, id",
+                """
+                SELECT h.bookId, h.note, h.text, h.locator, b.format
+                FROM highlights h JOIN books b ON b.id = h.bookId
+                ORDER BY h.bookId, h.totalProgression, h.id
+                """.trimIndent(),
             ).use { row ->
                 while (row.moveToNext()) {
                     val id = row.getLong(0)
@@ -135,7 +139,7 @@ class ExportRepository internal constructor(
                             null
                         }
                     val chapter = locator?.optString("title")?.takeIf { it.isNotBlank() && it != "null" }
-                    val page = locator?.optJSONObject("locations")?.optInt("page")?.takeIf { it > 0 }
+                    val page = locator?.optJSONObject("locations")?.annotationPage(row.getString(4))
                     result.getOrPut(id) { mutableListOf() }.add(
                         ExportMark(
                             row.getString(1)?.takeIf(String::isNotBlank),
@@ -148,6 +152,12 @@ class ExportRepository internal constructor(
             }
         return result
     }
+}
+
+private fun JSONObject.annotationPage(format: String): Int? {
+    val page = optInt("page").takeIf { it > 0 }
+    if (page != null || format != "EPUB") return page
+    return optInt("position").takeIf { it > 0 }
 }
 
 private fun ReadingSessionEntity.session() =

@@ -26,7 +26,7 @@ internal data class ExportFile(
                 clipData = ClipData.newRawUri(file.name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        return Intent.createChooser(intent, "Share export")
+        return Intent.createChooser(intent, "share export")
     }
 
     companion object {
