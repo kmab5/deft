@@ -1,37 +1,66 @@
-# M7 device checklist · Deft 0.7.0
+# M7 device checklist · Deft 0.7.1
+
+For this build, start with the [0.7.1 retest](#071--review-fixes-to-retest). The marked items below record the 0.7.0 device review.
 
 Install the signed release over your existing Deft installation. Use a spare Android profile or emulator for the fresh-install and restore-interruption checks. Keep a separate copy of any backup you intend to keep.
 
 ## Matching
 
-- [ ] Open a book → ⋮ → match edition. Before the first lookup, check the provider name, data sent and links to Open Library’s policies. Back out, then return. Opening the screen alone should make no lookup.
-- [ ] Look up a book with an ISBN, then one with a title and author only. Compare editions, year and identifiers. Pick one and return to the book. Its local title, authors and cover should still match what you saw before.
-- [ ] Replace a match. Apply just the title, then just the authors, comparing the preview each time. Download a cover separately and check it after restarting.
-- [ ] Long-press books → ⋮ → match selected. Include an exact ISBN, conflicting metadata, ambiguous results and a missing file. Check the matched, review and unchecked counts. Stop halfway and resume explicitly after reopening.
-- [ ] Try matching offline. Retry after reconnecting. Compare this with a successful lookup that finds nothing. Read an EPUB and browse Stats in airplane mode.
+- [X] Open a book → ⋮ → match edition. Before the first lookup, check the provider name, data sent and links to Open Library’s policies. Back out, then return. Opening the screen alone should make no lookup.
+- [X] Look up a book with an ISBN, then one with a title and author only. Compare editions, year and identifiers. Pick one and return to the book. Its local title, authors and cover should still match what you saw before.
+- [X] Replace a match. Apply just the title, then just the authors, comparing the preview each time. Download a cover separately and check it after restarting.
+- [X] Long-press books → ⋮ → match selected. Include an exact ISBN, conflicting metadata, ambiguous results and a missing file. Check the matched, review and unchecked counts. Stop halfway and resume explicitly after reopening.
+- [X] Try matching offline. Retry after reconnecting. Compare this with a successful lookup that finds nothing. Read an EPUB and browse Stats in airplane mode.
+-- make the offline message explicit and on its own, use the custom toast notification we were using in other places where errors happened (like the export successful notification)
 
 ## Exports
 
-- [ ] Open Settings → backup & export. Preview a Goodreads CSV for a mixture of matched and unmatched books. Check the counts and opt in to title/author fallback. From Books, try exporting only unmatched selections and then matching from the preview.
-- [ ] Save or share the CSV. Inspect a title containing a comma and a review containing quotation marks. Check shelves, last finish date, reread count and rounded rating. Reviews should be absent by default.
-- [ ] If you use Goodreads, StoryGraph or Hardcover, try the CSV in its import preview using a small selection. Compare edition, shelf, rating and finished date before confirming any changes to that account.
-- [ ] Export a Reading Profile with default privacy options. Check the preview counts against the JSON and verify that it contains no file paths, quoted passages, private notes or reviews.
-- [ ] Select two files of the same work plus a missing or non-EPUB book. Export only that selection. Check separate book hashes, included authors and category memberships, scoped totals and streaks. A partially included category should omit its personal rating override.
-- [ ] Toggle notes, quoted passages and reviews independently. In a notes-only export, look for the reader’s own words and chapter/page context. Check the system share sheet and cancel once to confirm the selection survives.
+- [X] Open Settings → backup & export. Preview a Goodreads CSV for a mixture of matched and unmatched books. Check the counts and opt in to title/author fallback. From Books, try exporting only unmatched selections and then matching from the preview.
+- [X] Save or share the CSV. Inspect a title containing a comma and a review containing quotation marks. Check shelves, last finish date, reread count and rounded rating. Reviews should be absent by default.
+- [/] If you use Goodreads, StoryGraph or Hardcover, try the CSV in its import preview using a small selection. Compare edition, shelf, rating and finished date before confirming any changes to that account.
+-- it worked partially. the csv i exported was successfully imported into storygraph but not hardcover when i selected Goodreads format. when importing the same csv in the story graph format, it worked but only 1 book was ported over successfully and the others werent found in hardcover. i havent tried Goodreads yet
+- [X] Export a Reading Profile with default privacy options. Check the preview counts against the JSON and verify that it contains no file paths, quoted passages, private notes or reviews.
+-- there is no way to select any other privacy options?
+- [X] Select two files of the same work plus a missing or non-EPUB book. Export only that selection. Check separate book hashes, included authors and category memberships, scoped totals and streaks. A partially included category should omit its personal rating override.
+- [X] Toggle notes, quoted passages and reviews independently. In a notes-only export, look for the reader’s own words and chapter/page context. Check the system share sheet and cancel once to confirm the selection survives.
 
 ## Backup and restore
 
-- [ ] Create a manual ZIP in a folder you control. Record its book count. Include a custom font, a custom cover, a category, a goal, an annotation, a saved position and a matched edition. Inspect the archive for those assets and the absence of original ebooks.
-- [ ] On the spare installation, select the backup and compare its date and count with the current library. Cancel. Try a damaged ZIP and one from an unsupported newer version. The current library should remain usable.
-- [ ] Restore with the safety copy enabled. Cancel or deny the safety destination once and confirm you can retry or explicitly proceed. Complete restore and reopen the app. Compare settings, notes, goals, ratings, identifiers, reading positions, library organization and custom assets against the original.
-- [ ] Re-grant only one source folder and defer another. Resume through Library settings, assign a moved folder, and rescan. Confirm books reconnect by content hash and unreadable or missing books keep their history.
-- [ ] On the spare installation, interrupt restore and reopen. Check the entire set of values from either before or after restore. A mix of the two is a failure.
-- [ ] Enable weekly backup to a dedicated folder and choose retention. Check that scheduled ZIPs rotate, unrelated files remain, and turning it off stops future runs.
+- [X] Create a manual ZIP in a folder you control. Record its book count. Include a custom font, a custom cover, a category, a goal, an annotation, a saved position and a matched edition. Inspect the archive for those assets and the absence of original ebooks.
+- [X] On the spare installation, select the backup and compare its date and count with the current library. Cancel. Try a damaged ZIP and one from an unsupported newer version. The current library should remain usable.
+- [X] Restore with the safety copy enabled. Cancel or deny the safety destination once and confirm you can retry or explicitly proceed. Complete restore and reopen the app. Compare settings, notes, goals, ratings, identifiers, reading positions, library organization and custom assets against the original.
+-- add a better way to notify the user to reconnect primary book folders etc on restore
+- [X] Re-grant only one source folder and defer another. Resume through Library settings, assign a moved folder, and rescan. Confirm books reconnect by content hash and unreadable or missing books keep their history.
+- [X] On the spare installation, interrupt restore and reopen. Check the entire set of values from either before or after restore. A mix of the two is a failure.
+- [X] Enable weekly backup to a dedicated folder and choose retention. Check that scheduled ZIPs rotate, unrelated files remain, and turning it off stops future runs.
 
 ## Layout and accessibility
 
-- [ ] Repeat matching, export preview and restore confirmation with large text in both themes. Check tap targets, labels, scroll access, system Back and rotation, especially while reviewing a selection or choosing a file.
+- [X] Repeat matching, export preview and restore confirmation with large text in both themes. Check tap targets, labels, scroll access, system Back and rotation, especially while reviewing a selection or choosing a file.
 
 ## Author feedback
 
 Record the section, observed behavior, expected behavior and screenshot or recording where helpful.
+
+- the design of the majority of the new items need work, i will put screenshots of the areas that need work. i will write some but not all of the areas that need design work below:
+-- on the match edition page: the links arent intuitive or properly organized, hierarchized, the spacing of buttons, the way of showing the matched, review and uncheck ones, the lookup progress, the your book display before lookup and after lookup (add a mini display of the original cover), the comparison confirm buttons, orientation and spacing and placing of the info, on the top, the Open Library section, as we will be adding Google Books and Hardcover api down the line, make it a toggle/radio kind of selection area where the user can select the provider they want to use (it wont be pick one only, they can pick multiple for better overlap selection), the preview cover, the apply fields,
+-- the matched editions that were selected arent being displayed on the book page (under edition, add a section that says matched edition that contains all the selected matched info)
+-- orientation/placing of buttons in backup and export settings (why are create backup and restore from backup taking two entire lines? put them on the same line), same with the weekly backup off/on toggle, no hierarchy, nothing intuitive
+-- export page buttons (like match remaining books)
+-- the loading screens
+-- the replace library screen
+- allow a way to revert from selected metadata from matched editions to original book metadata
+- allow a way to match all books/remaining books from the
+- add more options and customization in the export page
+
+
+## 0.7.1 · Review fixes to retest
+
+- [ ] From Books → ⋮ → match library, try all books and then only unmatched books. Check the same choices from Settings → Matching. Opening either screen should stay offline until you start a lookup.
+- [ ] Check provider selection, policy links, counts and progress. In airplane mode try a new lookup and look for a standalone bottom notice. Reconnect, stop a bulk lookup, then resume.
+- [ ] Compare a long title and multiple candidates with the original thumbnail. Confirm a match and reopen Book details. Under Edition, compare the matched title, authors, year and available identifiers with the chosen result.
+- [ ] Apply the matched title, authors or cover. Restore the original metadata and check it after reopening the book. The edition link and reading history should remain.
+- [ ] Open export from Settings and from a selection. Check the available options for each format. Save with each privacy option separately and inspect which private fields appear in the file.
+- [ ] Choose **Hardcover CSV** in Deft and **StoryGraph** in Hardcover. Try one book whose ISBN you know it lists and one title-only fallback. Record the selected import format, books matched, and any row skipped. Recheck StoryGraph and, if available, Goodreads with **Goodreads CSV**.
+- [ ] Create a backup and start restore. Compare the progress screen, replacement summary, safety copy choice, and cancellation at normal and large text sizes.
+- [ ] Restore and reopen Deft. Choose Later in the folder prompt and reopen again to check the prompt stays dismissed. Reconnect one primary book folder and defer a second. Reopen Library settings, finish reconnecting, then rescan and verify that both files open with their existing history.

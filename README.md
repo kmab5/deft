@@ -15,7 +15,7 @@ M5 adds persistent EPUB highlights/notes in both reading modes, global and per-b
 
 M6 adds reading statistics, goals, personal records, a shareable year in review and optional automatic reading. Stats shows individual days across seven scrollable weekday rows. Year in review offers a compact 100-cell recap. See the [M6 device checklist](plans/m6-test-checklist.md).
 
-M7 is available for device review on its milestone branch. Use **match edition** on a book or **match selected** in Books. Settings → **backup & export** provides the Goodreads CSV, Deft Reading Profile and local ZIP backup. See the [M7 checklist](plans/m7-test-checklist.md).
+M7 (0.7.1) is available for device review on its milestone branch. Use **match edition** on a book, **match selected** on a selection, or **match library** from the Books menu. Settings → **backup & export** provides CSV exports, the Deft Reading Profile and local ZIP backup. See the [M7 checklist](plans/m7-test-checklist.md).
 
 The remaining order is:
 
