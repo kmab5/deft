@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -26,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +40,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.kmab.deft.core.designsystem.DeftSwitch
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
@@ -64,26 +61,21 @@ internal fun ReadingCalendar(
 ) {
     var compact by rememberSaveable { mutableStateOf(false) }
     StatsPanel {
-        SectionTitle("Reading calendar", DeftActionIcons.Calendar)
-        if (yearly) {
-            Row(
-                Modifier.fillMaxWidth().toggleable(compact, role = Role.Switch) { compact = it },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Compact mode", Modifier.weight(1f), style = DeftTypography.label)
-                DeftSwitch(compact, onCheckedChange = null)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SectionTitle("Reading calendar", DeftActionIcons.Calendar) }
+            if (yearly) {
+                IconButton(onClick = { compact = !compact }) {
+                    Icon(
+                        if (compact) DeftActionIcons.Expand else DeftActionIcons.Compact,
+                        if (compact) "Show expanded month calendar" else "Show compact year calendar",
+                        tint = LocalDeftColors.current.accentText,
+                    )
+                }
             }
         }
         if (yearly && compact) {
-            val seconds = remember(days) { days.mapValues { it.value.seconds } }
-            val finishes = remember(days) { days.mapValues { it.value.finishes } }
-            Text(
-                "${end.year} · Each square represents 1% of the year",
-                style = DeftTypography.label,
-                color = LocalDeftColors.current.muted,
-            )
-            CompactYearHeatmap(end.year, seconds, finishes, Modifier.size(160.dp).align(Alignment.CenterHorizontally))
-            HeatLegend(finishes.values.any { it > 0 })
+            AnnualReadingCalendar(end, days, openDay)
+            HeatLegend(days.values.any { it.finishes > 0 })
         } else {
             CalendarMonth(start, end, days, openDay)
         }

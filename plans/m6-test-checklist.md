@@ -1,4 +1,9 @@
-# M6 device checklist · Deft 0.6.4
+# M6 device checklist · Deft 0.6.5
+
+## 0.6.5 Stats annual calendar
+
+- [ ] Open Stats → This year and tap the compact icon beside Reading calendar. Scroll sideways through the months. Weekday labels stay fixed and each square selects one date. Check the first and last weeks, the outline on a finish date and the day details. Tap the expand icon to return to the month calendar.
+- [ ] Open Year in review and confirm its compact recap still shows 100 cells.
 
 ## 0.6.4 compact annual heatmap
 

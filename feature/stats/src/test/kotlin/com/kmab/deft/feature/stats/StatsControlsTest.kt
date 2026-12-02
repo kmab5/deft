@@ -2,12 +2,15 @@ package com.kmab.deft.feature.stats
 
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import com.kmab.deft.core.designsystem.DeftTheme
@@ -62,15 +65,39 @@ class StatsControlsTest {
             }
         }
         awaitText("no sessions yet.")
-        compose.onNodeWithText("Compact mode").assertDoesNotExist()
+        val compact = "Show compact year calendar"
+        val expand = "Show expanded month calendar"
+        compose.onNodeWithContentDescription(compact).assertDoesNotExist()
         compose.onNodeWithContentDescription("change date range").performClick()
         compose.onNodeWithText("This year").performClick()
-        awaitText("Compact mode")
-        compose.onNodeWithText("Compact mode").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("100%:", substring = true).assertExists()
-        compose.onNodeWithText("Compact mode").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("100%:", substring = true).assertDoesNotExist()
+        compose.waitUntil(
+            10_000,
+        ) { compose.onAllNodesWithContentDescription(compact).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(compact).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(expand).performScrollTo().performClick()
         compose.onNodeWithContentDescription("next month").assertExists()
+    }
+
+    @Test fun annualCalendarScrollsToLeapDayAndBothEndsOfYear() {
+        val leap = LocalDate.of(2024, 2, 29)
+        var opened: LocalDate? = null
+        compose.setContent {
+            DeftTheme {
+                AnnualReadingCalendar(
+                    LocalDate.of(2024, 12, 31),
+                    mapOf(leap to ReadingDay(listOf(DailyBook("Earthsea", 60L, 1, 1)), 1)),
+                ) { opened = it }
+            }
+        }
+        val weeks = compose.onNode(hasScrollToIndexAction())
+        weeks.performScrollToIndex(0)
+        compose.onNodeWithContentDescription("2024-01-01, 0m").assertExists()
+        weeks.performScrollToIndex(8)
+        compose.onNodeWithContentDescription("2024-02-29, 1m, 1 finished").performClick()
+        compose.onNodeWithText("Finished · Earthsea").performClick()
+        assertEquals(leap, opened)
+        weeks.performScrollToIndex(52)
+        compose.onNodeWithContentDescription("2024-12-31, 0m").assertExists()
     }
 
     @Test fun switchingToAllTimeIncludesPreviousYears() {

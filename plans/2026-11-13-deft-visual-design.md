@@ -280,7 +280,7 @@ Keep the current date range readable and provide a single range picker for week,
 ### 11.7 year in review
 Open the recap full screen with the year selector above a continuous, vertically scrollable recap. Place Customize beside the year controls and PNG sharing in the top bar. Tap a visible overview total to feature it. Allow individual totals and recap sections, including the annual activity heatmap, to be hidden. Remember these choices and apply them to the shared image. Group time, books and pages together, followed by top-rated covers, longest book, most-read author and reading rhythm. On wide screens place the annual calendar beside the overview and highlights. Animate the featured total when celebrations and system animation are enabled. Export the settled digest when sharing. Empty years show a single message beside the year controls.
 
-In Stats’ Year range and in the annual recap, compact mode groups the calendar year into a chronological 10 × 10 heatmap. Each cell represents one percent of the year. In the compact recap, present all enabled statistics together and allow scrolling when large text or a short display needs more room.
+In Stats’ Year range a compact/expand icon at the right of the calendar heading switches between the month view and a horizontally scrolling annual heatmap with seven labeled weekday rows. In the annual recap, compact mode groups the year into a chronological 10 × 10 heatmap. Each cell represents one percent of the year. In the compact recap, present all enabled statistics together and allow scrolling when large text or a short display needs more room.
 
 ### 11.8 reader
 Content full-bleed. A tap in the centre reveals two bars, coloured from the reader theme and fading over `medium`:

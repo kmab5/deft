@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
@@ -48,6 +50,8 @@ import androidx.compose.material.icons.outlined.WarningAmber
 
 /** Established Material outlined vectors; directional actions mirror in RTL layouts. */
 object DeftActionIcons {
+    val Compact get() = Icons.Outlined.FullscreenExit
+    val Expand get() = Icons.Outlined.Fullscreen
     val Source get() = Icons.Outlined.Code
     val License get() = Icons.Outlined.Description
     val ExternalLink get() = Icons.AutoMirrored.Outlined.OpenInNew
