@@ -13,6 +13,12 @@ import kotlinx.coroutines.flow.Flow
 data class MatchingBookRow(
     @Embedded val entry: MatchingQueueEntity,
     val title: String,
+    val originalTitle: String,
+    val ignored: Boolean,
+    val titleOverridden: Boolean,
+    val originalCover: String?,
+    val coverOverridden: Boolean,
+    val authorOverridden: Boolean?,
     val isbn10: String?,
     val isbn13: String?,
     val author: String?,
@@ -21,9 +27,19 @@ data class MatchingBookRow(
 )
 
 @Dao
+@Suppress("TooManyFunctions") // Queue transitions and saved editions share a transaction boundary.
 interface MatchingDao {
     @Query("SELECT * FROM edition_matches WHERE bookId = :bookId")
     suspend fun getMatch(bookId: Long): EditionMatchEntity?
+
+    @Query("SELECT * FROM edition_matches WHERE bookId = :bookId")
+    fun observeMatch(bookId: Long): Flow<EditionMatchEntity?>
+
+    @Query(
+        """SELECT b.id FROM books b LEFT JOIN edition_matches m ON m.bookId = b.id
+        WHERE b.ignored = 0 AND (:unmatchedOnly = 0 OR m.bookId IS NULL) ORDER BY b.id""",
+    )
+    suspend fun catalogIds(unmatchedOnly: Boolean): List<Long>
 
     @Upsert suspend fun save(match: EditionMatchEntity)
 
@@ -39,6 +55,19 @@ interface MatchingDao {
         automatic: Boolean,
     )
 
+    @Query(
+        """UPDATE matching_queue SET status = 'Unchecked' WHERE status = 'No match'
+        AND bookId IN (SELECT id FROM books WHERE ignored = 0)
+        AND bookId NOT IN (SELECT bookId FROM edition_matches)""",
+    )
+    suspend fun retryUnmatched()
+
+    @Query(
+        """UPDATE matching_queue SET status = 'Unchecked' WHERE status = 'Matched'
+        AND bookId IN (SELECT id FROM books WHERE ignored = 0)""",
+    )
+    suspend fun recheckMatches()
+
     @Query("UPDATE matching_queue SET automatic = 0 WHERE bookId = :id AND automatic = 1")
     suspend fun requireReview(id: Long)
 
@@ -47,10 +76,12 @@ interface MatchingDao {
     @Transaction
     @Query(
         """
-        SELECT q.*, COALESCE(b.titleOverride, b.title) AS title, b.isbn10, b.isbn13, a.name AS author
+        SELECT q.*, COALESCE(b.titleOverride, b.title) AS title, b.title AS originalTitle, b.ignored,
+               b.titleOverride IS NOT NULL AS titleOverridden, b.coverPath AS originalCover,
+               b.coverOverridePath IS NOT NULL AS coverOverridden, ba.overridden AS authorOverridden,
+               b.isbn10, b.isbn13, a.name AS author
         FROM matching_queue q JOIN books b ON b.id = q.bookId
-        LEFT JOIN book_authors ba ON ba.bookId = b.id AND ba.overridden =
-            (SELECT MAX(overridden) FROM book_authors WHERE bookId = b.id)
+        LEFT JOIN book_authors ba ON ba.bookId = b.id
         LEFT JOIN authors a ON a.id = ba.authorId
         ORDER BY q.bookId, ba.position, a.id
         """,
@@ -63,15 +94,21 @@ interface MatchingDao {
     @Query("UPDATE books SET titleOverride = :title, sortTitle = :sortTitle WHERE id = :id")
     suspend fun changeTitle(
         id: Long,
-        title: String,
+        title: String?,
         sortTitle: String,
     )
 
     @Query("UPDATE books SET coverOverridePath = :path WHERE id = :id")
     suspend fun changeCover(
         id: Long,
-        path: String,
+        path: String?,
     )
+
+    @Query(
+        """SELECT EXISTS(SELECT 1 FROM books WHERE coverPath = :path OR coverOverridePath = :path
+            UNION ALL SELECT 1 FROM categories WHERE coverPath = :path)""",
+    )
+    suspend fun usesCover(path: String): Boolean
 
     @Query("DELETE FROM book_authors WHERE bookId = :id AND overridden = 1")
     suspend fun clearAuthorOverrides(id: Long)

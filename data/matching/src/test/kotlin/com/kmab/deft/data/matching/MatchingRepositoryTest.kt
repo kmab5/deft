@@ -9,6 +9,7 @@ import com.kmab.deft.core.model.BookFormat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -21,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 
@@ -106,6 +108,97 @@ class MatchingRepositoryTest {
             assertFalse(db.organizationDao().authorLinks().all { it.overridden })
             assertNull(db.bookDao().getById(id)?.coverOverridePath)
         }
+
+    @Test fun originalFieldsCanBeRestoredIndependentlyWhileKeepingTheConfirmedEdition() =
+        runBlocking {
+            val id = book(0, "Local title")
+            search = { SearchResult(listOf(candidate.copy(authors = listOf("New Author"))), true) }
+            repository.consent(true)
+            repository.prepare(listOf(id))
+            repository.run(listOf(id))
+            repository.confirm(id, candidate.id)
+            repository.apply(id, title = true, authors = true)
+            db.matchingDao().changeCover(id, "/private/cover")
+            val before = repository.books.first().single()
+            assertEquals("Local title", before.originalTitle)
+            assertEquals(listOf("J. R. R. Tolkien"), before.originalAuthors)
+            assertEquals(listOf("New Author"), before.authors)
+            repository.restoreOriginal(id, title = true, authors = false, cover = false)
+            assertNull(db.bookDao().getById(id)?.titleOverride)
+            assertEquals(
+                com.kmab.deft.core.model
+                    .sortTitle("Local title"),
+                db.bookDao().getById(id)?.sortTitle,
+            )
+            assertEquals(listOf("New Author"), db.bookDao().getAuthorNames(id))
+            assertEquals("/private/cover", db.bookDao().getById(id)?.coverOverridePath)
+            repository.restoreOriginal(id, title = false, authors = true, cover = true)
+            assertEquals(listOf("J. R. R. Tolkien"), db.bookDao().getAuthorNames(id))
+            assertEquals(candidate.id, db.matchingDao().getMatch(id)?.editionId)
+            assertNull(db.bookDao().getById(id)?.coverOverridePath)
+        }
+
+    @Test fun remainingLibrarySearchPreservesMatchesAndAllBooksRequiresReviewBeforeReplacingThem() =
+        runBlocking {
+            val first = book(0)
+            val second = book(1)
+            repository.consent(true)
+            repository.prepare(listOf(first))
+            repository.run(listOf(first))
+            repository.confirm(first, candidate.id)
+            assertEquals(listOf(second), repository.prepareCatalog(unmatchedOnly = true))
+            assertEquals(MATCHED, db.matchingDao().entry(first)?.status)
+            assertEquals(listOf(first, second), repository.prepareCatalog(unmatchedOnly = false))
+            assertEquals(UNCHECKED, db.matchingDao().entry(first)?.status)
+            assertEquals(candidate.id, db.matchingDao().getMatch(first)?.editionId)
+            repository.run(listOf(first))
+            assertEquals(REVIEW, db.matchingDao().entry(first)?.status)
+            assertEquals(candidate.id, db.matchingDao().getMatch(first)?.editionId)
+        }
+
+    @Test fun globalResumeExcludesIgnoredAndOutOfScopeMatchesAndCountsOnlyActualRequests() =
+        runBlocking {
+            val matched = book(0)
+            val remaining = book(1)
+            repository.consent(true)
+            repository.prepare(listOf(matched))
+            repository.run(listOf(matched))
+            repository.confirm(matched, candidate.id)
+            repository.recheck(matched)
+            search = { throw IOException("offline") }
+            repository.run(listOf(matched))
+            assertEquals(listOf(remaining), repository.prepareCatalog(unmatchedOnly = true))
+            val progress = mutableListOf<Pair<Int, Int>>()
+            search = { SearchResult(emptyList(), true) }
+            repository.run(emptyList()) { checked, total -> progress.add(checked to total) }
+            assertEquals(listOf(0 to 1, 1 to 1), progress)
+            assertEquals(FAILED, db.matchingDao().entry(matched)?.status)
+            repository.recheck(remaining)
+            db.bookDao().setIgnored(remaining, true)
+            val before = searches
+            repository.run(emptyList())
+            assertEquals(before, searches)
+            assertEquals(UNCHECKED, db.matchingDao().entry(remaining)?.status)
+        }
+
+    @Test fun restoreRemovesOnlyUnreferencedMatchedCover() =
+        runBlocking {
+            val first = book(0)
+            val second = book(1)
+            val dir = File(context.filesDir, "covers").apply { mkdirs() }
+            val file = File(dir, "matched-46dc67e1-39ca-4db4-8147-9f4748d03679.jpg").apply { writeText("image") }
+            db.matchingDao().changeCover(first, file.absolutePath)
+            db.matchingDao().changeCover(second, file.absolutePath)
+            repository.restoreOriginal(first, title = false, authors = false, cover = true)
+            assertEquals(true, file.exists())
+            repository.restoreOriginal(second, title = false, authors = false, cover = true)
+            assertEquals(false, file.exists())
+        }
+
+    @Test fun failedNameResolutionGivesAnExplicitOfflineMessageWithoutLeakingTheHostname() {
+        val message = lookupError(java.net.UnknownHostException("raw DNS failure"))
+        assertEquals("Offline or unable to connect to Open Library. Check your connection and retry.", message)
+    }
 
     @Test fun openingOneQueuedBookRequiresManualConfirmation() =
         runBlocking {

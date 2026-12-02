@@ -37,6 +37,13 @@ internal data class MatchingBook(
     val local: Lookup,
     val authors: List<String>,
     val match: EditionMatchEntity?,
+    val originalTitle: String,
+    val originalAuthors: List<String>,
+    val originalCover: String?,
+    val titleOverridden: Boolean,
+    val authorsOverridden: Boolean,
+    val coverOverridden: Boolean,
+    val ignored: Boolean,
 )
 
 @Suppress("TooManyFunctions") // One transaction boundary owns queue state and explicit edition changes.
@@ -57,6 +64,8 @@ internal class MatchingRepository(
     private val prefs = context.getSharedPreferences("open-library", Context.MODE_PRIVATE)
     val consented: Boolean get() = prefs.getBoolean("allowed", false)
 
+    val unmatchedOnly: Boolean get() = prefs.getBoolean("remaining", false)
+
     fun consent(value: Boolean) {
         prefs.edit().putBoolean("allowed", value).apply()
     }
@@ -67,12 +76,29 @@ internal class MatchingRepository(
             .map { rows ->
                 rows.groupBy { it.entry.bookId }.values.map { group ->
                     val first = group.first()
-                    val authors = group.mapNotNull { it.author }
+                    val overridden = group.any { it.authorOverridden == true }
+                    val original = group.filter { it.authorOverridden == false }.mapNotNull { it.author }
+                    val authors =
+                        if (overridden) {
+                            group
+                                .filter {
+                                    it.authorOverridden == true
+                                }.mapNotNull { it.author }
+                        } else {
+                            original
+                        }
                     MatchingBook(
                         first.entry,
                         Lookup(first.title, authors.firstOrNull(), isbn(first.isbn13, first.isbn10)),
                         authors,
                         first.match,
+                        first.originalTitle,
+                        original,
+                        first.originalCover,
+                        first.titleOverridden,
+                        overridden,
+                        first.coverOverridden,
+                        first.ignored,
                     )
                 }
             }.flowOn(Dispatchers.Default)
@@ -90,32 +116,61 @@ internal class MatchingRepository(
             if (singleId != null) dao.requireReview(singleId)
         }
 
+    suspend fun prepareCatalog(unmatchedOnly: Boolean): List<Long> =
+        db
+            .withTransaction {
+                dao.catalogIds(unmatchedOnly).also { ids ->
+                    prepare(ids)
+                    dao.retryUnmatched()
+                    if (!unmatchedOnly) dao.recheckMatches()
+                }
+            }.also { prefs.edit().putBoolean("remaining", unmatchedOnly).apply() }
+
     suspend fun recheck(id: Long) {
         dao.entry(id)?.let { dao.queue(it.copy(status = UNCHECKED, automatic = false)) }
     }
 
-    suspend fun run(ids: List<Long>): String? =
+    suspend fun run(
+        ids: List<Long>,
+        progress: (Int, Int) -> Unit = { _, _ -> },
+    ): String? =
         try {
-            runQueue(ids)
+            runQueue(ids, progress)
             null
         } catch (failure: IOException) {
-            failure.localizedMessage ?: "Open Library is unavailable"
+            lookupError(failure)
         }
 
-    private suspend fun runQueue(ids: List<Long>) {
+    private suspend fun runQueue(
+        ids: List<Long>,
+        progress: (Int, Int) -> Unit,
+    ) {
         check(consented)
         ids.singleOrNull()?.let { dao.requireReview(it) }
         val selection = ids.toSet()
+        val remaining = unmatchedOnly
         val pending =
             books.first().filter {
-                (selection.isEmpty() || it.entry.bookId in selection) &&
-                    it.entry.status in setOf(UNCHECKED, FAILED)
+                it.inScope(selection, remaining) && it.entry.status in setOf(UNCHECKED, FAILED)
             }
-        pending.firstOrNull()?.let { lookup(it) }
+        val total = pending.size
+        var checked = 0
+        progress(checked, total)
+        pending.firstOrNull()?.let {
+            lookup(it)
+            progress(++checked, total)
+        }
         pending.drop(1).chunked(ISBN_BATCH_SIZE).forEach { group ->
             val numbered = group.filter { it.local.isbn != null }
-            if (numbered.size > 1) batch(numbered) else numbered.forEach { lookup(it) }
-            group.filter { it.local.isbn == null }.forEach { lookup(it) }
+            if (numbered.isNotEmpty()) {
+                if (numbered.size > 1) batch(numbered) else lookup(numbered.single())
+                checked += numbered.size
+                progress(checked, total)
+            }
+            group.filter { it.local.isbn == null }.forEach {
+                lookup(it)
+                progress(++checked, total)
+            }
         }
     }
 
@@ -234,6 +289,39 @@ internal class MatchingRepository(
         }
     }
 
+    suspend fun restoreOriginal(
+        id: Long,
+        title: Boolean,
+        authors: Boolean,
+        cover: Boolean,
+    ) {
+        val oldCover =
+            db.withTransaction {
+                val book = requireNotNull(db.bookDao().getById(id))
+                if (title) {
+                    dao.changeTitle(
+                        id,
+                        null,
+                        com.kmab.deft.core.model
+                            .sortTitle(book.title),
+                    )
+                }
+                if (authors) dao.clearAuthorOverrides(id)
+                if (cover) dao.changeCover(id, null)
+                book.coverOverridePath.takeIf { cover }
+            }
+        cleanReplacedCover(oldCover)
+    }
+
+    private suspend fun cleanReplacedCover(path: String?) {
+        if (path == null) return
+        val file = File(path)
+        val owned =
+            file.parentFile == File(context.filesDir, "covers") &&
+                Regex("matched-[0-9a-f-]{36}\\.jpg").matches(file.name)
+        if (owned && !dao.usesCover(path)) withContext(Dispatchers.IO) { file.delete() }
+    }
+
     suspend fun preview(cover: Long): Bitmap {
         check(consented)
         val bytes = provider.cover(cover)
@@ -262,13 +350,34 @@ internal class MatchingRepository(
         var stored = false
         try {
             file.outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it)) }
-            db.withTransaction {
-                require(dao.getMatch(id)?.coverId == coverId)
-                dao.changeCover(id, file.absolutePath)
-            }
+            val oldCover =
+                db.withTransaction {
+                    require(dao.getMatch(id)?.coverId == coverId)
+                    val previous = db.bookDao().getById(id)?.coverOverridePath
+                    dao.changeCover(id, file.absolutePath)
+                    previous
+                }
             stored = true
+            cleanReplacedCover(oldCover)
         } finally {
             if (!stored) file.delete()
         }
     }
+}
+
+internal fun lookupError(failure: IOException): String =
+    when (failure) {
+        is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException ->
+            "Offline or unable to connect to Open Library. Check your connection and retry."
+        is java.net.SocketTimeoutException -> "Open Library took too long to respond. Retry the lookup."
+        else -> failure.localizedMessage ?: "Open Library is unavailable. Try again later."
+    }
+
+internal fun MatchingBook.inScope(
+    selection: Set<Long>,
+    remaining: Boolean,
+): Boolean {
+    if (selection.isNotEmpty()) return entry.bookId in selection
+    val pending = entry.status == FAILED || entry.status == UNCHECKED
+    return !ignored && !(remaining && pending && match != null)
 }
