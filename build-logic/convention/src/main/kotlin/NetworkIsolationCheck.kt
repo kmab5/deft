@@ -4,6 +4,8 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.PathSensitive
@@ -23,8 +25,13 @@ abstract class NetworkIsolationCheck : DefaultTask() {
     fun verify() {
         val violations = linkedSetOf<String>()
         project.subprojects.filter { it.path != ":data:matching" }.forEach { module ->
+            module.fileTree("src/main") { it.include("**/*.kt", "**/*.java") }.forEach { file ->
+                if (platformNetworkAccess.containsMatchIn(file.readText())) {
+                    violations += "${module.path} opens a network connection in ${file.name}"
+                }
+            }
             module.configurations.filter { it.isCanBeResolved && it.name.endsWith("RuntimeClasspath") }.forEach { config ->
-                config.incoming.resolutionResult.allComponents.forEach { component ->
+                outsideMatching(config.incoming.resolutionResult.rootComponent.get()).forEach { component ->
                     component.moduleVersion?.let { id ->
                         if (forbiddenNetworkDependency(id.group, id.name)) {
                             violations += "${module.path} contains prohibited network dependency $id"
@@ -42,6 +49,24 @@ abstract class NetworkIsolationCheck : DefaultTask() {
     }
 }
 
+// Traverse each path independently of matching. A client also reachable through another
+// library still fails even if Gradle resolves both edges to the same component.
+private fun outsideMatching(root: ResolvedComponentResult): Set<ResolvedComponentResult> {
+    val checked = mutableSetOf<ResolvedComponentResult>()
+    val remaining = ArrayDeque<ResolvedComponentResult>()
+    remaining.add(root)
+    while (remaining.isNotEmpty()) {
+        val item = remaining.removeFirst()
+        if ((item.id as? ProjectComponentIdentifier)?.projectPath == ":data:matching" || !checked.add(item)) continue
+        item.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { remaining.add(it.selected) }
+    }
+    return checked
+}
+
+internal val platformNetworkAccess = Regex(
+    """\b(?:openConnection|openStream)\s*\(|\b(?:java\.net\.(?:HttpURLConnection|Socket\b|DatagramSocket)|javax\.net\.ssl\.HttpsURLConnection)""",
+)
+
 internal fun forbiddenNetworkDependency(group: String, name: String): Boolean =
     group in setOf("com.squareup.okhttp3", "com.squareup.retrofit2", "com.android.volley") ||
         (group == "io.ktor" && name.startsWith("ktor-client")) ||
@@ -57,7 +82,7 @@ internal fun validateReleaseNetworkManifest(file: File, matchingIncluded: Boolea
         permissions.item(it).attributes.getNamedItemNS("http://schemas.android.com/apk/res/android", "name")?.nodeValue ==
             "android.permission.INTERNET"
     }
-    check(matchingIncluded || !internet) { ":app merged release manifest requests INTERNET without :data:matching" }
+    check(matchingIncluded == internet) { ":app INTERNET permission must correspond to :data:matching" }
 }
 
 class NetworkIsolationPlugin : Plugin<Project> {

@@ -16,6 +16,12 @@ class NetworkIsolationCheckTest {
         assertFalse(forbiddenNetworkDependency("io.ktor", "ktor-io"))
     }
 
+    @Test fun catchesPlatformNetworkingOutsideMatching() {
+        assertTrue(platformNetworkAccess.containsMatchIn("address.openConnection()"))
+        assertTrue(platformNetworkAccess.containsMatchIn("import java.net.Socket"))
+        assertFalse(platformNetworkAccess.containsMatchIn("resolver.openInputStream(uri)"))
+    }
+
     @Test fun mergedManifestCannotEnableInternetWithoutMatching() {
         val manifest = temporary.newFile("AndroidManifest.xml")
         manifest.writeText("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/></manifest>""")
@@ -23,5 +29,6 @@ class NetworkIsolationCheckTest {
         validateReleaseNetworkManifest(manifest, true)
         manifest.writeText("<manifest/>")
         validateReleaseNetworkManifest(manifest, false)
+        assertThrows(IllegalStateException::class.java) { validateReleaseNetworkManifest(manifest, true) }
     }
 }
