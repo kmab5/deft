@@ -13,6 +13,7 @@ M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test
 
 - [Product specification and decision log](2026-11-13-deft-design.md): approved behavior, architecture and constraints.
 - [Roadmap](2026-11-13-deft-roadmap.md): milestone scope, acceptance criteria and dependencies.
+- [Device-reviewed design system](design-system.md) collects the author’s M1–M6 approvals, rejected layouts, accepted refinements and pre-handover checks.
 - [Visual design](2026-11-13-deft-visual-design.md) and [visual reference](design/preview.html): design rules; dated device refinements take precedence over older examples.
 - [Glossary](../GLOSSARY.md): domain terms used in code and copy.
 - [Agent guide](../AGENTS.md): development, review, versioning and handover workflow.

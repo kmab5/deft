@@ -4,7 +4,7 @@
 
 Companion to the product spec `plans/2026-11-13-deft-design.md`. The visual reference is `plans/design/preview.html`; when the preview and this doc disagree, this doc wins and the preview gets fixed.
 
-M1–M4 are implemented and accepted. Dated sections below record design evolution; later device refinements override earlier examples. Current delivery order is M5 notes, M6 stats, M7 data exchange, M8 fixed-layout readers, M9 converters and M10 final polish; see the [roadmap](2026-11-13-deft-roadmap.md).
+M1–M6 are accepted. Use the [device-reviewed design system](design-system.md) for current interaction patterns, examples and superseding feedback. Dated sections and early sketches preserve the design history. See the [roadmap](2026-11-13-deft-roadmap.md) for milestone status.
 
 ---
 
@@ -30,7 +30,7 @@ These colours drive state chips, the bar under each cover, progress-bar segments
 Material You dynamic colour is **off**, with no toggle.
 
 ### 2.2 Tokens
-App chrome follows the system light/dark setting.
+App Appearance defaults to System and also allows Light or Dark.
 
 | Token | Dark (ink) | Light (paper) | Use |
 |---|---|---|---|
@@ -72,7 +72,7 @@ Black theme text is deliberately dimmer to avoid glare on OLED. The reader's bar
 | UI | **Space Grotesk** (400, 500, 600) | **all** interface text, including book titles in the app and celebration words |
 | Telemetry | **Space Mono** (400, 700) | numbers, times, percentages, chips, badges, eyebrows, stats |
 
-The app is sans only. Serif type appears only inside the reader (and in note quotes, which show the passage in the reader's default font). Both are SIL OFL. Bundle them as `res/font` resources, subset to Latin, Latin Extended, Greek and Cyrillic. Other scripts fall back to Android's system fonts.
+The app is sans only. Serif type appears only inside the reader. Both are SIL OFL. Bundle them as `res/font` resources, subset to Latin, Latin Extended, Greek and Cyrillic. Other scripts fall back to Android's system fonts.
 
 ### 3.1 Scale (sp; line height in brackets)
 | Token | Font | Size | Weight |
@@ -125,7 +125,7 @@ Offered, in this order: **original** (the book's own fonts, i.e. publisher defau
 | **Buttons** | Primary: `accent` fill, `onAccent` label, 4dp corners, 44dp tall (48dp touch). Secondary: 1dp `line2` outline, `text` label. Text button: `accent` label. Labels lowercase `label`. |
 | **State chip** | 4dp corners, `surface2`, a 6dp square dot in the state colour, lowercase `mono` label. Selected: 1dp outline in the state colour. |
 | **Filter chip** | Same shape; selected = `accent` outline + `accent` text. |
-| **Book cover (grid)** | 2:3, 2dp corners, 1dp `line` outline. Under it: a **2dp bar in the state colour, filled to progress** (not read: a `line` hairline track only). Then `cardTitle` (1 line) and the first author in `monoSmall` `muted` (1 line). |
+| **Book cover (grid)** | 2:3, 2dp corners, 1dp `line` outline. Under it: a **2dp bar in the state colour, filled to progress** for books with reading progress. Omit the empty track on unread books. Allow up to two title lines and put the author in muted UI type directly below the actual title. |
 | **Generated cover** | When a book has no cover: a block in a tint picked from the title's hash (one of 8 muted kmab tints, stable per book), title in Space Grotesk 600 and author in Space Mono, both left-aligned with 10dp padding. |
 | **Badges** | "missing" and "protected": `monoSmall` lowercase on a `scrim`-coloured 4dp tag in the cover's top-left corner. "protected" adds a 12dp lock icon. |
 | **Book row (list)** | 56×84dp cover, title (`title`, 1 line), authors (`mono`), state chip, progress as % in `mono`, time read. |
@@ -230,7 +230,7 @@ Both launcher foreground layers scale the mark to 70% around its centre, leaving
 The sketches show layout only; the preview shows the look. Labels are lowercase.
 
 ### 11.1 books
-Calm by default: no chip row on the screen; filtering and sorting live in one sheet. 20dp gutters, 16dp column gaps, 22dp row gaps.
+The early sketch below shows the intended hierarchy. The reviewed Books toolbar has separate filter, sort/direction and display controls with symmetric 16dp screen gutters.
 ```
 ┌────────────────────────────────┐
 │ books 248                ⌕   ⋮ │
@@ -254,7 +254,7 @@ Calm by default: no chip row on the screen; filtering and sorting live in one sh
 │ books categ authors notes stats│
 └────────────────────────────────┘
 ```
-- **Filter & sort sheet** (from "all books" or "recent"): state chips, format, category, rating, favourites, sort chips, and toggles for show missing, show protected and only matched editions. Changes apply live. The count badge shows how many filters are active.
+- **Browse controls** use separate compact popups. Keep filters and sort choices across visits. Browse category membership in Categories. See the reviewed Books and organization patterns in the [design system](design-system.md).
 - **List view**: rows with cover, title, author, state and %.
 - **Selection** (long-press a book): checkboxes, "n selected" bar with select-all, and a floating action bar: add to category, set state, match edition, ignore.
 - **Search** opens a full-width field over the top bar and searches title, author and series as you type.
@@ -272,7 +272,7 @@ List of category cards: a 2×2 collage of member covers, name (`title`), types a
 List rows: name (Space Grotesk 500), `mono` "7 books · 5 finished", mini progress bar. Author page: name in `headline`, the progress legend, books in a horizontal cover row by state, time and average rating tiles.
 
 ### 11.5 notes
-Filter chips (book, colour, type). Each entry: a 3dp left rule in the highlight colour, the passage in the reader's default font, 13sp italic, the note in Space Grotesk 13sp, book title + location in `monoSmall`. Highlight colours: purple, green, amber, and a neutral `line2` grey (so they don't clash with state colours, they show only as a soft 24% fill in the reader).
+Keep search visible and group book, colour and type in one filter sheet. Use italic app type for quoted passages and a faint divider before an attached note. In the reader, show a clearly visible fill or underline in the selected purple, green, amber or grey. A colorless note leaves the page unmarked. [Reviewed annotation patterns](design-system.md#m5--selecting-marking-and-finding-passages)
 
 ### 11.6 stats
 Keep the current date range readable and provide a single range picker for week, month, year, all time and custom dates. Outline finish dates on the calendar. Keep the selected date distinct inside its cell. On a phone, lead the daily breakdown with the date and reading totals, then show books and hours. In landscape, place the date and totals beside the activity list when space permits. A single tap selects a date and shows its totals and titles in an info bar. A double tap or the explicit details action opens the daily breakdown. Tapping an overview metric promotes it into the highlighted card. On Books, the flame beside Search lights up once today qualifies. Group reading totals, goals and personal records by purpose. Pair distribution labels with values so sparse or single-format data is readable on a phone.
