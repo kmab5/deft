@@ -22,7 +22,7 @@ The remaining order is:
 | M7 | Edition matching, exports and local backup/restore | 0.7.0 |
 | M8 | PDF, CBZ and DjVu readers | 0.8.0 |
 | M9 | TXT, FB2 and MOBI/AZW/AZW3 conversion | 0.9.0 |
-| M10 | Final polish, accessibility, performance and F-Droid preparation | 1.0.0 |
+| M10 | Final polish, accessibility, performance and signed GitHub release | 1.0.0 |
 
 See the [roadmap](plans/2026-11-13-deft-roadmap.md), [documentation index](plans/README.md) and [accepted M4 checklist](plans/m4-test-checklist.md).
 

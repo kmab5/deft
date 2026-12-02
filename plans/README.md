@@ -20,6 +20,8 @@ M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test
 - [Release signing and CI publication](release-signing.md): persistent-key setup, tag builds, release assets and retry procedure.
 - [Dependency sources](dependency-sources.md): pinned library and font provenance.
 
+See the [confirmed M7–M10 decisions](2026-12-02-through-1.0-decisions.md) for accepted scope and release gates.
+
 ## Remaining milestones
 
 | Milestone | Initial version | Scope |
@@ -27,7 +29,7 @@ M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test
 | M7 | 0.7.0 | Edition matching, CSV/JSON exports and local backup/restore |
 | M8 | 0.8.0 | PDF, CBZ and DjVu readers |
 | M9 | 0.9.0 | TXT, FB2 and MOBI/AZW/AZW3 conversion |
-| M10 | 1.0.0 | Final polish, accessibility, performance and F-Droid preparation |
+| M10 | 1.0.0 | Final polish, accessibility, performance and signed GitHub release |
 
 On 2026-11-22, data exchange moved from M9 to M7, fixed-layout readers from M7 to
 M8, and converters from M8 to M9. Data exchange uses metadata and persisted data

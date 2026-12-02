@@ -69,8 +69,8 @@ Tracking matters to them for two reasons: to see their own reading behavior, and
 - **Legal:** no DRM circumvention code, ever, in any branch.
 - **Application ID / root package:** `com.kmab.deft` (permanent once released).
 - **Git authorship:** commits are authored as `Samuel Worash Getaneh <samuelworash@gmail.com>`; repo is `github.com/kmab5/deft`.
-- **Versioning:** tags `vA.B.C-D` — A major release, B feature release, C fix, D build (rebuild of the same A.B.C with only build/CI/packaging changes; resets to 1 when A, B or C changes; max 99). `versionName = "A.B.C"`, `versionCode = A*1_000_000 + B*10_000 + C*100 + D`. Pre-1.0: each milestone bumps B (M1 → `v0.1.0-1`); M10's public release is `v1.0.0-1`. Feedback revisions within a milestone increment C before handover, including pre-merge revisions; APK filenames are `deft-A.B.C.apk`. The merge preserves the latest tested version. Every merge to `main` is tagged; every tag publishes a GitHub Release. F-Droid submission at `v1.0.0`.
-- **Distribution:** GitHub Releases (signed APK) and **F-Droid**. F-Droid requires every native dependency (PDFium, djvulibre, libmobi) to build from source reproducibly, no proprietary dependencies, no Google Play Services, no non-free network services enabled by default. Design the native build (NDK + CMake, sources as git submodules or fetched by pinned hash) for this from phase 1. Google Play is a possible later channel, not a v1 target.
+- **Versioning:** tags `vA.B.C-D` — A major release, B feature release, C fix, D build (rebuild of the same A.B.C with only build/CI/packaging changes; resets to 1 when A, B or C changes; max 99). `versionName = "A.B.C"`, `versionCode = A*1_000_000 + B*10_000 + C*100 + D`. Pre-1.0: each milestone bumps B (M1 → `v0.1.0-1`); M10's public release is `v1.0.0-1`. Feedback revisions within a milestone increment C before handover, including pre-merge revisions; APK filenames are `deft-A.B.C.apk`. The merge preserves the latest tested version. Every merge to `main` is tagged; every tag publishes a GitHub Release. F-Droid recipe verification and submission may follow 1.0.
+- **Distribution:** Signed GitHub Releases for 1.0, with F-Droid planned afterwards. F-Droid requires every native dependency (PDFium, djvulibre, libmobi) to build from source reproducibly, no proprietary dependencies, no Google Play Services, no non-free network services enabled by default. Design the native build (NDK + CMake, sources as git submodules or fetched by pinned hash) for this from phase 1. Google Play is a possible later channel, not a v1 target.
 
 ## 4. Approaches considered
 
@@ -270,7 +270,7 @@ One tap in the center opens: top bar (back, title, TOC, bookmark toggle, search,
 ## 11. Notes, bookmarks, highlights
 - **Bookmark:** locator + auto-generated label (chapter + snippet), optional custom name.
 - **Highlight:** locator range, color, selected text, optional note, created/updated timestamps. M5 offers four colors plus a colorless/no-highlight choice. Selecting text alone does not persist a highlight; colorless removes its visible decoration while retaining any explicitly saved note.
-- **Page note** (fixed-layout): page index + note.
+- **Page note** (fixed-layout): physical page index, optional normalized point on the original page, and note.
 - **Notes screen** (global): every highlight/note/bookmark across books, filter by book/color/type, search, tap to jump into the book.
 - Per-book notes tab on the book page. Export a book's notes as Markdown (share sheet).
 - Notes survive file deletion like all other data.
@@ -281,9 +281,9 @@ One tap in the center opens: top bar (back, title, TOC, bookmark toggle, search,
 
 ### 12.1 Edition matching (opt-in, the only networked feature)
 - Purpose: attach a recognized identity (ISBN-10/13, Open Library work/edition IDs, Google Books ID, Hardcover ID) to a local book so exports are importable elsewhere.
-- Entry points: book page "Match edition", bulk "Match selected" in the library, and Settings → Matching (enable providers; Hardcover needs a user-supplied API token).
-- Providers, in order: **Open Library** (no key) → **Google Books** (no key needed at low volume) → **Hardcover** (if token). Query by ISBN from file metadata when present; otherwise title + first author.
-- UI shows candidates (cover, title, author, year, ISBN); user confirms one or "No match". Bulk mode auto-accepts only exact ISBN hits and queues the rest for review.
+- Entry points: book page "Match edition", bulk "Match selected" in the library, and Settings → Matching (Open Library information and provider disclosures).
+- **Open Library is the sole provider through 1.0.** Google Books and Hardcover are future optional providers. See the [confirmed M7–M10 decisions](2026-12-02-through-1.0-decisions.md) for the disclosure, bulk benchmark and matching rules. Query by ISBN from file metadata when present; otherwise title + first author.
+- UI shows candidates (cover, title, author, year, ISBN); user confirms one or "No match". Bulk mode auto-accepts only unique exact ISBN hits with consistent available title/author and queues the rest for review.
 - Matching stores the identifiers and canonical title/authors in a separate `EditionMatch` record. It **does not overwrite** local metadata unless the user taps "Use matched metadata" (which writes overrides, never the file). Cover download is a separate explicit action.
 - No network call happens anywhere else in the app. Make this testable (single HTTP client provided only to `data/matching`).
 
@@ -293,7 +293,7 @@ One tap in the center opens: top bar (back, title, TOC, bookmark toggle, search,
 - Options: include only matched books (default) or all; include unmatched books by title/author with a warning count; include reviews (default off).
 
 ### 12.3 Export: Deft Reading Profile (JSON) — contract for the future social app
-- A versioned, documented JSON file (`deft-profile.json`, `"schemaVersion": 1`) containing: app version, export time, books (local ID, title, authors, edition match identifiers, format, state, rating, favorite, review if opted-in, read-throughs with dates, total active time), categories (name, types, members with positions, rating/override), authors, and aggregate stats. **Excludes** file paths, notes/highlights (opt-in toggle), and sessions' locators.
+- A versioned, documented JSON file (`deft-profile.json`, `"schemaVersion": 1`) containing: app version, export time, books (stable file-content hash, title, authors, edition match identifiers, format, state, rating, favorite, review if opted-in, read-throughs with dates, total active time), categories (name, types, members with positions, rating/override), authors, and aggregate stats. **Excludes** file paths, notes and quoted passages (separate opt-ins), and sessions' locators.
 - Schema is committed as `plans/deft-profile.schema.json` (JSON Schema) during implementation, with a sample.
 - Delivered via the Android share sheet (MIME `application/json`, filename `deft-profile-YYYY-MM-DD.json`). Deft only *sends*; the future social app will *receive*. A permission-gated `ContentProvider` for one-tap import is a **future** item; leave a seam (`ProfileExporter` producing the model) so it can be added without refactoring.
 
@@ -346,7 +346,7 @@ Books
 - **Categories:** list/grid grouped or filtered by type; each with progress bar and rating. Category page: ordered members, progress, stats, rating override, edit types, merge.
 - **Authors:** list with progress and counts; author page.
 - **Notes:** §11. **Stats:** §13. **Reader:** §10.
-- **Settings:** Library (folders + excluded subfolders, file types, rescan, series auto-fill, ignored books), Reader (defaults for §10), Tracking (idle timeouts reflowable/fixed incl. Off, min session, streak threshold), Goals, Appearance (app theme light/dark/system, accent), Matching (providers, Hardcover token), Backup & export, Storage (conversion cache size, clear), About (version, license, source link, third-party licenses).
+- **Settings:** Library (folders + excluded subfolders, file types, rescan, series auto-fill, ignored books), Reader (defaults for §10), Tracking (idle timeouts reflowable/fixed incl. Off, min session, streak threshold), Goals, Appearance (app theme light/dark/system, accent), Matching (Open Library lookup and policies), Backup & export, Storage (conversion cache size, clear), About (version, license, source link, third-party licenses).
 
 Visual design: **`plans/2026-11-13-deft-visual-design.md`** (colours, type, components, every screen, motion, celebrations, copy). The sketches above are layout only; the visual doc wins on look and copy.
 
@@ -397,7 +397,7 @@ Rules: deleting a `BookFile` never cascades to `Book`. A `Book` is only deleted 
 7. **M7 — Data exchange:** edition matching, CSV export, Reading Profile JSON and local backup/restore.
 8. **M8 — Fixed-layout viewer:** PDF, CBZ, then DjVu; extend backup/export coverage for its persisted data.
 9. **M9 — Converters:** TXT, FB2, then MOBI/AZW/AZW3; extend backup/export coverage while excluding rebuildable caches.
-10. **M10 — First public release:** polish, accessibility, performance and F-Droid preparation. Signed GitHub Actions release publication is already implemented in `v0.4.3-2` and remains a regression check.
+10. **M10 — First public release:** polish, accessibility, performance and signed GitHub publication. Signed GitHub Actions release publication is already implemented in `v0.4.3-2` and remains a regression check.
 
 ## 18. Left to the builder
 - Exact libraries where the doc names candidates (PDFium binding, libmobi vs pure Kotlin, charset detector, chart library or hand-drawn Compose charts).
@@ -545,3 +545,4 @@ Historical rows retain the milestone numbers used when the decision was made. On
 | 2026-12-01 | Calendar days expose finishes and daily details. The Books badge marks a streak extended today. The full-screen year review exports a locally generated PNG. Automatic reading accepts up to 3,600 seconds per screen or page. | Second M6 device review and three screenshots. |
 | 2026-12-02 | Outline completed-book dates and adapt day details to orientation. Cycle through simultaneous personal records. Year in review supports tapping a total to feature it, hiding individual totals and sharing the annual heatmap. | Third M6 device review. |
 | 2026-12-02 | Offer an optional 10 × 10 heatmap on both yearly stats views. Each cell groups consecutive days covering one percent of the selected calendar year. Compact the full recap for a phone screen and retain access to every enabled stat at large text sizes. | Author accepted M6 with this final addition. |
+| 2026-12-02 | Adopt the [confirmed M7–M10 decisions](2026-12-02-through-1.0-decisions.md) for matching, scoped exports, restore, fixed-layout reading, conversion and release gates. Open Library alone handles 1.0 matching. Google Books and Hardcover follow as options. | Author’s planning review. Fresh restore and signed GitHub publication gate 1.0. |

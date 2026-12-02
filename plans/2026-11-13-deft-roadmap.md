@@ -57,9 +57,11 @@
 **Reader addition after speed metrics:** opt-in auto-scroll for reflowable books, using measured reading speed or a custom interval. Support continuous scroll and paged turns across chapters. Pause while reader controls are visible, stop on explicit pause, background, idle or book end; automated motion never masquerades as human interaction or defeats idle/screen-off protection. Calibrate only from manual reading and expose a manual fallback when speed data is insufficient.
 **Acceptance:** golden-dataset tests for every metric, including sessions crossing midnight and zone changes; auto-scroll respects explicit stop and tracking safeguards, without counting unattended automatic movement as reading.
 
+For M7 through 1.0, use the [confirmed M7–M10 decisions](2026-12-02-through-1.0-decisions.md) alongside the milestone summaries below.
+
 ## M7 — Data exchange: matching, exports, backup
 **Spec:** §12 (all).
-**Delivers:** `data/matching` (Open Library → Google Books → Hardcover with token), single and bulk matching UI, "Use matched metadata", cover download; Goodreads-format CSV export (verify against current Goodreads/StoryGraph/Hardcover import docs); Deft Reading Profile JSON + committed `plans/deft-profile.schema.json` + sample; backup zip + restore with migration and folder re-grant checklist; optional weekly auto-backup.
+**Delivers:** `data/matching` (Open Library only for 1.0, Google Books and Hardcover planned later), single and bulk matching UI, "Use matched metadata", cover download; Goodreads-format CSV export (verify against current Goodreads/StoryGraph/Hardcover import docs); Deft Reading Profile JSON + committed `plans/deft-profile.schema.json` + sample; backup zip + restore with migration and folder re-grant checklist; optional weekly auto-backup.
 **Dependencies:** library metadata and identity (M1), reading history/assessments (M3), categories/authors (M4), notes/highlights (M5), and stats/goals (M6). Matching/export does not open a renderer or invoke a converter. Backup covers persisted app data and user-owned custom assets, excluding source book files and rebuildable caches. Scanned formats without readers remain valid metadata/export records. Neither M8 nor M9 is required.
 **Acceptance:** golden-file tests for CSV/JSON; backup → wipe app → restore → rescan restores everything supported at this milestone, including notes, goals, custom covers and fonts; matching/export handles missing books and scanned formats that cannot yet be opened; network isolation test still passes (only `data/matching` has HTTP).
 **Produces for later:** versioned export/backup contracts and restoration/migration fixtures. M8/M9 extend these for their persisted additions and prove that older M7 backups remain restorable; they do not require completing all reader engines before M7 ships.
@@ -76,8 +78,8 @@
 
 ## M10 — Polish and first release
 **Spec:** §14 (visual direction), §16 (performance, accessibility), §3 (distribution).
-**Delivers:** performance pass against §16 targets (5 000-book library), accessibility audit, empty states and copy, final app icon and About/third-party licenses audit, F-Droid metadata (`fastlane/metadata/android/...`, reproducible build notes), README with screenshots and privacy statement. Persistent signing and tag-triggered GitHub Release publication already shipped in `v0.4.3-2`; audit their continuity and retain publication as a release regression check.
-**Acceptance:** tagged build produces a signed APK on a GitHub Release; F-Droid build recipe builds from a clean checkout.
+**Delivers:** performance pass against §16 targets (5 000-book library), accessibility audit, empty states and copy, final app icon and About/third-party licenses audit, reproducible native build notes, README with screenshots and privacy statement. Persistent signing and tag-triggered GitHub Release publication already shipped in `v0.4.3-2`; audit their continuity and retain publication as a release regression check.
+**Acceptance:** author sign-off and a verified GitHub Release with changelog and five signed APKs. F-Droid recipe verification, submission and acceptance may follow.
 
 ---
 
