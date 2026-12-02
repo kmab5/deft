@@ -148,7 +148,11 @@ fun BooksScreen(
             }) {
                 Icon(DeftIcons.Search, "search books", tint = if (searching) c.accentText else c.muted)
             }
-            DeftScreenMenu(onSettings, onScanDetails.takeIf { state.scanReport != null || state.hasScanDetails })
+            DeftScreenMenu(
+                onSettings,
+                onScanDetails.takeIf { state.scanReport != null || state.hasScanDetails },
+                onMatchLibrary = { onMatch(emptySet()) },
+            )
         }
         AnimatedVisibility(searching) {
             Column {

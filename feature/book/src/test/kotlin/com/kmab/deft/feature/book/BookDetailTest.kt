@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.BookFileEntity
+import com.kmab.deft.core.database.entity.EditionMatchEntity
 import com.kmab.deft.core.database.model.BookDetails
 import com.kmab.deft.core.designsystem.DeftNoticeHost
 import com.kmab.deft.core.designsystem.DeftNoticeState
@@ -47,6 +48,38 @@ class BookDetailTest {
         compose.onNodeWithText("read").performScrollTo().performClick()
         assertEquals(1, reads)
         compose.onNodeWithText("Books/Earthsea.epub").performScrollTo().assertExists()
+    }
+
+    @Test fun matchedEditionShowsTheSavedIdentifiersAndAllAuthorsAlongsideTheLocalEdition() {
+        val match =
+            EditionMatchEntity(
+                1L,
+                "OL123M",
+                "OL456W",
+                "Earthsea omnibus",
+                """["Ursula K. Le Guin","Charles Vess"]""",
+                "0123456789",
+                "9780123456789",
+                "2018",
+                12345L,
+            )
+        compose.setContent {
+            DeftTheme {
+                BookDetailScreen(BookDetailState(fixture().copy(matchedEdition = match), false), {}, {}, {}, {})
+            }
+        }
+        listOf(
+            "matched edition",
+            "Open Library",
+            "Earthsea omnibus",
+            "Ursula K. Le Guin, Charles Vess",
+            "OL123M",
+            "OL456W",
+            "0123456789",
+            "9780123456789",
+            "2018",
+            "12345",
+        ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
     }
 
     @Test fun notesTabShowsUnfilteredCountAndOwnsTheBookPane() {

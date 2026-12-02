@@ -19,6 +19,7 @@ import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 fun DeftScreenMenu(
     onSettings: () -> Unit,
     onScanDetails: (() -> Unit)? = null,
+    onMatchLibrary: (() -> Unit)? = null,
 ) {
     val colors = LocalDeftColors.current
     var expanded by remember { mutableStateOf(false) }
@@ -42,6 +43,16 @@ fun DeftScreenMenu(
                     onScanDetails?.invoke()
                 },
             )
+            if (onMatchLibrary != null) {
+                DropdownMenuItem(
+                    text = { Text("match library", style = DeftTypography.label) },
+                    leadingIcon = { Icon(DeftActionIcons.Match, null) },
+                    onClick = {
+                        expanded = false
+                        onMatchLibrary()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("settings", style = DeftTypography.label) },
                 leadingIcon = { Icon(DeftActionIcons.Settings, null) },

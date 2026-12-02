@@ -36,7 +36,8 @@ class BookRepository
                 db.bookDao().observeById(id),
                 db.bookDao().observeAuthorNames(id),
                 db.bookFileDao().observeForBook(id),
-            ) { book, names, files -> book?.let { BookDetails(it, names.joinToString(", "), files) } }
+                db.matchingDao().observeMatch(id),
+            ) { book, names, files, match -> book?.let { BookDetails(it, names.joinToString(", "), files, match) } }
 
         suspend fun getBook(id: Long): BookDetails? =
             db.withTransaction {
@@ -45,6 +46,7 @@ class BookRepository
                         book,
                         db.bookDao().getAuthorNames(id).joinToString(", "),
                         db.bookFileDao().getForBook(id),
+                        db.matchingDao().getMatch(id),
                     )
                 }
             }
