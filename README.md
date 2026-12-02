@@ -9,11 +9,13 @@ The full 1.0 roadmap includes:
 - **Tracker:** accurate reading time, sessions, streaks, goals, per-book/category/author stats, and a year in review.
 - **Portable:** optional edition matching, export to Goodreads/StoryGraph/Hardcover CSV, and local zip backups.
 
-Current version: **0.6.5**, build `v0.6.5-1` ([releases](https://github.com/kmab5/deft/releases)). M1–M6 are merged: EPUB reading/search, folder scanning, automatic reading sessions, states, ratings, favorites, categories with bulk actions, category creation from selected books, series and authors. Scanning other file formats does not yet mean Deft can open them. The signed APK is built and published by GitHub Actions using the persistent release key.
+Latest accepted version: **0.6.5**, build `v0.6.5-2` ([releases](https://github.com/kmab5/deft/releases)). M1–M6 are merged: EPUB reading/search, folder scanning, automatic reading sessions, states, ratings, favorites, categories with bulk actions, category creation from selected books, series and authors. Scanning other file formats does not yet mean Deft can open them. The signed APK is built and published by GitHub Actions using the persistent release key.
 
 M5 adds persistent EPUB highlights/notes in both reading modes, global and per-book Notes, selection actions and Markdown sharing. See [the M5 checklist](plans/m5-test-checklist.md).
 
 M6 adds reading statistics, goals, personal records, a shareable year in review and optional automatic reading. Stats shows individual days across seven scrollable weekday rows. Year in review offers a compact 100-cell recap. See the [M6 device checklist](plans/m6-test-checklist.md).
+
+M7 is available for device review on its milestone branch. Use **match edition** on a book or **match selected** in Books. Settings → **backup & export** provides the Goodreads CSV, Deft Reading Profile and local ZIP backup. See the [M7 checklist](plans/m7-test-checklist.md).
 
 The remaining order is:
 
@@ -49,7 +51,7 @@ node scripts/tests/test_continuous_reader.cjs
 
 The first consumes the real publication/font fixtures exported by the unit tests; the second verifies continuous chapter scrolling and resource isolation.
 
-The foundation app has no `INTERNET` permission. `checkNetworkIsolation` rejects HTTP-client dependencies outside the future explicit matching module. The planned edition-matching feature will be the only user-requested network path.
+Deft requests Android’s `INTERNET` permission for explicit Open Library edition searches and cover downloads. Reading, tracking, exports and backups run locally. The build checks network dependencies and platform network calls outside `:data:matching`.
 
 Component screenshot tests compare ink/paper galleries, dialogs and sheets with committed PNGs. To intentionally update baselines, run `./gradlew :core:designsystem:testDebugUnitTest -Pdeft.recordScreenshots=true` (quote the dotted `-P` argument in PowerShell), then inspect every changed image. Normal `check` never updates baselines.
 

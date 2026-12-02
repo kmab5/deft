@@ -41,6 +41,7 @@ import com.kmab.deft.core.designsystem.DeftTopBar
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.LocalDeftNoticeState
 import com.kmab.deft.core.designsystem.rememberDeftNoticeState
+import com.kmab.deft.data.backup.RestoreFoldersEntry
 import com.kmab.deft.feature.book.ReadingReturn
 import com.kmab.deft.feature.book.bookGraph
 import com.kmab.deft.feature.library.ScanDetailsSheet
@@ -188,10 +189,20 @@ private fun DeftNavigation(
                     }
                 },
             ) {
-                libraryGraph(navController, onScanDetails = openDetails, onRead = onRead)
-                bookGraph(navController, onRead, onOpenNote)
+                val matchBooks: (Set<Long>) -> Unit = { navController.openExchange("settings/matching", it) }
+                libraryGraph(
+                    navController,
+                    onScanDetails = openDetails,
+                    onRead = onRead,
+                    onMatch = matchBooks,
+                    onExport = { navController.openExchange("export", it) },
+                )
+                bookGraph(navController, onRead, onOpenNote, matchBooks)
                 organizationGraph(navController, openDetails, hasScanDetails)
-                settingsGraph(navController, onScanDetails = openDetails)
+                settingsGraph(navController, onScanDetails = openDetails) {
+                    RestoreFoldersEntry { navController.navigate("settings/exchange") }
+                }
+                exchangeGraph(navController)
                 composable("stats") {
                     Column(Modifier.fillMaxSize().testTag("stats_screen")) {
                         DeftTopBar("stats", actions = {

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -42,7 +44,7 @@ class SelectionBarRenderTest {
         compose.setContent {
             DeftTheme(darkTheme = true) {
                 Box(Modifier.fillMaxWidth().background(LocalDeftColors.current.bg).testTag("selection_reference")) {
-                    BooksSelectionBar(140400, {}, {}, {})
+                    BooksSelectionBar(140400, {}, {}, {}, {}, {})
                 }
             }
         }
@@ -53,6 +55,10 @@ class SelectionBarRenderTest {
         compose.onNodeWithContentDescription("select all").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithContentDescription("clear selection").assertIsDisplayed().assertHasClickAction()
         assertTrue(count.fetchSemanticsNode().boundsInRoot.right <= add.fetchSemanticsNode().boundsInRoot.left)
+        val more = compose.onNodeWithContentDescription("more selection actions")
+        more.performClick()
+        compose.onNodeWithText("match selected").assertIsDisplayed()
+        compose.onNodeWithText("export selected").performClick()
         val image = File("build/reports/screenshots/selection-041-ink-large.png").apply { parentFile?.mkdirs() }
         compose.onNodeWithTag("selection_reference").captureRoboImage(
             image.path,

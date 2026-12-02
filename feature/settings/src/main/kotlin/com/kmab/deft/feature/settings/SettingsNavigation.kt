@@ -9,6 +9,7 @@ import com.kmab.deft.feature.readersettings.ReaderSettingsScreen
 fun NavGraphBuilder.settingsGraph(
     navController: NavController,
     onScanDetails: () -> Unit = {},
+    restoreFolders: @androidx.compose.runtime.Composable () -> Unit = {},
 ) {
     composable("settings") { entry ->
         val onBack = rememberDestinationBack(navController, entry)
@@ -20,6 +21,8 @@ fun NavGraphBuilder.settingsGraph(
             { navController.navigate("settings/appearance") },
             { navController.navigate("settings/about") },
             { navController.navigate("settings/goals") },
+            { navController.navigate("settings/matching") },
+            { navController.navigate("settings/exchange") },
         )
     }
     composable("settings/goals") { entry ->
@@ -38,6 +41,7 @@ fun NavGraphBuilder.settingsGraph(
         LibrarySettingsScreen(
             onBack = rememberDestinationBack(navController, entry),
             onScanDetails = onScanDetails,
+            restoreFolders = restoreFolders,
             onIgnoredBooks = { navController.navigate("settings/library/ignored") },
         )
     }

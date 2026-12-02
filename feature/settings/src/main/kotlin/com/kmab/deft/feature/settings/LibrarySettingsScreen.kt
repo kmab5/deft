@@ -56,6 +56,7 @@ fun LibrarySettingsScreen(
     viewModel: LibrarySettingsViewModel = hiltViewModel(),
     onScanDetails: () -> Unit = {},
     onIgnoredBooks: () -> Unit = {},
+    restoreFolders: @Composable () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     val folders by viewModel.folders.folders.collectAsState(emptyList())
@@ -111,6 +112,7 @@ fun LibrarySettingsScreen(
                     picker.launch(Uri.parse(folder.treeUri))
                 },
             )
+            restoreFolders()
             LibraryFileTypes(settings, viewModel::format)
             SettingsPanel {
                 Row(

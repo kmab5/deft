@@ -85,6 +85,8 @@ fun BooksScreen(
     onFavoritesOnly: (Boolean) -> Unit = {},
     onMinimumRating: (Double?) -> Unit = {},
     onAddToCategory: (Set<Long>) -> Unit = {},
+    onMatch: (Set<Long>) -> Unit = {},
+    onExport: (Set<Long>) -> Unit = {},
     selectionResetKey: Int = 0,
     streakBadge: @Composable () -> Unit = {},
 ) {
@@ -165,9 +167,14 @@ fun BooksScreen(
                 "display"
         })
         AnimatedVisibility(selected.isNotEmpty()) {
-            BooksSelectionBar(selected.size, { selected = emptyList() }, { selected = visibleIds.toList() }) {
-                onAddToCategory(selected.toSet())
-            }
+            BooksSelectionBar(
+                selected.size,
+                onClear = { selected = emptyList() },
+                onAll = { selected = visibleIds.toList() },
+                onAdd = { onAddToCategory(selected.toSet()) },
+                onMatch = { onMatch(selected.toSet()) },
+                onExport = { onExport(selected.toSet()) },
+            )
         }
         AnimatedVisibility(
             visible = state.isScanning,

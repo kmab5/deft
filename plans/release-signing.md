@@ -8,7 +8,7 @@ Back up the entire private signing directory securely, including its credentials
 
 GitHub Actions builds and checks every push. Branch builds use an ephemeral `deft-ci-only` identity and never publish APKs. Version tags (`vA.B.C-D`) require four encrypted repository secrets: `DEFT_KEYSTORE_BASE64` (the existing PKCS12 file, base64-encoded), `DEFT_KEYSTORE_PASSWORD`, `DEFT_KEY_ALIAS` and `DEFT_KEY_PASSWORD`. They must describe the same persistent key used for local releases. Missing or incomplete secrets fail publication; no replacement key is generated for a release.
 
-CI runs checks separately from release packaging and limits release packaging to one Gradle worker. Version tags build the universal APK and four standalone APKs for arm64-v8a, armeabi-v7a, x86 and x86_64. CI checks the native libraries in each APK, verifies the signature against the pinned permanent certificate, and checks the version, offline manifest and R8 mapping before upload.
+CI runs checks separately from release packaging and limits release packaging to one Gradle worker. Version tags build the universal APK and four standalone APKs for arm64-v8a, armeabi-v7a, x86 and x86_64. CI checks the native libraries in each APK, verifies the signature against the pinned permanent certificate, and checks the version, matching permission and R8 mapping before upload.
 
 The Actions release artifact and GitHub Release assets contain only those five APKs. The release description includes installation guidance, commit changes since the previous app version and a comparison link. Tags on main publish formal releases, including 0.x versions. Unmerged review tags publish prereleases.
 

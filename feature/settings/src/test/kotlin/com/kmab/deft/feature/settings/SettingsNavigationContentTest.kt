@@ -39,6 +39,8 @@ class SettingsNavigationContentTest {
                     onLibrary = { selected = "library" },
                     onReader = { selected = "reader" },
                     onAppearance = { selected = "appearance" },
+                    onMatching = { selected = "matching" },
+                    onExchange = { selected = "exchange" },
                     onAbout = { selected = "about" },
                 )
             }
@@ -52,6 +54,10 @@ class SettingsNavigationContentTest {
         assertEquals("reader", selected)
         compose.onNodeWithText("appearance").performScrollTo().performClick()
         assertEquals("appearance", selected)
+        compose.onNodeWithText("matching").performScrollTo().performClick()
+        assertEquals("matching", selected)
+        compose.onNodeWithText("backup & export").performScrollTo().performClick()
+        assertEquals("exchange", selected)
         compose.onNodeWithText("about").performScrollTo().performClick()
         assertEquals("about", selected)
         compose.onNodeWithContentDescription("back").performClick()

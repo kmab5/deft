@@ -32,6 +32,7 @@ fun NavGraphBuilder.bookGraph(
     navController: NavController,
     onRead: (Long) -> Unit,
     onOpenNote: (Long, String) -> Unit,
+    onMatch: (Set<Long>) -> Unit = {},
 ) {
     composable(
         "book/{bookId}?celebrate={celebrate}&visitStart={visitStart}",
@@ -77,6 +78,7 @@ fun NavGraphBuilder.bookGraph(
                     openCategory = { navController.navigate("category/$it") },
                     openBook = { navController.navigate("book/$it") },
                 ),
+                onMatch = { onMatch(setOf(bookId)) },
                 annotationCount = count,
                 notes = pane,
                 personalRecord = record,

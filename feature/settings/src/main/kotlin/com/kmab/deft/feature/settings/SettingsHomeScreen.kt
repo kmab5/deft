@@ -38,6 +38,8 @@ fun SettingsHomeScreen(
     onAppearance: () -> Unit = {},
     onAbout: () -> Unit = {},
     onGoals: () -> Unit = {},
+    onMatching: () -> Unit = {},
+    onExchange: () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     Scaffold(containerColor = colors.bg, contentColor = colors.text, topBar = {
@@ -67,6 +69,15 @@ fun SettingsHomeScreen(
                     SettingsCategory("goals", "Yearly books and daily reading time.", DeftIcons.Stats, onGoals)
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
                     SettingsCategory("appearance", "App theme and celebrations.", DeftActionIcons.Palette, onAppearance)
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
+                    SettingsCategory("matching", "Open Library and edition lookup.", DeftActionIcons.Match, onMatching)
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
+                    SettingsCategory(
+                        "backup & export",
+                        "Backups, restore and reading history exports.",
+                        DeftActionIcons.Backup,
+                        onExchange,
+                    )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
                     SettingsCategory("about", "Version, license and privacy.", DeftActionIcons.Info, onAbout)
                 }

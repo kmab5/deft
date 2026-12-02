@@ -6,7 +6,7 @@
 
 **Rule for every milestone:** it ends with an installable app that is better than the previous milestone's, all tests green, CI green, and the design doc updated if a decision changed (add a row to the design doc's Decision log, §20).
 
-**Completed: M1–M6. Current release: `v0.6.5-1`. Next: M7 data exchange.**
+**Completed: M1–M6. Current release: `v0.6.5-2`. In development: M7 data exchange.**
 
 **Review history:** M1 merged as `v0.1.2-1`, M2 as `v0.2.5-1`, and M3 after its accepted review and final polish. EPUB/library search, image viewing, launch-last-book and navigation refinements shipped ahead of the original M5 boundary. M4 acceptance and final changes are recorded in its checklist. Dated plans and validation reports remain historical evidence; see the [documentation index](README.md) for current guidance and review records.
 
@@ -60,6 +60,8 @@
 For M7 through 1.0, use the [confirmed M7–M10 decisions](2026-12-02-through-1.0-decisions.md) alongside the milestone summaries below.
 
 ## M7 — Data exchange: matching, exports, backup
+
+**Branch:** `feat/m7-data-exchange` · [Implementation plan](2026-12-02-m7-data-exchange.md) · [Device checklist](m7-test-checklist.md).
 **Spec:** §12 (all).
 **Delivers:** `data/matching` (Open Library only for 1.0, Google Books and Hardcover planned later), single and bulk matching UI, "Use matched metadata", cover download; Goodreads-format CSV export (verify against current Goodreads/StoryGraph/Hardcover import docs); Deft Reading Profile JSON + committed `plans/deft-profile.schema.json` + sample; backup zip + restore with migration and folder re-grant checklist; optional weekly auto-backup.
 **Dependencies:** library metadata and identity (M1), reading history/assessments (M3), categories/authors (M4), notes/highlights (M5), and stats/goals (M6). Matching/export does not open a renderer or invoke a converter. Backup covers persisted app data and user-owned custom assets, excluding source book files and rebuildable caches. Scanned formats without readers remain valid metadata/export records. Neither M8 nor M9 is required.
