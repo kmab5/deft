@@ -1,0 +1,139 @@
+package com.kmab.deft.data.backup
+
+import android.content.Context
+import android.net.Uri
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.test.core.app.ApplicationProvider
+import com.kmab.deft.core.database.DatabaseModule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.zip.ZipFile
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class BackupRoundTripTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    @Test
+    fun migratesFixtureAndMakesPortableBackupWithDeferredGrants() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            installFixture(context, "deft-backup-v1.zip")
+            val path = File(context.filesDir, "datastore/library.preferences_pb")
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val prefs = PreferenceDataStoreFactory.create(scope = scope) { path }
+            val db = DatabaseModule.open(context, "deft.db")
+            try {
+                val book = requireNotNull(db.bookDao().findByHash("a".repeat(64)))
+                assertEquals(4.5, requireNotNull(book.rating), 0.01)
+                assertEquals("Fixture review", book.review)
+                assertTrue(File(requireNotNull(book.coverPath)).isFile)
+                assertTrue(
+                    db
+                        .bookFileDao()
+                        .getForBook(book.id)
+                        .single()
+                        .missing,
+                )
+                assertTrue(db.libraryFolderDao().getAll().isEmpty())
+                assertFixtureNote(db)
+                val goal = intPreferencesKey("annual_book_goal")
+                val secret = stringPreferencesKey("provider_token")
+                assertEquals(12, prefs.data.first()[goal])
+                prefs.edit { it[secret] = "excluded test value" }
+                val repo = BackupRepository(context, db, prefs) { error("No folder grant requested") }
+                assertEquals("Books", repo.outstanding().single().name)
+                val zip = temp.newFile("manual.zip")
+                db.bookDao().update(book.copy(review = "Latest committed review"))
+                repo.save(Uri.fromFile(zip))
+                ZipFile(zip).use { archive ->
+                    assertFalse(archive.entries().asSequence().any { it.name.endsWith(".epub") })
+                }
+                val preview = repo.inspect(Uri.fromFile(zip))
+                assertEquals(1, preview.info.books)
+                val copy = DatabaseModule.open(context, File(preview.stage, "new/deft.db").path)
+                try {
+                    assertEquals("Latest committed review", copy.bookDao().getById(book.id)?.review)
+                } finally {
+                    copy.close()
+                }
+                val exported = File(preview.stage, "new/settings.pb")
+                val check = temp.newFile("check.preferences_pb")
+                exported.copyTo(check, overwrite = true)
+                val restored = PreferenceDataStoreFactory.create(scope = scope) { check }.data.first()
+                assertEquals(12, restored[goal])
+                assertNull(restored[secret])
+                assertEquals("Books", readFolders(File(preview.stage, "new/$DEFERRED_FOLDERS")).single().name)
+                assertFalse(BackupRecovery.pending(context).exists())
+                assertThrows(Exception::class.java) { runBlocking { repo.inspect(Uri.fromFile(check)) } }
+                assertEquals(1, db.openHelper.readableDatabase.bookCount())
+                assertTrue(preview.stage.deleteRecursively())
+            } finally {
+                db.close()
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun restoresMilestoneSevenFixtureWithEditionCategoryHistoryAndFont() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        installFixture(context, "deft-backup-m7.zip")
+        val db = DatabaseModule.open(context, "deft.db")
+        try {
+            val sql = db.openHelper.readableDatabase
+            listOf("edition_matches", "category_members", "reading_sessions", "bookmarks").forEach { table ->
+                sql.query("SELECT count(*) FROM $table").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(1, it.getInt(0))
+                }
+            }
+            // Fixture contains the repository's existing OFL Literata preview font.
+            val fonts = File(context.filesDir, "reader-fonts")
+            assertTrue(fonts.listFiles().orEmpty().any { it.extension == "ttf" && it.length() > 0 })
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun assertFixtureNote(db: com.kmab.deft.core.database.AppDatabase) {
+        val rows = db.openHelper.readableDatabase.query("SELECT text,note FROM highlights")
+        rows.use {
+            assertTrue(it.moveToFirst())
+            assertEquals("Fixture passage", it.getString(0))
+            assertEquals("Fixture note", it.getString(1))
+        }
+    }
+
+    private fun installFixture(
+        context: Context,
+        name: String,
+    ) {
+        val source = temp.newFile("fixture.zip")
+        val fixture = requireNotNull(javaClass.getResourceAsStream("/$name"))
+        fixture.use { input -> source.outputStream().use(input::copyTo) }
+        val pending = BackupRecovery.pending(context).apply { mkdir() }
+        val stage = File(pending, "new").apply { mkdir() }
+        val info = BackupArchive.unpack(source, stage)
+        prepareDatabase(context, stage, info)
+        BackupRecovery.applyPending(context)
+    }
+}
