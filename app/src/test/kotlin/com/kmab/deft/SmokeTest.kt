@@ -2,6 +2,8 @@ package com.kmab.deft
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -53,6 +55,10 @@ class SmokeTest {
         export.performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Reading Profile").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Reading Profile").assertIsDisplayed()
+        val notes = compose.onNodeWithText("personal notes")
+        notes.performScrollTo().assertIsOff().performSemanticsAction(SemanticsActions.OnClick)
+        notes.assertIsOn()
+        compose.onNodeWithText("quoted passages").performScrollTo().assertIsOff()
     }
 
     @Test fun launchesFiveWorkingDestinations() {

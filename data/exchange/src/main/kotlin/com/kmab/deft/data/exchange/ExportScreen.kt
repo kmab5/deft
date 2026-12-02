@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,83 +67,149 @@ fun ExportScreen(
             notices?.show("Couldn’t read the library for export.", DeftNoticeKind.Error)
         }
     }
+    var format by rememberSaveable { mutableStateOf(ExportFormat.Profile) }
+    var filter by rememberSaveable { mutableStateOf(ExportFilter.All) }
+    var reviews by rememberSaveable { mutableStateOf(false) }
+    var notes by rememberSaveable { mutableStateOf(false) }
+    var quotes by rememberSaveable { mutableStateOf(false) }
+    var categories by rememberSaveable { mutableStateOf(true) }
+    var editionIds by rememberSaveable { mutableStateOf(true) }
+    var locked by remember { mutableStateOf(false) }
+    var unmatched by rememberSaveable { mutableStateOf(false) }
+    val data = remember(snapshot, filter) { snapshot?.filtered(filter) }
+    val missingMatch =
+        remember(data) {
+            data
+                ?.books
+                .orEmpty()
+                .filter { it.edition == null }
+                .mapTo(mutableSetOf()) { it.id }
+        }
+    val privacy = ExportPrivacy(reviews, notes, quotes, categories, editionIds)
     val colors = LocalDeftColors.current
     Scaffold(containerColor = colors.bg, contentColor = colors.text, topBar = {
         DeftSettingsTopBar("export", navigationIcon = {
             IconButton(onBack) { Icon(DeftActionIcons.Back, "back", tint = colors.text) }
         })
     }) { padding ->
-        Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            val data = snapshot
-            when {
-                data != null -> ExportOptions(data, selectedBookIds != null, onMatch)
-                failed -> DeftButton("retry preview", { retry++ }, icon = DeftActionIcons.Refresh)
-                else -> Text("Preparing preview…", style = DeftTypography.body, color = colors.muted)
+        Column(Modifier.padding(padding)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (locked) {
+                    Panel("export in progress", DeftActionIcons.Share) {
+                        Body("Using the books and privacy options you selected.")
+                    }
+                } else if (data == null) {
+                    Panel("library preview", DeftActionIcons.List) {
+                        if (failed) {
+                            DeftButton("retry preview", { retry++ }, icon = DeftActionIcons.Refresh)
+                        } else {
+                            Body("Preparing books and reading history…")
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = colors.accent)
+                        }
+                    }
+                } else {
+                    FormatPanel(format) { format = it }
+                    Panel(if (selectedBookIds == null) "library books" else "selected books", DeftActionIcons.List) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ExportFilter.entries.forEach {
+                                FilterChip(it.label, filter == it, { filter = it })
+                            }
+                        }
+                        if (format != ExportFormat.Profile) {
+                            ExportMatchOptions(data.books.size, missingMatch, unmatched, { unmatched = it }, onMatch)
+                        }
+                    }
+                    ContentPanel(data, format, unmatched, privacy) {
+                        reviews = it.reviews
+                        notes = it.notes
+                        quotes = it.quotes
+                        editionIds = it.editionIds
+                        categories = it.categories
+                    }
+                }
             }
+            val excluded = if (format != ExportFormat.Profile && !unmatched) missingMatch.size else 0
+            ExportActions(data, format, unmatched, privacy, data?.books.orEmpty().size - excluded) { locked = it }
         }
     }
 }
 
 @Composable
-private fun ExportOptions(
-    snapshot: ExportSnapshot,
-    selected: Boolean,
-    onMatch: (Set<Long>) -> Unit,
+private fun FormatPanel(
+    format: ExportFormat,
+    setFormat: (ExportFormat) -> Unit,
 ) {
-    var csv by rememberSaveable { mutableStateOf(false) }
-    var reviews by rememberSaveable { mutableStateOf(false) }
-    var notes by rememberSaveable { mutableStateOf(false) }
-    var quotes by rememberSaveable { mutableStateOf(false) }
-    var unmatched by rememberSaveable { mutableStateOf(false) }
-    val missingMatch =
-        remember(snapshot) { snapshot.books.filter { it.edition == null }.mapTo(mutableSetOf()) { it.id } }
-    val count = snapshot.books.size
-    val bookCount = if (csv && !unmatched) count - missingMatch.size else count
     Panel("file format", DeftActionIcons.License) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip("Reading Profile", !csv, { csv = false })
-            FilterChip("CSV", csv, { csv = true })
-        }
-        Body(
-            if (csv) {
-                "Import into Goodreads, StoryGraph or Hardcover."
-            } else {
-                "Books, ratings and reading history in JSON."
-            },
-        )
-    }
-    Panel("include in export", DeftActionIcons.Settings) {
-        Body(if (selected) "$count selected books" else "$count books in your library")
-        if (csv) {
-            Body("${count - missingMatch.size} of $count books have an edition match.")
-            if (missingMatch.isNotEmpty()) {
-                Toggle("include ${missingMatch.size} unmatched by title and author", unmatched) { unmatched = it }
-                Body("Importers may skip books without an ISBN.")
-                DeftButton("match remaining books", {
-                    onMatch(missingMatch)
-                }, style = DeftButtonStyle.Text, icon = DeftActionIcons.Match)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ExportFormat.entries.forEach {
+                FilterChip(it.label, format == it, { setFormat(it) })
             }
         }
-        Toggle("reviews", reviews) { reviews = it }
-        if (!csv) {
-            Toggle("personal notes", notes) { notes = it }
-            Toggle("quoted passages", quotes) { quotes = it }
-        }
-    }
-    Panel("preview", DeftActionIcons.List) {
-        val marks = remember(snapshot) { snapshot.books.flatMap { it.marks } }
         Body(
-            if (csv) {
-                "$bookCount books to export"
-            } else {
-                "$count books · ${if (notes) marks.count { it.note != null } else 0} notes · " +
-                    "${if (quotes) marks.count { it.quote != null } else 0} quoted passages"
+            when (format) {
+                ExportFormat.Profile -> "A portable JSON profile of your reading history."
+                ExportFormat.Goodreads -> "Choose Goodreads import in Goodreads or StoryGraph."
+                ExportFormat.Hardcover -> "In Hardcover, choose Import → StoryGraph to match by ISBN and edition name."
             },
         )
-        ExportActions(snapshot, csv, unmatched, ExportPrivacy(reviews, notes, quotes), bookCount > 0)
+    }
+}
+
+@Composable
+private fun ContentPanel(
+    data: ExportSnapshot,
+    format: ExportFormat,
+    unmatched: Boolean,
+    privacy: ExportPrivacy,
+    setPrivacy: (ExportPrivacy) -> Unit,
+) {
+    val isProfile = format == ExportFormat.Profile
+    val included =
+        remember(data, unmatched, isProfile) {
+            data.books.filter { isProfile || unmatched || it.edition != null }
+        }
+    Panel("privacy & content", DeftActionIcons.Settings) {
+        val reviewCount = remember(included) { included.count { !it.review.isNullOrBlank() } }
+        Toggle("book reviews", "$reviewCount available", privacy.reviews) { setPrivacy(privacy.copy(reviews = it)) }
+        if (isProfile) {
+            Toggle("personal notes", "${data.noteCount} available", privacy.notes) {
+                setPrivacy(privacy.copy(notes = it))
+            }
+            Toggle("quoted passages", "${data.quoteCount} available", privacy.quotes) {
+                setPrivacy(privacy.copy(quotes = it))
+            }
+            Toggle("edition identifiers", "Open Library IDs and ISBNs", privacy.editionIds) {
+                setPrivacy(privacy.copy(editionIds = it))
+            }
+        }
+        Toggle(
+            if (isProfile) "categories" else "categories as tags",
+            if (isProfile) "Names, memberships and category ratings" else "Use your category names as tags",
+            privacy.categories,
+        ) { setPrivacy(privacy.copy(categories = it)) }
+    }
+}
+
+@Composable
+private fun ExportMatchOptions(
+    count: Int,
+    remaining: Set<Long>,
+    unmatched: Boolean,
+    setUnmatched: (Boolean) -> Unit,
+    onMatch: (Set<Long>) -> Unit,
+) {
+    Body("${count - remaining.size} of $count have an edition match.")
+    if (remaining.isNotEmpty()) {
+        DeftButton(
+            "match remaining books (${remaining.size})",
+            { onMatch(remaining) },
+            style = DeftButtonStyle.Secondary,
+            icon = DeftActionIcons.Match,
+        )
+        Toggle("include unmatched books", "Use the book’s own ISBN, title and author", unmatched, setUnmatched)
     }
 }
 
@@ -176,6 +243,7 @@ private fun Body(text: String) = Text(text, color = LocalDeftColors.current.mute
 @Composable
 private fun Toggle(
     label: String,
+    detail: String,
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
@@ -187,7 +255,10 @@ private fun Toggle(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(label, Modifier.weight(1f), style = DeftTypography.label)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = DeftTypography.label)
+            Text(detail, color = LocalDeftColors.current.muted, style = DeftTypography.mono)
+        }
         DeftSwitch(checked, null)
     }
 }

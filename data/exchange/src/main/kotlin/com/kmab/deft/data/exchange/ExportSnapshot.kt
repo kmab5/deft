@@ -1,6 +1,7 @@
 package com.kmab.deft.data.exchange
 
 import com.kmab.deft.core.model.BookFormat
+import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.BookTrackingSnapshot
 import com.kmab.deft.core.model.ReadThrough
 import com.kmab.deft.core.model.ReadingSession
@@ -15,6 +16,8 @@ data class ExportEdition(
     val workId: String?,
     val isbn10: String?,
     val isbn13: String?,
+    val title: String? = null,
+    val authors: List<String> = emptyList(),
 )
 
 data class ExportMark(
@@ -41,6 +44,8 @@ data class ExportBook(
     val reads: List<ReadThrough> = emptyList(),
     val marks: List<ExportMark> = emptyList(),
     val firstAuthorSortName: String? = null,
+    val localIsbn10: String? = null,
+    val localIsbn13: String? = null,
 ) {
     val state get() = BookTrackingSnapshot(id, reads).state
 }
@@ -56,7 +61,25 @@ data class ExportPrivacy(
     val reviews: Boolean = false,
     val notes: Boolean = false,
     val quotes: Boolean = false,
+    val categories: Boolean = true,
+    val editionIds: Boolean = true,
 )
+
+internal enum class ExportFormat(
+    val label: String,
+) {
+    Profile("Reading Profile"),
+    Goodreads("Goodreads CSV"),
+    Hardcover("Hardcover CSV"),
+}
+
+enum class ExportFilter(
+    val label: String,
+) {
+    All("All"),
+    Favorites("Favorites"),
+    Finished("Finished"),
+}
 
 /** Categories retain all eligible member IDs so a subset cannot disclose a category-wide override. */
 class ExportSnapshot(
@@ -67,6 +90,22 @@ class ExportSnapshot(
     val streakMinutes: Int = 1,
     private val resets: Map<StatGroup, Long> = emptyMap(),
 ) {
+    fun filtered(filter: ExportFilter): ExportSnapshot {
+        if (filter == ExportFilter.All) return this
+        val included =
+            books.filter {
+                when (filter) {
+                    ExportFilter.Favorites -> it.favorite
+                    ExportFilter.Finished -> it.state == BookState.FINISHED
+                    ExportFilter.All -> true
+                }
+            }
+        val ids = included.mapTo(mutableSetOf()) { it.id }
+        return ExportSnapshot(included, categories, sessions.filter { it.bookId in ids }, zone, streakMinutes, resets)
+    }
+
+    val noteCount by lazy { books.sumOf { book -> book.marks.count { it.note != null } } }
+    val quoteCount by lazy { books.sumOf { book -> book.marks.count { it.quote != null } } }
     val byId = books.associateBy { it.id }
     val history by lazy {
         StatsHistory(

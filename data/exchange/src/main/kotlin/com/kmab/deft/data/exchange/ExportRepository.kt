@@ -9,6 +9,7 @@ import com.kmab.deft.core.model.ReadThrough
 import com.kmab.deft.core.model.ReadingSession
 import com.kmab.deft.core.model.TrackingPreferences
 import kotlinx.coroutines.flow.first
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.time.Instant
@@ -70,7 +71,8 @@ class ExportRepository internal constructor(
                 """
                 SELECT b.id, b.contentHash, COALESCE(b.titleOverride,b.title), b.format, b.addedAt,
                        b.rating, b.favorite, b.review, b.publisher, b.publishedDate, b.pageCount,
-                       m.editionId, m.workId, m.isbn10, m.isbn13
+                       m.editionId, m.workId, m.isbn10, m.isbn13, m.canonicalTitle, m.canonicalAuthors,
+                       b.isbn10, b.isbn13
                 FROM books b LEFT JOIN edition_matches m ON b.id = m.bookId
                 WHERE b.ignored = 0 ORDER BY b.contentHash
                 """.trimIndent()
@@ -97,7 +99,20 @@ class ExportRepository internal constructor(
             publisher = getString(8),
             year = getString(9),
             pages = if (isNull(10)) null else getInt(10),
-            edition = getString(11)?.let { ExportEdition(it, getString(12), getString(13), getString(14)) },
+            edition =
+                getString(11)?.let {
+                    val authors = JSONArray(getString(16))
+                    ExportEdition(
+                        it,
+                        getString(12),
+                        getString(13),
+                        getString(14),
+                        getString(15),
+                        List(authors.length()) { index -> authors.getString(index) },
+                    )
+                },
+            localIsbn10 = getString(17),
+            localIsbn13 = getString(18),
         )
 
     private suspend fun categories(eligible: Set<Long>): List<ExportCategory> {

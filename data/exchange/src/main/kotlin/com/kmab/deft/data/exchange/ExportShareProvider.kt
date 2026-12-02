@@ -7,6 +7,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.kmab.deft.core.model.BookFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -17,6 +19,13 @@ internal data class ExportFile(
     val file: File,
     val mime: String,
 ) {
+    fun createDocument(): Intent =
+        Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mime
+            putExtra(Intent.EXTRA_TITLE, file.name)
+        }
+
     fun chooser(context: Context): Intent {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.exchange", file)
         val intent =
@@ -50,7 +59,7 @@ internal data class ExportFile(
 
 internal fun ExportSnapshot.prepareFile(
     context: Context,
-    csv: Boolean,
+    format: ExportFormat,
     unmatched: Boolean,
     privacy: ExportPrivacy,
 ): ExportFile {
@@ -58,18 +67,50 @@ internal fun ExportSnapshot.prepareFile(
     val day = now.atZone(zone).toLocalDate()
     // Each grant refers to exactly the content approved in its own preview.
     val directory = File(context.cacheDir, "exchange/${UUID.randomUUID()}")
+    val (filename, mime) =
+        when (format) {
+            ExportFormat.Profile -> "deft-profile-$day.json" to "application/json"
+            ExportFormat.Goodreads -> "deft-books-$day.csv" to "text/csv"
+            ExportFormat.Hardcover -> "deft-hardcover-$day.csv" to "text/csv"
+        }
+    val output = ExportFile(File(directory, filename), mime)
+    val content =
+        if (format == ExportFormat.Profile) {
+            val version =
+                context.packageManager
+                    .getPackageInfo(context.packageName, 0)
+                    .versionName
+                    .orEmpty()
+            ProfileExporter(this).model(privacy, version, now).toString(2)
+        } else {
+            GoodreadsCsv.write(this, unmatched, privacy.reviews, privacy.categories, format == ExportFormat.Hardcover)
+        }
     check(directory.mkdirs())
-    if (csv) {
-        val file = File(directory, "deft-books-$day.csv")
-        file.writeText(GoodreadsCsv.write(this, unmatched, privacy.reviews))
-        return ExportFile(file, "text/csv")
+    try {
+        output.file.writeText(content)
+        return output
+    } catch (error: java.io.IOException) {
+        discardExportFile(output.file)
+        throw error
     }
-    val version =
-        context.packageManager
-            .getPackageInfo(context.packageName, 0)
-            .versionName
-            .orEmpty()
-    val file = File(directory, "deft-profile-$day.json")
-    file.writeText(ProfileExporter(this).model(privacy, version, now).toString(2))
-    return ExportFile(file, "application/json")
+}
+
+/** The picker or share receiver owns the file only after Android accepts its intent. */
+internal suspend fun deliverExport(
+    prepare: () -> ExportFile,
+    launch: (ExportFile) -> Unit,
+) {
+    var ownedFile: ExportFile? = null
+    try {
+        val prepared = withContext(Dispatchers.IO) { prepare().also { ownedFile = it } }
+        launch(prepared)
+        ownedFile = null
+    } finally {
+        ownedFile?.let { discardExportFile(it.file) }
+    }
+}
+
+internal fun discardExportFile(file: File) {
+    file.delete()
+    file.parentFile?.delete()
 }

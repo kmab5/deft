@@ -19,7 +19,12 @@ class ProfileExporter(
             put("appVersion", appVersion)
             put("exportedAt", now.toString())
             put("books", JSONArray(snapshot.books.map { book(it, privacy) }))
-            put("categories", JSONArray(snapshot.categories.mapNotNull(::category)))
+            put(
+                "categories",
+                JSONArray(
+                    if (privacy.categories) snapshot.categories.mapNotNull(::category) else emptyList<JSONObject>(),
+                ),
+            )
             put(
                 "authors",
                 JSONArray(
@@ -66,7 +71,7 @@ class ProfileExporter(
                 },
             ),
         )
-        value.edition?.let {
+        value.edition?.takeIf { privacy.editionIds }?.let {
             put(
                 "editionMatch",
                 JSONObject().apply {
