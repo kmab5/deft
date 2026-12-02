@@ -1,0 +1,165 @@
+package com.kmab.deft.data.exchange
+
+import android.database.Cursor
+import androidx.room.withTransaction
+import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.entity.ReadingSessionEntity
+import com.kmab.deft.core.datastore.TrackingSettingsRepository
+import com.kmab.deft.core.model.ReadThrough
+import com.kmab.deft.core.model.ReadingSession
+import com.kmab.deft.core.model.TrackingPreferences
+import kotlinx.coroutines.flow.first
+import org.json.JSONException
+import org.json.JSONObject
+import java.time.Instant
+import javax.inject.Inject
+
+class ExportRepository internal constructor(
+    private val database: AppDatabase,
+    private val preferencesProvider: suspend () -> TrackingPreferences,
+) {
+    @Inject
+    constructor(database: AppDatabase, settings: TrackingSettingsRepository) :
+        this(database, { settings.preferences.first() })
+
+    suspend fun snapshot(selected: Set<Long>?): ExportSnapshot {
+        val preferences = preferencesProvider()
+        return database.withTransaction {
+            val organization = database.organizationDao()
+            val eligible = organization.visibleBookIds().toSet()
+            val scope = selected?.intersect(eligible) ?: eligible
+            val authors = organization.authors().associateBy { it.id }
+            val credits = organization.effectiveAuthorLinks().filter { it.bookId in scope }.groupBy { it.bookId }
+            val marks = annotations(scope)
+            val tracking = database.trackingDao()
+            val reads =
+                tracking.statsReadThroughs().filter { it.bookId in scope }.groupBy({ it.bookId }, {
+                    ReadThrough(
+                        it.id,
+                        it.bookId,
+                        it.startedAt,
+                        it.endedAt,
+                        it.outcome,
+                        it.finishPromptShown,
+                        it.endZoneOffsetSeconds,
+                    )
+                })
+            val books =
+                books(scope).map { book ->
+                    val people = credits[book.id].orEmpty().mapNotNull { authors[it.authorId] }
+                    book.copy(
+                        authors = people.map { it.name },
+                        firstAuthorSortName = people.firstOrNull()?.sortName,
+                        reads = reads[book.id].orEmpty(),
+                        marks = marks[book.id].orEmpty(),
+                    )
+                }
+            ExportSnapshot(
+                books,
+                categories(eligible),
+                tracking.statsSessions().filter { it.bookId in scope }.map { it.session() },
+                streakMinutes = preferences.streakMinutes,
+                resets = preferences.statsResetAt,
+            )
+        }
+    }
+
+    private fun books(scope: Set<Long>): List<ExportBook> =
+        buildList {
+            val sql =
+                """
+                SELECT b.id, b.contentHash, COALESCE(b.titleOverride,b.title), b.format, b.addedAt,
+                       b.rating, b.favorite, b.review, b.publisher, b.publishedDate, b.pageCount,
+                       m.editionId, m.workId, m.isbn10, m.isbn13
+                FROM books b LEFT JOIN edition_matches m ON b.id = m.bookId
+                WHERE b.ignored = 0 ORDER BY b.contentHash
+                """.trimIndent()
+            database.openHelper.readableDatabase.query(sql).use { row ->
+                while (row.moveToNext()) {
+                    val id = row.getLong(0)
+                    if (id in scope) add(row.exportBook(id))
+                }
+            }
+        }
+
+    @Suppress("MagicNumber")
+    private fun Cursor.exportBook(id: Long) =
+        ExportBook(
+            id = id,
+            hash = getString(1),
+            title = getString(2),
+            authors = emptyList(),
+            format = getString(3),
+            addedAt = Instant.ofEpochMilli(getLong(4)),
+            rating = if (isNull(5)) null else getDouble(5),
+            favorite = getInt(6) != 0,
+            review = getString(7),
+            publisher = getString(8),
+            year = getString(9),
+            pages = if (isNull(10)) null else getInt(10),
+            edition = getString(11)?.let { ExportEdition(it, getString(12), getString(13), getString(14)) },
+        )
+
+    private suspend fun categories(eligible: Set<Long>): List<ExportCategory> {
+        val dao = database.organizationDao()
+        val names = dao.types().associate { it.id to it.name }
+        val types = dao.typeLinks().groupBy { it.categoryId }
+        val members = dao.members().filter { it.bookId in eligible }.groupBy { it.categoryId }
+        return dao.categories().map { category ->
+            ExportCategory(
+                category.name,
+                types[category.id].orEmpty().mapNotNull { names[it.typeId] }.sorted(),
+                members[category.id].orEmpty().sortedWith(compareBy({ it.position }, { it.bookId })).associate {
+                    it.bookId to
+                        it.position
+                },
+                category.ratingOverride,
+            )
+        }
+    }
+
+    @Suppress("MagicNumber")
+    private fun annotations(scope: Set<Long>): Map<Long, List<ExportMark>> {
+        val result = mutableMapOf<Long, MutableList<ExportMark>>()
+        database.openHelper.readableDatabase
+            .query(
+                "SELECT bookId, note, text, locator FROM highlights ORDER BY bookId, totalProgression, id",
+            ).use { row ->
+                while (row.moveToNext()) {
+                    val id = row.getLong(0)
+                    if (id !in scope) continue
+                    val locator =
+                        try {
+                            JSONObject(row.getString(3))
+                        } catch (_: JSONException) {
+                            null
+                        }
+                    val chapter = locator?.optString("title")?.takeIf { it.isNotBlank() && it != "null" }
+                    val page = locator?.optJSONObject("locations")?.optInt("page")?.takeIf { it > 0 }
+                    result.getOrPut(id) { mutableListOf() }.add(
+                        ExportMark(
+                            row.getString(1)?.takeIf(String::isNotBlank),
+                            row.getString(2)?.takeIf(String::isNotBlank),
+                            chapter,
+                            page,
+                        ),
+                    )
+                }
+            }
+        return result
+    }
+}
+
+private fun ReadingSessionEntity.session() =
+    ReadingSession(
+        id,
+        bookId,
+        readThroughId,
+        startedAt,
+        endedAt,
+        activeSeconds,
+        pagesTurned = pagesTurned,
+        zoneOffsetSeconds = zoneOffsetSeconds,
+        finalized = finalized,
+        minimumSessionSeconds = minimumSessionSeconds,
+    )

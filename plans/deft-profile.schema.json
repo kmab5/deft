@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deft Reading Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "appVersion",
+    "exportedAt",
+    "books",
+    "categories",
+    "authors",
+    "stats"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "appVersion": {
+      "type": "string"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "books": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/book"
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/category"
+      }
+    },
+    "authors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "books",
+        "activeSeconds",
+        "finishedReadThroughs",
+        "currentStreakDays",
+        "longestStreakDays"
+      ],
+      "properties": {
+        "books": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activeSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "finishedReadThroughs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "currentStreakDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "longestStreakDays": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "book": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contentHash",
+        "title",
+        "authors",
+        "format",
+        "state",
+        "rating",
+        "favorite",
+        "activeSeconds",
+        "readThroughs"
+      ],
+      "properties": {
+        "contentHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "enum": [
+            "EPUB",
+            "MOBI",
+            "AZW",
+            "AZW3",
+            "FB2",
+            "TXT",
+            "PDF",
+            "DJVU",
+            "CBZ"
+          ]
+        },
+        "state": {
+          "enum": [
+            "NOT_STARTED",
+            "READING",
+            "FINISHED",
+            "PAUSED",
+            "ABANDONED"
+          ]
+        },
+        "rating": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "activeSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "readThroughs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/readThrough"
+          }
+        },
+        "editionMatch": {
+          "$ref": "#/$defs/edition"
+        },
+        "review": {
+          "type": "string"
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          }
+        }
+      }
+    },
+    "readThrough": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "startedAt"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "IN_PROGRESS",
+            "FINISHED",
+            "PAUSED",
+            "ABANDONED"
+          ]
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "edition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "editionId"
+      ],
+      "properties": {
+        "provider": {
+          "const": "openlibrary"
+        },
+        "editionId": {
+          "type": "string"
+        },
+        "workId": {
+          "type": "string"
+        },
+        "isbn10": {
+          "type": "string"
+        },
+        "isbn13": {
+          "type": "string"
+        }
+      }
+    },
+    "annotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        },
+        "chapter": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "note"
+          ]
+        },
+        {
+          "required": [
+            "quote"
+          ]
+        }
+      ]
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "types",
+        "members",
+        "averageRating"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/member"
+          }
+        },
+        "averageRating": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "ratingOverride": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        }
+      }
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contentHash",
+        "position"
+      ],
+      "properties": {
+        "contentHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "position": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}
