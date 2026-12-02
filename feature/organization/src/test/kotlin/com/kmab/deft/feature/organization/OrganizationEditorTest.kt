@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -55,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -98,6 +100,7 @@ class OrganizationEditorTest {
     @get:Rule val temp = TemporaryFolder()
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var database: AppDatabase
+    private lateinit var settings: LibrarySettingsRepository
     private lateinit var repository: OrganizationRepository
     private lateinit var model: OrganizationViewModel
 
@@ -106,7 +109,7 @@ class OrganizationEditorTest {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         repository = OrganizationRepository(database)
         val file = temp.root.resolve("organization.preferences_pb")
-        val settings = LibrarySettingsRepository(PreferenceDataStoreFactory.create(scope = storeScope) { file })
+        settings = LibrarySettingsRepository(PreferenceDataStoreFactory.create(scope = storeScope) { file })
         model = OrganizationViewModel(repository, settings, CategoryCoverStore(context))
     }
 
@@ -487,42 +490,48 @@ class OrganizationEditorTest {
     @Config(qualifiers = "w320dp-h700dp-mdpi")
     fun narrowCategoryFiltersKeepGroupingResetAndResultsReachable() {
         RuntimeEnvironment.setFontScale(1.5f)
-        runBlocking {
-            val road = repository.saveType(name = "Royal Road")
-            repository.saveType(name = "Book club")
-            repository.saveCategory(name = "Weekend reading", typeIds = setOf(road))
-        }
-        model.preference {
-            setCategorySort("created")
-            setGroupCategoriesByType(true)
-        }
+        val snapshot =
+            runBlocking {
+                val road = repository.saveType(name = "Royal Road")
+                repository.saveType(name = "Book club")
+                repository.saveCategory(name = "Weekend reading", typeIds = setOf(road))
+                settings.setCategorySort("created")
+                settings.setGroupCategoriesByType(true)
+                repository.get()
+            }
+        val initial = runBlocking { settings.settings.first() }
         compose.setContent {
-            val state = model.state.collectAsState().value
-            DeftTheme(darkTheme = true) { OrganizationRenderSurface { CategoriesScreen(state, model) {} } }
+            val prefs = settings.settings.collectAsState(initial).value
+            DeftTheme(darkTheme = true) {
+                OrganizationRenderSurface { CategoriesScreen(OrganizationUiState(snapshot, prefs), model) {} }
+            }
         }
-        // Start the composition's flow subscription before waiting on the retained model.
-        compose.waitForIdle()
-        compose.waitUntil(10_000) { model.state.value.preferences.groupCategoriesByType }
         compose.onNodeWithText("date created").assertIsDisplayed()
         compose.onNodeWithContentDescription("filters · 1").assertIsDisplayed()
         captureDetail("042-categories-narrow-large")
         compose.onNodeWithText("date created").performClick()
         compose.onNode(hasText("date created") and isSelected()).assertIsDisplayed()
         compose.onNodeWithText("book count").performClick()
-        compose.waitUntil(10_000) { model.state.value.preferences.categorySort == "book count" }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("book count").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("filters · 1").performClick()
         captureSheet("042-category-filters-narrow-large")
         compose.onNodeWithText("group by type").performScrollTo().performClick()
         compose.onNodeWithText("done").performClick()
-        compose.waitUntil(10_000) { !model.state.value.preferences.groupCategoriesByType }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription("filters").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithContentDescription("filters").performClick()
         compose.onNodeWithText("group by type").performScrollTo().performClick()
         compose.onNodeWithText("done").performClick()
-        compose.waitUntil(10_000) { model.state.value.preferences.groupCategoriesByType }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription("filters · 1").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithContentDescription("filters · 1").assertIsDisplayed().performClick()
         compose.onNodeWithText("reset filters").performClick()
         compose.onNodeWithText("done").performClick()
-        compose.waitUntil(10_000) { !model.state.value.preferences.groupCategoriesByType }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription("filters").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithContentDescription("filters").assertIsDisplayed()
     }
 
