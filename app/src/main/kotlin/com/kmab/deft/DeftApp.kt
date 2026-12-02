@@ -41,6 +41,7 @@ import com.kmab.deft.core.designsystem.DeftTopBar
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.LocalDeftNoticeState
 import com.kmab.deft.core.designsystem.rememberDeftNoticeState
+import com.kmab.deft.data.backup.RestoreFolderPrompt
 import com.kmab.deft.data.backup.RestoreFoldersEntry
 import com.kmab.deft.feature.book.ReadingReturn
 import com.kmab.deft.feature.book.bookGraph
@@ -111,6 +112,9 @@ internal fun DeftApp(
         Surface(Modifier.fillMaxSize(), color = LocalDeftColors.current.bg) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 val navController = rememberNavController()
+                RestoreFolderPrompt {
+                    navController.navigate("settings/exchange") { launchSingleTop = true }
+                }
                 LaunchedEffect(completedBook) {
                     completedBook?.let {
                         navController.navigate("book/$it?celebrate=true&visitStart=${completedVisitStart ?: -1L}") {

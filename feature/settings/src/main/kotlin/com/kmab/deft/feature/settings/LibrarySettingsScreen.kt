@@ -96,6 +96,7 @@ fun LibrarySettingsScreen(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            restoreFolders()
             LibraryScanPanel(scan, viewModel::scanNow, onScanDetails)
             LibraryFolders(
                 folders,
@@ -112,7 +113,6 @@ fun LibrarySettingsScreen(
                     picker.launch(Uri.parse(folder.treeUri))
                 },
             )
-            restoreFolders()
             LibraryFileTypes(settings, viewModel::format)
             SettingsPanel {
                 Row(

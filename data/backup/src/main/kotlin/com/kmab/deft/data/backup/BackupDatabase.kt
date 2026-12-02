@@ -59,7 +59,9 @@ internal fun prepareDatabase(
         db.query("PRAGMA foreign_key_check").use { require(!it.moveToFirst()) { "The backup has broken references." } }
         validateRestoredValues(db)
         val list = File(stage, DEFERRED_FOLDERS)
-        writeFolders(list, allFolders(db, readFolders(list)))
+        val folders = allFolders(db, readFolders(list))
+        writeFolders(list, folders)
+        if (folders.isNotEmpty()) File(stage, FOLDER_PROMPT).writeText(folders.size.toString())
         db.execSQL("DELETE FROM library_folders")
         db.execSQL("DELETE FROM pending_root_removals")
         db.execSQL("UPDATE book_files SET missing=1,lastModified=0")

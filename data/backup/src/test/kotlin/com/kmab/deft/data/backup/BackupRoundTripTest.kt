@@ -94,6 +94,17 @@ class BackupRoundTripTest {
         }
 
     @Test
+    fun restoringWithFoldersPromptsOnceAndDeferringPreservesGrantsToReconnect() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        installFixture(context, "deft-backup-v1.zip")
+        assertEquals(1, pendingFolderPrompt(context))
+        dismissFolderPrompt(context)
+        BackupRecovery.applyPending(context)
+        assertEquals(0, pendingFolderPrompt(context))
+        assertEquals(1, readFolders(File(context.filesDir, DEFERRED_FOLDERS)).size)
+    }
+
+    @Test
     fun restoresMilestoneSevenFixtureWithEditionCategoryHistoryAndFont() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         installFixture(context, "deft-backup-m7.zip")

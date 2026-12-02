@@ -27,7 +27,7 @@ internal class BackupViewModel
             private set
         var preview by mutableStateOf<RestorePreview?>(null)
             private set
-        var busy by mutableStateOf(false)
+        var operation by mutableStateOf<BackupOperation?>(null)
             private set
         var message by mutableStateOf<String?>(null)
             private set
@@ -38,28 +38,28 @@ internal class BackupViewModel
         private var source: Uri? = null
 
         fun refresh() =
-            perform {
+            perform(BackupOperation.LOAD) {
                 folders = backups.outstanding()
                 options = weekly.options()
                 message = backups.restoreFailure()
             }
 
         fun save(uri: Uri) =
-            perform {
+            perform(BackupOperation.SAVE) {
                 backups.save(uri)
                 messageKind = com.kmab.deft.core.designsystem.DeftNoticeKind.Success
                 message = "Backup saved and verified."
             }
 
         fun inspect(uri: Uri) =
-            perform {
+            perform(BackupOperation.INSPECT) {
                 cancelPreview()
                 source = uri
                 preview = backups.inspect(uri)
             }
 
         fun restore(safetyDestination: Uri?) =
-            perform {
+            perform(BackupOperation.RESTORE) {
                 val prepared = requireNotNull(preview)
                 if (safetyDestination != null) {
                     require(safetyDestination != source) { "Choose a separate file for the safety backup." }
@@ -95,7 +95,7 @@ internal class BackupViewModel
         fun configure(
             folder: Uri?,
             keep: Int,
-        ) = perform {
+        ) = perform(BackupOperation.CONFIGURE) {
             withContext(Dispatchers.IO) { weekly.configure(folder, keep) }
             options = weekly.options()
         }
@@ -103,15 +103,20 @@ internal class BackupViewModel
         fun grant(
             folder: RestoreFolder,
             uri: Uri,
-        ) = perform {
+        ) = perform(BackupOperation.GRANT) {
             backups.grant(folder, uri)
             folders = backups.outstanding()
+            messageKind = com.kmab.deft.core.designsystem.DeftNoticeKind.Success
+            message = "Folder reconnected. Scanning for your books."
         }
 
         @Suppress("TooGenericExceptionCaught") // SAF providers and archive readers report heterogeneous failures.
-        private fun perform(action: suspend () -> Unit) {
-            if (busy) return
-            busy = true
+        private fun perform(
+            task: BackupOperation,
+            action: suspend () -> Unit,
+        ) {
+            if (operation != null) return
+            operation = task
             messageKind = com.kmab.deft.core.designsystem.DeftNoticeKind.Error
             message = null
             viewModelScope.launch {
@@ -122,8 +127,20 @@ internal class BackupViewModel
                 } catch (failure: Exception) {
                     message = failure.localizedMessage ?: "Could not complete the operation. Try again."
                 } finally {
-                    busy = false
+                    operation = null
                 }
             }
         }
     }
+
+internal enum class BackupOperation(
+    val title: String,
+    val detail: String,
+) {
+    LOAD("opening backup settings", "Checking this device’s folders and schedule."),
+    SAVE("creating backup", "Saving your library and verifying the ZIP."),
+    INSPECT("checking backup", "Verifying the archive before showing what it contains."),
+    RESTORE("preparing restore", "Preparing your library for the next time you open Deft."),
+    CONFIGURE("updating schedule", "Applying your weekly backup settings."),
+    GRANT("reconnecting folder", "Checking folder access and starting a library scan."),
+}
