@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -88,6 +89,7 @@ class YearReviewOptionsTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h640dp-mdpi")
     fun compactReviewFitsAllRankingsAndHighlightsOnAPhone() {
         val start = Instant.parse("2026-01-04T15:00:00Z")
