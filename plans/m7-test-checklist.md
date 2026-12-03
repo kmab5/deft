@@ -1,6 +1,6 @@
-# M7 device checklist · Deft 0.7.2
+# M7 device checklist · Deft 0.7.3
 
-For this build, start with the [0.7.2 retest](#072-retest). Earlier checkmarks record the build tested.
+The author accepted M7 after the 0.7.2 retest. The final category actions are listed below.
 
 Install the signed release over your existing Deft installation. Use a spare Android profile or emulator for the fresh-install and restore-interruption checks. Keep a separate copy of any backup you intend to keep.
 
@@ -85,8 +85,15 @@ The [provider and online serial research](m7-provider-and-serial-options.md) ans
 
 ## 0.7.2 retest
 
-- [ ] In Settings → Backup & export, save one file for each format. Check the name in Android’s picker, the extension and the actual first line. Only Reading Profile should be JSON. Repeat with Share and switch back to a previously chosen format.
-- [ ] Open Hardcover’s **Hardcover CSV** importer and upload Deft’s **Hardcover CSV**. Check a known ISBN and a title-only book. Compare the status, dates and any unmatched rows. Check StoryGraph’s own import using its documented Goodreads bulk-import option.
-- [ ] From an author’s book list, long-press a book, tap another, and export. Repeat from both category list and grid, including Select all, deselecting one book and Back. Verify the resulting file contains exactly the selected books.
-- [ ] Open matching from a book selection. Tap a book’s identity to inspect Book details and return. Select several items, remove them from the batch, then resume. Verify the books, confirmed editions and reading history remain in the library.
-- [ ] Put a PDF with a generic title such as Algorithm in a batch beside a known book. Check that usable editions can appear and an individual bad record or failed book allows other lookups to finish. Try a whole-device outage separately, then resume and review the queue.
+- [X] In Settings → Backup & export, save one file for each format. Check the name in Android’s picker, the extension and the actual first line. Only Reading Profile should be JSON. Repeat with Share and switch back to a previously chosen format.
+- [X] Open Hardcover’s **Hardcover CSV** importer and upload Deft’s **Hardcover CSV**. Check a known ISBN and a title-only book. Compare the status, dates and any unmatched rows. Check StoryGraph’s own import using its documented Goodreads bulk-import option.
+- [X] From an author’s book list, long-press a book, tap another, and export. Repeat from both category list and grid, including Select all, deselecting one book and Back. Verify the resulting file contains exactly the selected books.
+-- as you've already added the book selection for categories, add a remove from category bulk action for selected books in categories
+-- selection of multiple categories is already allowed for (add types, remove types, merge categories and delete categories actions), add export capability for all the books in selected categories straight from the categories tab by selecting categories themselves
+- [X] Open matching from a book selection. Tap a book’s identity to inspect Book details and return. Select several items, remove them from the batch, then resume. Verify the books, confirmed editions and reading history remain in the library.
+- [X] Put a PDF with a generic title such as Algorithm in a batch beside a known book. Check that usable editions can appear and an individual bad record or failed book allows other lookups to finish. Try a whole-device outage separately, then resume and review the queue.
+
+## 0.7.3 category actions
+
+- [ ] Select overlapping categories on the Categories tab and choose **export books**. Check that the preview counts each book once and omits unselected books.
+- [ ] In a category, select several books. Cancel removal and verify the selection survives. Confirm removal and check that the books keep their other memberships and their reading history.

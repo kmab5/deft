@@ -9,19 +9,18 @@ The full 1.0 roadmap includes:
 - **Tracker:** accurate reading time, sessions, streaks, goals, per-book/category/author stats, and a year in review.
 - **Portable:** optional edition matching, export to Goodreads/StoryGraph/Hardcover CSV, and local zip backups.
 
-Latest accepted version: **0.6.5**, build `v0.6.5-2` ([releases](https://github.com/kmab5/deft/releases)). M1–M6 are merged: EPUB reading/search, folder scanning, automatic reading sessions, states, ratings, favorites, categories with bulk actions, category creation from selected books, series and authors. Scanning other file formats does not yet mean Deft can open them. The signed APK is built and published by GitHub Actions using the persistent release key.
+Latest accepted version: **0.7.3**, build `v0.7.3-1` ([releases](https://github.com/kmab5/deft/releases)). M1–M7 are merged: EPUB reading/search, folder scanning, automatic reading sessions, states, ratings, favorites, categories with bulk actions, category creation from selected books, series and authors. Scanning other file formats does not yet mean Deft can open them. The signed APK is built and published by GitHub Actions using the persistent release key.
 
 M5 adds persistent EPUB highlights/notes in both reading modes, global and per-book Notes, selection actions and Markdown sharing. See [the M5 checklist](plans/m5-test-checklist.md).
 
 M6 adds reading statistics, goals, personal records, a shareable year in review and optional automatic reading. Stats shows individual days across seven scrollable weekday rows. Year in review offers a compact 100-cell recap. See the [M6 device checklist](plans/m6-test-checklist.md).
 
-M7 (0.7.2) is available for device review on its milestone branch. Use **match edition** on a book, **match selected** on a selection, or **match library** from the Books menu. Settings → **backup & export** provides CSV exports, the Deft Reading Profile and local ZIP backup. See the [M7 checklist](plans/m7-test-checklist.md).
+M7 adds edition matching, scoped exports and local backups. Use **match edition** on a book, **match selected** on a selection, or **match library** from the Books menu. Settings → **backup & export** provides CSV exports, the Deft Reading Profile and local ZIP backup. See the [M7 checklist](plans/m7-test-checklist.md).
 
 The remaining order is:
 
 | Milestone | Scope | Initial version |
 |---|---|---|
-| M7 | Edition matching, exports and local backup/restore | 0.7.0 |
 | M8 | PDF, CBZ and DjVu readers | 0.8.0 |
 | M9 | TXT, FB2 and MOBI/AZW/AZW3 conversion | 0.9.0 |
 | M10 | Final polish, accessibility, performance and signed GitHub release | 1.0.0 |
