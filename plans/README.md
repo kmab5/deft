@@ -1,6 +1,6 @@
 # Deft documentation index
 
-M1–M6 are complete. M7 data exchange is on its milestone branch for 0.7.1 device review. See the [implementation plan](2026-12-02-m7-data-exchange.md) and [M7 device checklist](m7-test-checklist.md). See the [M6 implementation plan](2026-11-30-m6-stats.md) and [accepted M6 checklist](m6-test-checklist.md).
+M1–M6 are complete. M7 data exchange is on its milestone branch for 0.7.2 device review. See the [implementation plan](2026-12-02-m7-data-exchange.md) and [M7 device checklist](m7-test-checklist.md). See the [M6 implementation plan](2026-11-30-m6-stats.md) and [accepted M6 checklist](m6-test-checklist.md).
 
 See the [0.4.5 implementation record](2026-11-25-m4-045-category-picker.md) and
 [M4 device checks](m4-test-checklist.md#045--create-categories-from-selected-books).

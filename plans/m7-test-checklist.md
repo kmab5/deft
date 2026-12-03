@@ -1,6 +1,6 @@
-# M7 device checklist · Deft 0.7.1
+# M7 device checklist · Deft 0.7.2
 
-For this build, start with the [0.7.1 retest](#071--review-fixes-to-retest). The marked items below record the 0.7.0 device review.
+For this build, start with the [0.7.2 retest](#072-retest). Earlier checkmarks record the build tested.
 
 Install the signed release over your existing Deft installation. Use a spare Android profile or emulator for the fresh-install and restore-interruption checks. Keep a separate copy of any backup you intend to keep.
 
@@ -56,11 +56,37 @@ Record the section, observed behavior, expected behavior and screenshot or recor
 
 ## 0.7.1 · Review fixes to retest
 
-- [ ] From Books → ⋮ → match library, try all books and then only unmatched books. Check the same choices from Settings → Matching. Opening either screen should stay offline until you start a lookup.
-- [ ] Check provider selection, policy links, counts and progress. In airplane mode try a new lookup and look for a standalone bottom notice. Reconnect, stop a bulk lookup, then resume.
-- [ ] Compare a long title and multiple candidates with the original thumbnail. Confirm a match and reopen Book details. Under Edition, compare the matched title, authors, year and available identifiers with the chosen result.
-- [ ] Apply the matched title, authors or cover. Restore the original metadata and check it after reopening the book. The edition link and reading history should remain.
-- [ ] Open export from Settings and from a selection. Check the available options for each format. Save with each privacy option separately and inspect which private fields appear in the file.
-- [ ] Choose **Hardcover CSV** in Deft and **StoryGraph** in Hardcover. Try one book whose ISBN you know it lists and one title-only fallback. Record the selected import format, books matched, and any row skipped. Recheck StoryGraph and, if available, Goodreads with **Goodreads CSV**.
-- [ ] Create a backup and start restore. Compare the progress screen, replacement summary, safety copy choice, and cancellation at normal and large text sizes.
-- [ ] Restore and reopen Deft. Choose Later in the folder prompt and reopen again to check the prompt stays dismissed. Reconnect one primary book folder and defer a second. Reopen Library settings, finish reconnecting, then rescan and verify that both files open with their existing history.
+- [X] From Books → ⋮ → match library, try all books and then only unmatched books. Check the same choices from Settings → Matching. Opening either screen should stay offline until you start a lookup.
+- [X] Check provider selection, policy links, counts and progress. In airplane mode try a new lookup and look for a standalone bottom notice. Reconnect, stop a bulk lookup, then resume.
+- [X] Compare a long title and multiple candidates with the original thumbnail. Confirm a match and reopen Book details. Under Edition, compare the matched title, authors, year and available identifiers with the chosen result.
+- [X] Apply the matched title, authors or cover. Restore the original metadata and check it after reopening the book. The edition link and reading history should remain.
+- [-] Open export from Settings and from a selection. Check the available options for each format. Save with each privacy option separately and inspect which private fields appear in the file.
+-- not much private details so couldnt test extensively, assume it passed
+- [\] Choose **Hardcover CSV** in Deft and **StoryGraph** in Hardcover. Try one book whose ISBN you know it lists and one title-only fallback. Record the selected import format, books matched, and any row skipped. Recheck StoryGraph and, if available, Goodreads with **Goodreads CSV**.
+-- all three forms of export (Reading Profile, Goodreads CSV and Hardcover CSV) export just the reading profile json. they dont export csvs.
+-- have a specific export type for Hardcover CSV (https://docs.google.com/spreadsheets/d/11QPn6KH3mgdFJRb3p4-tzJnKN8RYbdAIZ6yrpeph188/edit?usp=sharing and refer to the screenshot) and one for storygraph itself. Hardcover CSV errors on import saying that it is missing a required column: Status. A Hardcover csv must include at least three case-sensitive columns: Title, Author, Status.
+- [X] Create a backup and start restore. Compare the progress screen, replacement summary, safety copy choice, and cancellation at normal and large text sizes.
+- [X] Restore and reopen Deft. Choose Later in the folder prompt and reopen again to check the prompt stays dismissed. Reconnect one primary book folder and defer a second. Reopen Library settings, finish reconnecting, then rescan and verify that both files open with their existing history.
+
+
+- in the batch matching page, allow the removal of items from the selection along with bulk select actions.
+- allow opening the book page by tapping the book from matching page
+- in the matching, pdf files dont seem to be working. Error message says "OpenLibrary returned an unreadable response" (for example, on the Algorithm.pdf (i dont know exactly what pdf it is because i cant open the book page from the matching page)), and freezing/erroring on one book stops the lookup entirely, it should skip over it and try the next one instead of keeping the rest unchecked
+- allow exporting from selection from author or category page
+- tell me what is needed to include the google books api and hardcover api for the lookups. some sources i found, dont limit yourself to these, look up your own sources:
+-- https://developers.google.com/books/docs/overview
+-- https://developers.google.com/books/docs/v1/getting_started
+-- https://docs.hardcover.app/api/getting-started/
+-- https://docs.hardcover.app/api/oauth/
+-- https://hardcover.app/account/developer-apps
+- also tell me what we require if we were to implement online platforms support through parser? for example, the chrome/firefox extension, WebToEpub, has parsers for most of the famous online platform where it can extract the main content of the online serial, what would it take to integrate these things to our app while supporting reading stats, chapters update, author notes, any edits/updates to chapters fetched live, etc.?
+
+The [provider and online serial research](m7-provider-and-serial-options.md) answers the questions above.
+
+## 0.7.2 retest
+
+- [ ] In Settings → Backup & export, save one file for each format. Check the name in Android’s picker, the extension and the actual first line. Only Reading Profile should be JSON. Repeat with Share and switch back to a previously chosen format.
+- [ ] Open Hardcover’s **Hardcover CSV** importer and upload Deft’s **Hardcover CSV**. Check a known ISBN and a title-only book. Compare the status, dates and any unmatched rows. Check StoryGraph’s own import using its documented Goodreads bulk-import option.
+- [ ] From an author’s book list, long-press a book, tap another, and export. Repeat from both category list and grid, including Select all, deselecting one book and Back. Verify the resulting file contains exactly the selected books.
+- [ ] Open matching from a book selection. Tap a book’s identity to inspect Book details and return. Select several items, remove them from the batch, then resume. Verify the books, confirmed editions and reading history remain in the library.
+- [ ] Put a PDF with a generic title such as Algorithm in a batch beside a known book. Check that usable editions can appear and an individual bad record or failed book allows other lookups to finish. Try a whole-device outage separately, then resume and review the queue.
