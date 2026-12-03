@@ -34,7 +34,7 @@ internal class FixedPageCanvas(
     initial: FixedPosition,
     prefs: FixedPreferences,
 ) : View(context) {
-    private val images = FixedPageImages(source, ::invalidate)
+    private val images = FixedPageImages(source, changed = ::invalidate)
     private val tiles = FixedPageTiles(images)
     val camera =
         FixedViewport(

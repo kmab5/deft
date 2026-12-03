@@ -10,6 +10,7 @@ import kotlin.math.floor
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 private const val TILE_EDGE = 512
 private const val MAX_LOGICAL_AXIS = 1 shl 24
@@ -71,7 +72,10 @@ internal class FixedPageTiles(
     ) {
         // Powers of sqrt(2) keep tiles reusable through small pinch and layout changes.
         val longest = maxOf(full.width(), full.height())
-        val level = ceil(2 * log2((longest / TILE_EDGE).coerceAtLeast(1f))).toInt() + 1
+        // Leave room for partially clipped border tiles and sqrt(2) LOD rounding on large displays.
+        val viewportBytes = canvas.width.toDouble() * canvas.height * ARGB_BYTES
+        val density = sqrt(images.detailBudget / (2 * viewportBytes)).coerceAtMost(1.0)
+        val level = ceil(2 * log2((longest * density / TILE_EDGE).coerceAtLeast(1.0))).toInt() + 1
         val factor = TILE_EDGE * 2.0.pow((level - 1) / 2.0) / longest
         val w = (full.width() * factor).roundToInt().coerceIn(1, MAX_LOGICAL_AXIS)
         val h = (full.height() * factor).roundToInt().coerceIn(1, MAX_LOGICAL_AXIS)

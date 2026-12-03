@@ -65,6 +65,51 @@ class FixedPageImagesTest {
         }
     }
 
+    @Test fun panoramicPagesAndHighResolutionTilesSettleWithinTheViewportBudget() {
+        val renders = CopyOnWriteArrayList<Int>()
+        val source = object : PageSource {
+            override val pageCount = 512
+            override fun size(page: Int) = Size(16000, 2000)
+            override fun metadata() = ExtractedMetadata.EMPTY
+            override fun close() = Unit
+            override fun render(page: Int, target: Bitmap, region: RectF) {
+                renders.add(page)
+                target.eraseColor(Color.WHITE)
+            }
+        }
+        val deck = FixedPageImages(source, budgetBytes = 384 * 1024) {}
+        fun visible(firstPage: Int): LinkedHashMap<FixedTile, FixedRequest> {
+            val result = linkedMapOf<FixedTile, FixedRequest>()
+            repeat(24) { offset ->
+                val page = firstPage + offset
+                val preview = FixedTile(page, 0, 0, 0)
+                result[preview] = FixedRequest(preview, RectF(), 0, 0)
+                repeat(8) { column ->
+                    val tile = FixedTile(page, 3, column, 0)
+                    val part = RectF(column / 8f, 0f, (column + 1) / 8f, 1f)
+                    result[tile] = FixedRequest(tile, part, 128, 128)
+                }
+            }
+            return result
+        }
+        try {
+            val first = visible(0)
+            deck.request(first)
+            await { deck.tile(FixedTile(0, 3, 3, 0)) != null }
+            repeat(4) { deck.request(first) }
+            assertTrue((0 until 24).all { deck.preview(it) != null })
+            assertEquals(28, renders.size)
+            assertEquals(null, deck.tile(FixedTile(0, 3, 4, 0)))
+            // Scrolling down one panel preserves the overlapping 23 previews and replaces the four detail tiles.
+            deck.request(visible(1))
+            await { deck.tile(FixedTile(1, 3, 3, 0)) != null }
+            assertEquals(33, renders.size)
+            assertTrue((1..24).all { deck.preview(it) != null })
+        } finally {
+            deck.close()
+        }
+    }
+
     private fun await(condition: () -> Boolean) {
         val deadline = System.nanoTime() + 10_000_000_000L
         while (!condition() && System.nanoTime() < deadline) {
