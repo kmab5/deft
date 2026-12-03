@@ -63,7 +63,7 @@ internal fun FixedReaderViewer(
     onOverlayChanged: (Boolean) -> Unit = {},
 ) {
     val ui =
-        rememberSaveable(source, saver = FixedReaderUi.saver(initialPosition, initialPreferences, initialPin)) {
+        rememberSaveable(source, saver = FixedReaderUi.saver(initialPosition, initialPreferences)) {
             FixedReaderUi(initialPosition, initialPreferences, initialPin)
         }
     val interact = {

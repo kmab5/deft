@@ -3,6 +3,8 @@ package com.kmab.deft.feature.reader
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.util.Size
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,6 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.kmab.deft.core.designsystem.DeftTheme
 import com.kmab.deft.core.model.ExtractedMetadata
+import com.kmab.deft.core.model.FixedPosition
+import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.format.fixed.PageSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,6 +29,26 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class FixedSheetTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun restoringRetainsTheSelectedPinIncludingAnExplicitlyClearedSelection() {
+        val origin = FixedPosition()
+        val prefs = FixedPreferences(true, FixedFit.WIDTH)
+        val launch = FixedReaderEntry("Launch note", 0, false, .3f, .4f)
+        val selected = FixedReaderEntry("Later note", 2, false, .1f, .8f)
+        val restoration = StateRestorationTester(compose)
+        lateinit var ui: FixedReaderUi
+        restoration.setContent {
+            ui = rememberSaveable(saver = FixedReaderUi.saver(origin, prefs)) { FixedReaderUi(origin, prefs, launch) }
+        }
+        compose.runOnIdle { ui.go(selected) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.runOnIdle {
+            assertEquals(selected, ui.activePin)
+            ui.returnToLast()
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.runOnIdle { assertEquals(null, ui.activePin) }
+    }
 
     @Test fun goToOffersBothRepeatedLabelsAndExplicitPhysicalIndex() {
         var destination: Int? = null

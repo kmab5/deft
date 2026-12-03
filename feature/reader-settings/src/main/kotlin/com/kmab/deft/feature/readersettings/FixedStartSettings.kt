@@ -13,7 +13,10 @@ import com.kmab.deft.core.model.fixedStart
 import java.util.Locale
 
 @Composable
-internal fun FixedStartSettings(preferences: ReaderPreferences, update: PreferenceUpdate) {
+internal fun FixedStartSettings(
+    preferences: ReaderPreferences,
+    update: PreferenceUpdate,
+) {
     var format by rememberSaveable { mutableStateOf(BookFormat.PDF) }
     val selectedFormat = format
     val start = preferences.fixedStart(selectedFormat, false)

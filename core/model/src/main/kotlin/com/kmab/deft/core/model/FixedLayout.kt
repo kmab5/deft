@@ -18,9 +18,15 @@ data class FixedPosition(
 }
 
 /** Opening mode and fit applied only when a fixed-layout book first acquires its view settings. */
-data class FixedStart(val continuous: Boolean, val fit: FixedFit)
+data class FixedStart(
+    val continuous: Boolean,
+    val fit: FixedFit,
+)
 
-fun ReaderPreferences.fixedStart(format: BookFormat, comicRtl: Boolean): FixedPreferences {
+fun ReaderPreferences.fixedStart(
+    format: BookFormat,
+    comicRtl: Boolean,
+): FixedPreferences {
     val defaults = FixedPreferences.defaults(format, comicRtl)
     val choice = fixedDefaults[format] ?: return defaults
     return defaults.copy(continuous = choice.continuous, fit = choice.fit)

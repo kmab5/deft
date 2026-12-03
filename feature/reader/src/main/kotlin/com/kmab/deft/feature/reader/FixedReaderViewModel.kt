@@ -5,14 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.kmab.deft.core.database.entity.BookmarkEntity
 import com.kmab.deft.core.database.fixedPreferences
 import com.kmab.deft.core.datastore.ReaderSettingsRepository
-import com.kmab.deft.core.model.fixedStart
 import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedMotion
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
-import com.kmab.deft.core.model.ReadingPosition
 import com.kmab.deft.core.model.ReaderOpenChoice
+import com.kmab.deft.core.model.ReadingPosition
+import com.kmab.deft.core.model.fixedStart
 import com.kmab.deft.library.notes.HighlightDraft
 import com.kmab.deft.library.notes.NoteEntry
 import com.kmab.deft.library.notes.NoteFilter
@@ -85,8 +85,11 @@ internal class FixedReaderViewModel
             book = bookId
             pages = count
             tracking.navigation(count, true)
-            val prefs = fixedPreferences(details.readerPrefsJson) ?: settings.preferences.first()
-                .fixedStart(details.format, comicRtl).also { books.setFixedPreferences(bookId, it) }
+            val prefs =
+                fixedPreferences(details.readerPrefsJson) ?: settings.preferences
+                    .first()
+                    .fixedStart(details.format, comicRtl)
+                    .also { books.setFixedPreferences(bookId, it) }
             val initial =
                 sequenceOf(jump, details.currentLocator)
                     .mapNotNull(FixedLocator::position)
@@ -147,7 +150,11 @@ internal class FixedReaderViewModel
             }
         }
 
-        private fun trackMove(motion: FixedMotion, changedPage: Boolean, reading: ReadingPosition) {
+        private fun trackMove(
+            motion: FixedMotion,
+            changedPage: Boolean,
+            reading: ReadingPosition,
+        ) {
             val event =
                 when {
                     motion == FixedMotion.TURN && changedPage -> ReaderEvent.PageTurn(book, reading)

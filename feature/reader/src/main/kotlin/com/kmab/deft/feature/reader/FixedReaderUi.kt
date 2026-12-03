@@ -102,7 +102,6 @@ internal class FixedReaderUi(
         fun saver(
             initial: FixedPosition,
             prefs: FixedPreferences,
-            pin: FixedReaderEntry?,
         ) = Saver<FixedReaderUi, Bundle>(
             save = { state ->
                 Bundle().apply {
@@ -113,11 +112,12 @@ internal class FixedReaderUi(
                     putInt("page", state.notePage)
                     state.noteX?.let { putFloat("x", it) }
                     state.noteY?.let { putFloat("y", it) }
+                    state.activePin?.let { putBundle("selectedPin", it.toBundle()) }
                     putParcelableArrayList("history", ArrayList(state.history.map { it.toBundle() }))
                 }
             },
             restore = { bundle ->
-                FixedReaderUi(initial, prefs, pin).apply {
+                FixedReaderUi(initial, prefs, bundle.getBundle("selectedPin")?.toPin()).apply {
                     chrome = bundle.getBoolean("chrome")
                     sheet = bundle.getString("sheet")?.let(FixedSheet::valueOf)
                     picking = bundle.getBoolean("picking")
@@ -142,3 +142,20 @@ private fun FixedPosition.toBundle() =
     }
 
 private fun Bundle.toPosition() = FixedPosition(getInt("page"), getFloat("zoom"), getFloat("x"), getFloat("y"))
+
+private fun FixedReaderEntry.toBundle() =
+    Bundle().apply {
+        putString("title", title)
+        putInt("page", page)
+        putBoolean("bookmark", bookmark)
+        x?.let { putFloat("x", it) }
+        y?.let { putFloat("y", it) }
+    }
+
+private fun Bundle.toPin() = FixedReaderEntry(
+    getString("title").orEmpty(),
+    getInt("page"),
+    getBoolean("bookmark"),
+    getFloat("x").takeIf { containsKey("x") },
+    getFloat("y").takeIf { containsKey("y") },
+)
