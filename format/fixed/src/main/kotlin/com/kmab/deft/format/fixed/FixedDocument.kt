@@ -26,7 +26,9 @@ object FixedDocument {
         val directory = File(cache, "fixed-pages")
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot prepare the document cache.")
         if (initialized.add(directory)) {
-            directory.listFiles()?.filter { it.name.startsWith("deft-page-") && it.extension == "tmp" }?.forEach { it.delete() }
+            directory
+                .listFiles { file -> file.name.startsWith("deft-page-") && file.extension == "tmp" }
+                ?.forEach { it.delete() }
         }
         return directory
     }

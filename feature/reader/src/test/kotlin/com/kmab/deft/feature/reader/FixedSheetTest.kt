@@ -4,8 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import android.util.Size
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -13,9 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.kmab.deft.core.designsystem.DeftTheme
 import com.kmab.deft.core.model.ExtractedMetadata
+import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
-import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.format.fixed.PageSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,13 +57,13 @@ class FixedSheetTest {
                 override val pageCount = 12
 
                 override fun label(page: Int): String? =
-                when (page) {
-                    0 -> throw java.io.IOException("Unreadable page label")
-                    3, 7 -> "2"
-                    else -> null
-                }
+                    when (page) {
+                        0 -> throw java.io.IOException("Unreadable page label")
+                        3, 7 -> "2"
+                        else -> null
+                    }
 
-            override fun size(page: Int) = Size(2, 2)
+                override fun size(page: Int) = Size(2, 2)
 
                 override fun render(
                     page: Int,

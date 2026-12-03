@@ -26,28 +26,39 @@ class FixedPageImagesTest {
     @Test fun decoderKeepsDamagedPageAndRetriesItWithoutWalkingTheDocument() {
         val fail = AtomicBoolean(true)
         val renders = CopyOnWriteArrayList<Int>()
-        val source = object : PageSource {
-            override val pageCount = 512
-            override fun size(page: Int) = Size(24000, 36000)
-            override fun label(page: Int) = "p$page"
-            override fun metadata() = ExtractedMetadata.EMPTY
-            override fun close() = Unit
-            override fun render(page: Int, target: Bitmap, region: RectF) {
-                check(Looper.myLooper() != Looper.getMainLooper())
-                require(maxOf(target.width, target.height) <= 512)
-                renders.add(page)
-                if (page == 200 && fail.get()) throw IOException("Damaged page")
-                target.eraseColor(Color.WHITE)
+        val source =
+            object : PageSource {
+                override val pageCount = 512
+
+                override fun size(page: Int) = Size(24000, 36000)
+
+                override fun label(page: Int) = "p$page"
+
+                override fun metadata() = ExtractedMetadata.EMPTY
+
+                override fun close() = Unit
+
+                override fun render(
+                    page: Int,
+                    target: Bitmap,
+                    region: RectF,
+                ) {
+                    check(Looper.myLooper() != Looper.getMainLooper())
+                    require(maxOf(target.width, target.height) <= 512)
+                    renders.add(page)
+                    if (page == 200 && fail.get()) throw IOException("Damaged page")
+                    target.eraseColor(Color.WHITE)
+                }
             }
-        }
         val deck = FixedPageImages(source) {}
         try {
             val current = FixedTile(200, 0, 0, 0)
             val next = FixedTile(201, 0, 0, 0)
-            val visible = linkedMapOf(
-                current to FixedRequest(current, RectF(), 0, 0),
-                next to FixedRequest(next, RectF(), 0, 0),
-            )
+            val visible =
+                linkedMapOf(
+                    current to FixedRequest(current, RectF(), 0, 0),
+                    next to FixedRequest(next, RectF(), 0, 0),
+                )
             deck.request(visible)
             await { deck.preview(201) != null }
             assertTrue(deck.failed(200))
@@ -67,17 +78,27 @@ class FixedPageImagesTest {
 
     @Test fun panoramicPagesAndHighResolutionTilesSettleWithinTheViewportBudget() {
         val renders = CopyOnWriteArrayList<Int>()
-        val source = object : PageSource {
-            override val pageCount = 512
-            override fun size(page: Int) = Size(16000, 2000)
-            override fun metadata() = ExtractedMetadata.EMPTY
-            override fun close() = Unit
-            override fun render(page: Int, target: Bitmap, region: RectF) {
-                renders.add(page)
-                target.eraseColor(Color.WHITE)
+        val source =
+            object : PageSource {
+                override val pageCount = 512
+
+                override fun size(page: Int) = Size(16000, 2000)
+
+                override fun metadata() = ExtractedMetadata.EMPTY
+
+                override fun close() = Unit
+
+                override fun render(
+                    page: Int,
+                    target: Bitmap,
+                    region: RectF,
+                ) {
+                    renders.add(page)
+                    target.eraseColor(Color.WHITE)
+                }
             }
-        }
         val deck = FixedPageImages(source, budgetBytes = 384 * 1024) {}
+
         fun visible(firstPage: Int): LinkedHashMap<FixedTile, FixedRequest> {
             val result = linkedMapOf<FixedTile, FixedRequest>()
             repeat(24) { offset ->

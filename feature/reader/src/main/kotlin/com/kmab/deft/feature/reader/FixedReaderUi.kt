@@ -152,10 +152,11 @@ private fun FixedReaderEntry.toBundle() =
         y?.let { putFloat("y", it) }
     }
 
-private fun Bundle.toPin() = FixedReaderEntry(
-    getString("title").orEmpty(),
-    getInt("page"),
-    getBoolean("bookmark"),
-    getFloat("x").takeIf { containsKey("x") },
-    getFloat("y").takeIf { containsKey("y") },
-)
+private fun Bundle.toPin() =
+    FixedReaderEntry(
+        getString("title").orEmpty(),
+        getInt("page"),
+        getBoolean("bookmark"),
+        getFloat("x").takeIf { containsKey("x") },
+        getFloat("y").takeIf { containsKey("y") },
+    )

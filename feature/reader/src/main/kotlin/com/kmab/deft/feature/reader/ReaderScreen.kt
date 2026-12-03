@@ -567,12 +567,7 @@ internal fun ReaderChrome(
                         IconButton(onClick = onSearch) { Icon(ReaderIcons.Search, "Search this book") }
                     }
                     IconButton(onClick = onContents) { Icon(ReaderIcons.Contents, "Contents and bookmarks") }
-                    IconButton(onClick = onBookmark, enabled = state.rendered) {
-                        Icon(
-                            if (bookmarked) DeftActionIcons.Check else ReaderIcons.Bookmark,
-                            if (bookmarked) "Remove bookmark" else "Add bookmark",
-                        )
-                    }
+                    ReaderBookmarkButton(bookmarked, state.rendered, onBookmark)
                     IconButton(onClick = onSettings) { Icon(ReaderIcons.Settings, settingsLabel) }
                 }
             }
@@ -852,3 +847,17 @@ private fun Modifier.readerInsets(fullScreen: Boolean): Modifier =
     displayCutoutPadding().then(
         if (fullScreen) Modifier.padding(top = 8.dp) else Modifier.systemBarsPadding().padding(top = 12.dp),
     )
+
+@Composable
+private fun ReaderBookmarkButton(
+    bookmarked: Boolean,
+    enabled: Boolean,
+    onBookmark: () -> Unit,
+) {
+    IconButton(onClick = onBookmark, enabled = enabled) {
+        Icon(
+            if (bookmarked) DeftActionIcons.Check else ReaderIcons.Bookmark,
+            if (bookmarked) "Remove bookmark" else "Add bookmark",
+        )
+    }
+}

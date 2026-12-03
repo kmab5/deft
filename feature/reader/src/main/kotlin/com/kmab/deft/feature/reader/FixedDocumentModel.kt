@@ -56,7 +56,9 @@ internal class FixedDocumentModel
         val launchLocator: String? get() =
             if (handle.get<Boolean>("handledJump") == true) null else handle[ReaderLauncher.LOCATOR]
 
-        fun markJumpHandled() { handle["handledJump"] = true }
+        fun markJumpHandled() {
+            handle["handledJump"] = true
+        }
 
         init {
             open(null)
@@ -122,7 +124,6 @@ internal class FixedDocumentModel
             (state.value as? FixedOpen.Open)?.source?.releaseOffMain()
         }
     }
-
 
 // Native render and close serialize. Cleanup must outlive the Activity without blocking a Back gesture.
 private fun PageSource.releaseOffMain() {

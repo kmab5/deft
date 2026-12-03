@@ -147,19 +147,24 @@ internal class FixedPageImages(
     }
 
     private fun nextRequest(): FixedRequest? {
-        val thumbnail = requests.values.firstOrNull { request ->
-            val id = request.tile
-            if (id.level != 0 || id.page in failed) return@firstOrNull false
-            val image = preview(id.page)
-            image == null || image.bitmap.allocationByteCount > previewAllowance
-        }
+        val thumbnail =
+            requests.values.firstOrNull { request ->
+                val id = request.tile
+                if (id.level != 0 || id.page in failed) return@firstOrNull false
+                val image = preview(id.page)
+                image == null || image.bitmap.allocationByteCount > previewAllowance
+            }
         return thumbnail ?: requests.values.firstOrNull {
             val id = it.tile
             id.level != 0 && id.page !in failed && tile(id) == null
         }
     }
 
-    private fun accept(key: FixedTile, thumbnail: FixedPreview?, detail: Bitmap?) {
+    private fun accept(
+        key: FixedTile,
+        thumbnail: FixedPreview?,
+        detail: Bitmap?,
+    ) {
         if (key !in requests) return
         when {
             thumbnail != null -> {
@@ -173,10 +178,13 @@ internal class FixedPageImages(
             else -> failed.add(key.page)
         }
     }
-
 }
 
-private fun PageSource.loadPreview(page: Int, edge: Int, known: FixedDimensions?): FixedPreview {
+private fun PageSource.loadPreview(
+    page: Int,
+    edge: Int,
+    known: FixedDimensions?,
+): FixedPreview {
     val size = size(page)
     require(size.width > 0 && size.height > 0)
     val factor = edge.toDouble() / maxOf(size.width, size.height)
@@ -192,7 +200,12 @@ private fun PageSource.loadPreview(page: Int, edge: Int, known: FixedDimensions?
 }
 
 /** Keep the current visible working set resident before making room from neighboring pages. */
-private inline fun <K : Any, V : Any> LruCache<K, V>.putVisible(key: K, value: V, bytes: Int, visible: (K) -> Boolean) {
+private inline fun <K : Any, V : Any> LruCache<K, V>.putVisible(
+    key: K,
+    value: V,
+    bytes: Int,
+    visible: (K) -> Boolean,
+) {
     remove(key)
     if (size() + bytes > maxSize()) {
         for (candidate in snapshot().keys) {

@@ -152,7 +152,7 @@ internal class FixedReaderActivity : ComponentActivity() {
             AlertDialog(
                 onDismissRequest = ::finish,
                 title = { Text("Couldn’t start reading") },
-                text = { Text("Check that the book is still in your library and the device has space for reading history.") },
+                text = { Text("Check the book is in your library and your device has free space.") },
                 confirmButton = { TextButton(onClick = { attempt++ }) { Text("Retry") } },
                 dismissButton = { TextButton(onClick = ::finish) { Text("Back") } },
             )
@@ -223,9 +223,18 @@ internal class FixedReaderActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        volumeKeys.handle(event, volumeEnabled && !overlay) { turns.tryEmit(if (it) 1 else -1) } ||
-            super.dispatchKeyEvent(event)
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = handleVolume(event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = handleVolume(event) || super.onKeyUp(keyCode, event)
+
+    private fun handleVolume(event: KeyEvent): Boolean =
+        volumeKeys.handle(event, volumeEnabled && !overlay) { turns.tryEmit(if (it) 1 else -1) }
 
     private fun syncVisibility() =
         model.visible(foreground && !overlay && getSystemService(PowerManager::class.java).isInteractive)

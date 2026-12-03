@@ -42,7 +42,12 @@ internal fun notesMarkdown(
             } else if (entry.bookFormat.layout == LayoutKind.FIXED && entry.type == NoteType.NOTE) {
                 appendLine(entry.text.toMarkdownHeading())
                 appendLine()
-                appendLine(entry.note.orEmpty().markdownLines().joinToString("\n"))
+                appendLine(
+                    entry.note
+                        .orEmpty()
+                        .markdownLines()
+                        .joinToString("\n"),
+                )
             } else {
                 for (line in entry.text.markdownLines()) {
                     appendLine(if (line.isEmpty()) ">" else "> $line")

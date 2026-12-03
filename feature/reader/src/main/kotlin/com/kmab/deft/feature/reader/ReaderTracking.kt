@@ -174,11 +174,7 @@ internal class ReaderTracking(
     fun accept(event: ReaderEvent) =
         enqueue {
             if (event.bookId != bookId || gated) return@enqueue
-            if (event is ReaderEvent.Visibility) {
-                if (!event.visible) unmeasuredInterval = false
-                readerVisible = event.visible
-                if (!readerVisible) awaitingEndPrompt = false
-            }
+            updateVisibility(event)
             updateTrackingPosition(event)
             val writes =
                 when (event) {
@@ -227,6 +223,14 @@ internal class ReaderTracking(
         if (origin != null && arrival != null && origin.isDifferentPosition(arrival)) {
             tracker.position(arrival)
             awaitingJumpFrom = null
+        }
+    }
+
+    private fun updateVisibility(event: ReaderEvent) {
+        if (event is ReaderEvent.Visibility) {
+            if (!event.visible) unmeasuredInterval = false
+            readerVisible = event.visible
+            if (!readerVisible) awaitingEndPrompt = false
         }
     }
 
