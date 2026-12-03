@@ -37,7 +37,10 @@ internal fun copyPdfInput(
     }
 }
 
-private fun InputStream.copyWithinBudget(output: OutputStream, budget: Long) {
+private fun InputStream.copyWithinBudget(
+    output: OutputStream,
+    budget: Long,
+) {
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     var remaining = budget
     while (true) {
