@@ -33,12 +33,13 @@ internal class MembershipOperations(
 
     suspend fun remove(
         categoryId: Long,
-        bookId: Long,
+        bookIds: Set<Long>,
     ) {
         requireNotNull(dao.category(categoryId)) { "This category no longer exists." }
-        require(bookId in dao.bookIds()) { "This book is no longer in Deft." }
-        dao.deleteMember(categoryId, bookId)
-        dao.insertExclusions(listOf(CategoryAutoFillExclusionEntity(categoryId, bookId)))
+        val existingBooks = dao.bookIds().toHashSet()
+        require(existingBooks.containsAll(bookIds)) { "One of these books is no longer in Deft." }
+        bookIds.forEach { dao.deleteMember(categoryId, it) }
+        dao.insertExclusions(bookIds.map { CategoryAutoFillExclusionEntity(categoryId, it) })
     }
 
     suspend fun position(

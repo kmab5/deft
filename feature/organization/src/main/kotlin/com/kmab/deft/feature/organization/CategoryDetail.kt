@@ -48,7 +48,14 @@ internal fun CategoryDetail(
     var grid by rememberSaveable(details.id) { mutableStateOf(false) }
     val availableWidth = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
     val columns = if (availableWidth < MEMBER_GRID_MIN_WIDTH) 1 else 2
-    MemberBookSelection(details.id, category.books.map { it.book.book.id }.toSet(), onExport, openBook) { selection ->
+    var removing by rememberSaveable(details.id) { mutableStateOf(emptyList<Long>()) }
+    MemberBookSelection(
+        details.id,
+        category.books.map { it.book.book.id }.toSet(),
+        onExport,
+        openBook,
+        onRemove = { removing = it.toList() },
+    ) { selection ->
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 CategoryOverview(category) { action = it }
@@ -59,6 +66,9 @@ internal fun CategoryDetail(
             }
             categoryMemberItems(category, model, grid, columns, selection)
         }
+    }
+    ConfirmRemoveMembers(removing, { removing = emptyList() }) { ids ->
+        model.edit { removeMembers(details.id, ids) }
     }
     when (action) {
         "edit" -> CategoryEditor(category, snapshot.types, model, closeSheet)
@@ -87,6 +97,26 @@ internal fun CategoryDetail(
                 closeSheet,
             )
     }
+}
+
+@Composable
+private fun ConfirmRemoveMembers(
+    removing: List<Long>,
+    close: () -> Unit,
+    remove: (Set<Long>) -> Unit,
+) {
+    if (removing.isEmpty()) return
+    val label = if (removing.size == 1) "1 book" else "${removing.size} books"
+    DeftDialog(
+        "remove $label from this category?",
+        "Your library, reading history and other categories will be kept.",
+        "remove",
+        {
+            close()
+            remove(removing.toSet())
+        },
+        close,
+    )
 }
 
 @Composable

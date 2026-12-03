@@ -46,6 +46,7 @@ internal fun MemberBookSelection(
     bookIds: Set<Long>,
     onExport: (Set<Long>) -> Unit,
     onOpen: (Long) -> Unit,
+    onRemove: ((Set<Long>) -> Unit)? = null,
     content: @Composable (MemberBookActions) -> Unit,
 ) {
     var chosen by rememberSaveable(ownerId) { mutableStateOf(emptyList<Long>()) }
@@ -66,6 +67,11 @@ internal fun MemberBookSelection(
                 IconButton({ chosen = emptyList() }) { Icon(DeftActionIcons.Close, "clear selection") }
                 Text("${selected.size} selected", Modifier.weight(1f), style = DeftTypography.label)
                 IconButton({ chosen = bookIds.toList() }) { Icon(DeftActionIcons.Finished, "select all books") }
+                if (onRemove != null) {
+                    IconButton({ onRemove(selected) }, enabled = selected.isNotEmpty()) {
+                        Icon(DeftActionIcons.FolderMinus, "remove selected books from category", tint = colors.error)
+                    }
+                }
                 IconButton({ if (selected.isNotEmpty()) onExport(selected) }) {
                     Icon(DeftActionIcons.Share, "export selected books", tint = colors.accentText)
                 }

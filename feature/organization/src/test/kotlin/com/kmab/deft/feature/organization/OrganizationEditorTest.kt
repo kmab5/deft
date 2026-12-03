@@ -309,6 +309,9 @@ class OrganizationEditorTest {
         membership.performClick()
         assertEquals(book.book.id, opened)
         membership.performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithContentDescription("remove selected books from category").performClick()
+        compose.onNodeWithText("remove 1 book from this category?").assertIsDisplayed()
+        compose.onNodeWithText("cancel").performClick()
         compose.onNodeWithContentDescription("export selected books").performClick()
         assertEquals(setOf(book.book.id), exported)
     }

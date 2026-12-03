@@ -107,7 +107,12 @@ class OrganizationRepository(
     suspend fun removeMember(
         categoryId: Long,
         bookId: Long,
-    ) = transaction { members.remove(categoryId, bookId) }
+    ) = removeMembers(categoryId, setOf(bookId))
+
+    suspend fun removeMembers(
+        categoryId: Long,
+        bookIds: Set<Long>,
+    ) = transaction { members.remove(categoryId, bookIds) }
 
     suspend fun setPosition(
         categoryId: Long,
