@@ -31,12 +31,13 @@ fun NavGraphBuilder.organizationGraph(
     onScanDetails: () -> Unit = {
     },
     hasScanDetails: Boolean = false,
+    onExport: (Set<Long>) -> Unit = {},
 ) {
     val openSettings = { navController.navigate("settings") }
     val openBook: (Long) -> Unit = { navController.navigate("book/$it") }
     composable("categories") {
         OrganizationPage("categories", null, openSettings, onScanDetails.takeIf { hasScanDetails }) { state, model ->
-            CategoriesScreen(state, model) { navController.navigate("category/$it") }
+            CategoriesScreen(state, model, onExport) { navController.navigate("category/$it") }
         }
     }
     composable("authors") {
@@ -50,7 +51,7 @@ fun NavGraphBuilder.organizationGraph(
         OrganizationPage("category", close, null) { state, model ->
             val category = state.snapshot?.categories?.firstOrNull { it.category.id == id }
             if (category != null) {
-                CategoryDetail(category, requireNotNull(state.snapshot), model, close, openBook)
+                CategoryDetail(category, requireNotNull(state.snapshot), model, close, onExport, openBook)
             } else {
                 OrganizationUnavailable(state, "category")
             }
@@ -63,7 +64,7 @@ fun NavGraphBuilder.organizationGraph(
             val authors = state.snapshot?.authors.orEmpty()
             val author = authors.firstOrNull { it.author.id == id }
             if (author != null) {
-                AuthorDetail(author, authors, model, close, openBook)
+                AuthorDetail(author, authors, model, close, onExport, openBook)
             } else {
                 OrganizationUnavailable(state, "author")
             }

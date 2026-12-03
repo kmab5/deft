@@ -91,6 +91,7 @@ class ReaderMigrationTest {
             DatabaseMigrations.FROM_8_TO_9,
             DatabaseMigrations.FROM_9_TO_10,
             DatabaseMigrations.FROM_10_TO_11,
+            DatabaseMigrations.FROM_11_TO_12,
         ).build()
 
     private fun createVersionThree(

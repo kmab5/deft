@@ -1,16 +1,24 @@
 package com.kmab.deft.feature.library
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +48,8 @@ internal fun BooksSelectionBar(
     onClear: () -> Unit,
     onAll: () -> Unit,
     onAdd: () -> Unit,
+    onMatch: () -> Unit,
+    onExport: () -> Unit,
 ) {
     val c = LocalDeftColors.current
     Row(
@@ -61,6 +71,34 @@ internal fun BooksSelectionBar(
             overflow = TextOverflow.Ellipsis,
         )
         IconButton(onAll) { Icon(DeftActionIcons.Finished, "select all", tint = c.accentText) }
+        Box {
+            var open by remember { mutableStateOf(false) }
+            IconButton({ open = true }) { Icon(DeftActionIcons.More, "more selection actions", tint = c.muted) }
+            DropdownMenu(
+                open,
+                { open = false },
+                shape = DeftShapes.card,
+                containerColor = c.surface,
+                border = BorderStroke(1.dp, c.line),
+            ) {
+                DropdownMenuItem(
+                    text = { Text("match selected") },
+                    leadingIcon = { Icon(DeftActionIcons.Match, null) },
+                    onClick = {
+                        open = false
+                        onMatch()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("export selected") },
+                    leadingIcon = { Icon(DeftActionIcons.Share, null) },
+                    onClick = {
+                        open = false
+                        onExport()
+                    },
+                )
+            }
+        }
         DeftButton(
             "add",
             onAdd,

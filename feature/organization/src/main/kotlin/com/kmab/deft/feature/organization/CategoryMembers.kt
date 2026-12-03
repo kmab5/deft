@@ -1,6 +1,5 @@
 package com.kmab.deft.feature.organization
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.DeftButton
 import com.kmab.deft.core.designsystem.DeftDialog
 import com.kmab.deft.core.designsystem.DeftTypography
+import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.model.CategoryOrder
 import com.kmab.deft.library.organization.CategoryBook
 import com.kmab.deft.library.organization.CategorySummary
@@ -35,27 +36,35 @@ internal fun CategoryMemberRow(
     category: CategorySummary,
     member: CategoryBook,
     model: OrganizationViewModel,
-    open: () -> Unit,
+    selection: MemberBookActions,
     modifier: Modifier = Modifier,
 ) {
     val book = member.book.book
-    OrganizationPanel(modifier) {
+    OrganizationPanel(modifier, selected = book.id in selection.selectedIds) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OrganizationBookCover(book, Modifier.size(44.dp, 64.dp).clickable(onClick = open))
-            Box(Modifier.weight(1f)) {
-                val prefix = if (category.isSeries) "#${positionLabel(member.membership.position)} · " else ""
-                val status =
-                    if (book.missing) {
-                        " · file missing"
-                    } else if (book.drmProtected) {
-                        " · protected"
-                    } else {
-                        ""
-                    }
-                val review = if (member.membership.suggested) " · suggested" else ""
-                OrganizationRow(book.displayTitle(), prefix + book.displayAuthors() + status + review, onClick = open)
+            Row(
+                Modifier.weight(1f).then(selection.target(book.id)),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OrganizationBookCover(book, Modifier.size(44.dp, 64.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val prefix = if (category.isSeries) "#${positionLabel(member.membership.position)} · " else ""
+                    val status =
+                        if (book.missing) {
+                            " · file missing"
+                        } else if (book.drmProtected) {
+                            " · protected"
+                        } else {
+                            ""
+                        }
+                    val review = if (member.membership.suggested) " · suggested" else ""
+                    Text(book.displayTitle(), style = DeftTypography.title)
+                    Text(prefix + book.displayAuthors() + status + review, style = DeftTypography.mono)
+                }
+                if (book.id in selection.selectedIds) Icon(DeftActionIcons.Check, null)
             }
-            CategoryMemberActions(category, member, model, showPosition = false)
+            if (selection.selectedIds.isEmpty()) CategoryMemberActions(category, member, model, showPosition = false)
         }
     }
 }

@@ -8,8 +8,11 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.View
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -47,6 +50,15 @@ class ReaderActivity : FragmentActivity() {
                 }
             }
         }
+
+    override fun onCreateView(
+        parent: View?,
+        name: String,
+        context: Context,
+        attrs: AttributeSet,
+    ): View? =
+        inflateOfflinePage(LayoutInflater.from(context), name, attrs)
+            ?: super.onCreateView(parent, name, context, attrs)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Readium fragments require a live publication in their constructor. Rebuild that fragment

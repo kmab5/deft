@@ -1,6 +1,7 @@
 package com.kmab.deft.library.scanner
 
 import android.net.Uri
+import androidx.room.withTransaction
 import com.kmab.deft.core.common.TimeSource
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.ExcludedFolderEntity
@@ -27,37 +28,43 @@ class LibraryFolderRepository
 
         fun exclusions(treeUri: String) = dao.observeExclusions(treeUri)
 
-        suspend fun add(treeUri: Uri) =
-            withContext(Dispatchers.IO) {
-                coordination.mutex.withLock {
-                    val root = treeUri.toString()
-                    for (selected in dao.getAll()) {
-                        require(root != selected.treeUri) {
-                            "${selected.displayName} is already selected. Its subfolders are included automatically."
-                        }
-                        require(!tree.isChild(selected.treeUri, root)) {
-                            "This folder is already included inside ${selected.displayName}. " +
-                                "Manage its excluded subfolders below."
-                        }
-                        require(!tree.isChild(root, selected.treeUri)) {
-                            "This parent folder contains the selected folder ${selected.displayName}. " +
-                                "Remove ${selected.displayName} and any other selected subfolders from Deft, " +
-                                "then add the parent folder again. Files and reading history stay safe. " +
-                                "Set up any subfolder exclusions again on the parent."
-                        }
+        suspend fun add(
+            treeUri: Uri,
+            restoredExclusions: List<ExcludedFolderEntity> = emptyList(),
+        ) = withContext(Dispatchers.IO) {
+            coordination.mutex.withLock {
+                val root = treeUri.toString()
+                for (selected in dao.getAll()) {
+                    require(root != selected.treeUri) {
+                        "${selected.displayName} is already selected. Its subfolders are included automatically."
                     }
-                    val existingGrant = access.hasRead(treeUri)
-                    var inserted = false
-                    try {
-                        access.takeRead(treeUri)
-                        dao.insert(LibraryFolderEntity(root, access.displayName(treeUri), time.now()))
-                        inserted = true
-                    } finally {
-                        if (!inserted && !existingGrant) access.releaseRead(treeUri)
+                    require(!tree.isChild(selected.treeUri, root)) {
+                        "This folder is already included inside ${selected.displayName}. " +
+                            "Manage its excluded subfolders below."
                     }
-                    scheduler.scanNow()
+                    require(!tree.isChild(root, selected.treeUri)) {
+                        "This parent folder contains the selected folder ${selected.displayName}. " +
+                            "Remove ${selected.displayName} and any other selected subfolders from Deft, " +
+                            "then add the parent folder again. Files and reading history stay safe. " +
+                            "Set up any subfolder exclusions again on the parent."
+                    }
                 }
+                val existingGrant = access.hasRead(treeUri)
+                var inserted = false
+                try {
+                    access.takeRead(treeUri)
+                    val folder = LibraryFolderEntity(root, access.displayName(treeUri), time.now())
+                    db.withTransaction {
+                        dao.insert(folder)
+                        restoredExclusions.forEach { dao.addExclusion(it) }
+                    }
+                    inserted = true
+                } finally {
+                    if (!inserted && !existingGrant) access.releaseRead(treeUri)
+                }
+                scheduler.scanNow()
             }
+        }
 
         suspend fun remove(treeUri: String) =
             withContext(Dispatchers.IO) {

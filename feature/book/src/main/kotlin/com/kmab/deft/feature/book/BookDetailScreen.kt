@@ -53,6 +53,7 @@ fun BookDetailScreen(
     notes: (@Composable (Modifier) -> Unit)? = null,
     personalRecord: List<String> = emptyList(),
     clearRecord: () -> Unit = {},
+    onMatch: () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     val notices = LocalDeftNoticeState.current
@@ -76,6 +77,14 @@ fun BookDetailScreen(
                         tonalElevation = 0.dp,
                         border = BorderStroke(1.dp, colors.line),
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("match edition") },
+                            leadingIcon = { Icon(DeftActionIcons.Match, null) },
+                            onClick = {
+                                menu = false
+                                onMatch()
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(if (state.details.book.ignored) "un-ignore" else "ignore") },
                             leadingIcon = { Icon(DeftActionIcons.FolderMinus, null) },

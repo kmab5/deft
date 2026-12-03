@@ -74,6 +74,7 @@ internal fun AuthorDetail(
     authors: List<AuthorSummary>,
     model: OrganizationViewModel,
     close: () -> Unit,
+    onExport: (Set<Long>) -> Unit = {},
     openBook: (Long) -> Unit,
 ) {
     var action by rememberSaveable(author.author.id) { mutableStateOf<String?>(null) }
@@ -81,24 +82,32 @@ internal fun AuthorDetail(
     var sort by rememberSaveable(author.author.id) { mutableStateOf("title") }
     var reverse by rememberSaveable(author.author.id) { mutableStateOf(false) }
     val byState = sortOrganizationBooks(author.books, sort, reverse).groupBy { it.state }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            OrganizationPanel {
-                Text(author.author.name, style = DeftTypography.headline)
-                OrganizationProgress(author.stats)
-                OrganizationReadingMetrics(author.stats)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DeftButton("rename", { action = "rename" }, style = DeftButtonStyle.Secondary)
-                    DeftButton("merge author", { action = "merge" }, style = DeftButtonStyle.Text)
+    MemberBookSelection(author.author.id, author.books.map { it.book.id }.toSet(), onExport, openBook) { selection ->
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                OrganizationPanel {
+                    Text(author.author.name, style = DeftTypography.headline)
+                    OrganizationProgress(author.stats)
+                    OrganizationReadingMetrics(author.stats)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DeftButton("rename", { action = "rename" }, style = DeftButtonStyle.Secondary)
+                        DeftButton("merge author", { action = "merge" }, style = DeftButtonStyle.Text)
+                    }
                 }
             }
-        }
-        item { BrowseSort(sort, reverse, organizationBookSortOptions, { sort = it }, { reverse = !reverse }) }
-        BookState.entries.forEach { state ->
-            val books = byState[state].orEmpty()
-            if (books.isNotEmpty()) {
-                item { Text(state.readingLabel(), style = DeftTypography.title, color = LocalDeftColors.current.muted) }
-                item { AuthorBooks(books, openBook) }
+            item { BrowseSort(sort, reverse, organizationBookSortOptions, { sort = it }, { reverse = !reverse }) }
+            BookState.entries.forEach { state ->
+                val books = byState[state].orEmpty()
+                if (books.isNotEmpty()) {
+                    item {
+                        Text(
+                            state.readingLabel(),
+                            style = DeftTypography.title,
+                            color = LocalDeftColors.current.muted,
+                        )
+                    }
+                    item { AuthorBooks(books, selection) }
+                }
             }
         }
     }
@@ -111,11 +120,11 @@ internal fun AuthorDetail(
 @Composable
 private fun AuthorBooks(
     books: List<OrganizedBook>,
-    openBook: (Long) -> Unit,
+    selection: MemberBookActions,
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(books, key = { it.book.id }) { entry ->
-            OrganizationBookTile(entry, Modifier.width(156.dp), { openBook(entry.book.id) }) {
+            OrganizationBookTile(entry, Modifier.width(156.dp), selection) {
                 Text(timeLabel(entry.activeSeconds), style = DeftTypography.mono)
             }
         }

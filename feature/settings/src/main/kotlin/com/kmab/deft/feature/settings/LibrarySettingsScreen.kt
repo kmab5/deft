@@ -56,6 +56,7 @@ fun LibrarySettingsScreen(
     viewModel: LibrarySettingsViewModel = hiltViewModel(),
     onScanDetails: () -> Unit = {},
     onIgnoredBooks: () -> Unit = {},
+    restoreFolders: @Composable () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     val folders by viewModel.folders.folders.collectAsState(emptyList())
@@ -95,6 +96,7 @@ fun LibrarySettingsScreen(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            restoreFolders()
             LibraryScanPanel(scan, viewModel::scanNow, onScanDetails)
             LibraryFolders(
                 folders,

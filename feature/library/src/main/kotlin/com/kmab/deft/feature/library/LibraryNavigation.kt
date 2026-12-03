@@ -14,6 +14,8 @@ fun NavGraphBuilder.libraryGraph(
     navController: NavController,
     onScanDetails: () -> Unit = {},
     onRead: (Long) -> Unit = {},
+    onMatch: (Set<Long>) -> Unit = {},
+    onExport: (Set<Long>) -> Unit = {},
 ) {
     composable("books") {
         val viewModel: BooksViewModel = hiltViewModel()
@@ -46,6 +48,8 @@ fun NavGraphBuilder.libraryGraph(
                 onStateFilter = viewModel::setStateFilter,
                 onFavoritesOnly = viewModel::setFavoritesOnly,
                 onMinimumRating = viewModel::setMinimumRating,
+                onMatch = onMatch,
+                onExport = onExport,
                 onAddToCategory = addToCategory,
                 selectionResetKey = additions,
                 streakBadge = { BooksStreakBadge() },

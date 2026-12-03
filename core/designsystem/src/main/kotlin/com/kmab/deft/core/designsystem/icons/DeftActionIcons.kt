@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -50,6 +52,8 @@ import androidx.compose.material.icons.outlined.WarningAmber
 
 /** Established Material outlined vectors; directional actions mirror in RTL layouts. */
 object DeftActionIcons {
+    val Match get() = Icons.Outlined.ManageSearch
+    val Backup get() = Icons.Outlined.Backup
     val Compact get() = Icons.Outlined.FullscreenExit
     val Expand get() = Icons.Outlined.Fullscreen
     val Source get() = Icons.Outlined.Code

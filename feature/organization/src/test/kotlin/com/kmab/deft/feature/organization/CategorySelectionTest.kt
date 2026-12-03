@@ -26,8 +26,10 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.datastore.LibrarySettingsRepository
 import com.kmab.deft.core.designsystem.DeftTheme
+import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.library.organization.OrganizationRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +56,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w393dp-h852dp-mdpi")
@@ -80,6 +83,7 @@ class CategorySelectionTest {
     private var alpha = 0L
     private var beta = 0L
     private var gamma = 0L
+    private var exported = emptySet<Long>()
     private var opened: Long? = null
 
     @Before fun setup() {
@@ -119,7 +123,12 @@ class CategorySelectionTest {
             val state = model.state.collectAsState().value
             if (rendered.value) {
                 DeftTheme(darkTheme = dark) {
-                    OrganizationRenderSurface { CategoriesScreen(state, model) { opened = it } }
+                    OrganizationRenderSurface {
+                        CategoriesScreen(state, model, onExport = { exported = it }) {
+                            opened =
+                                it
+                        }
+                    }
                 }
             }
         }
@@ -173,6 +182,35 @@ class CategorySelectionTest {
         compose.onAllNodesWithTag("category_$alpha")[0].performSemanticsAction(SemanticsActions.OnLongClick) { it() }
         compose.onNodeWithContentDescription("select all").performClick()
         compose.onNodeWithContentDescription("3 selected").assertIsDisplayed()
+    }
+
+    @Test fun exportFromMultipleCategoriesIncludesEachSelectedBookOnce() {
+        val ids =
+            runBlocking {
+                val books =
+                    listOf("Shared", "Beta only", "Gamma only").map { title ->
+                        database.bookDao().insert(
+                            BookEntity(
+                                contentHash = title,
+                                format = BookFormat.EPUB,
+                                title = title,
+                                sortTitle = title,
+                                addedAt = Instant.EPOCH,
+                            ),
+                        )
+                    }
+                repository.addBooks(alpha, setOf(books[0]))
+                repository.addBooks(beta, books.take(2).toSet())
+                repository.addBooks(gamma, setOf(books[2]))
+                books
+            }
+        show()
+        selectAlpha()
+        compose.onNodeWithText("Beta").performClick()
+        compose.onNodeWithContentDescription("category selection actions").performClick()
+        compose.onNodeWithText("export books").performClick()
+        assertEquals(ids.take(2).toSet(), exported)
+        compose.onNodeWithContentDescription("2 selected").assertIsDisplayed()
     }
 
     @Test fun deleteCanBeCancelledThenRemovesOnlySelectedCategories() {

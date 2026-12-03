@@ -56,8 +56,8 @@ if not actual or actual.group(1) != expected:
     raise SystemExit("APK certificate differs from the configured persistent signing identity.")
 aapt = tools[-1] / ("aapt.exe" if os.name == "nt" else "aapt")
 manifest = subprocess.run([str(aapt), "dump", "badging", str(apk)], capture_output=True, text=True, check=True).stdout
-if "android.permission.INTERNET" in manifest:
-    raise SystemExit("Release APK unexpectedly requests INTERNET.")
+if "android.permission.INTERNET" not in manifest:
+    raise SystemExit("Release APK lacks the permission for explicit Open Library matching.")
 version = re.search(r"deft.version=(\d+)\.(\d+)\.(\d+)-(\d+)", (root / "gradle.properties").read_text())
 a, b, c, d = map(int, version.groups())
 code = a * 1000000 + b * 10000 + c * 100 + d
@@ -70,4 +70,4 @@ if not ci_only:
     if previous.exists() and code < int(previous.read_text().strip()):
         raise SystemExit("Release versionCode decreased; update deft.version before handover.")
     previous.write_text(str(code), encoding="ascii")
-print("Release verified: configured certificate, application identity/version, no INTERNET, R8 mapping present.")
+print("Release verified: configured certificate, application identity/version, matching permission, R8 mapping present.")

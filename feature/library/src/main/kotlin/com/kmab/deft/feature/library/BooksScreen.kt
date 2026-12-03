@@ -85,6 +85,8 @@ fun BooksScreen(
     onFavoritesOnly: (Boolean) -> Unit = {},
     onMinimumRating: (Double?) -> Unit = {},
     onAddToCategory: (Set<Long>) -> Unit = {},
+    onMatch: (Set<Long>) -> Unit = {},
+    onExport: (Set<Long>) -> Unit = {},
     selectionResetKey: Int = 0,
     streakBadge: @Composable () -> Unit = {},
 ) {
@@ -146,7 +148,11 @@ fun BooksScreen(
             }) {
                 Icon(DeftIcons.Search, "search books", tint = if (searching) c.accentText else c.muted)
             }
-            DeftScreenMenu(onSettings, onScanDetails.takeIf { state.scanReport != null || state.hasScanDetails })
+            DeftScreenMenu(
+                onSettings,
+                onScanDetails.takeIf { state.scanReport != null || state.hasScanDetails },
+                onMatchLibrary = { onMatch(emptySet()) },
+            )
         }
         AnimatedVisibility(searching) {
             Column {
@@ -165,9 +171,14 @@ fun BooksScreen(
                 "display"
         })
         AnimatedVisibility(selected.isNotEmpty()) {
-            BooksSelectionBar(selected.size, { selected = emptyList() }, { selected = visibleIds.toList() }) {
-                onAddToCategory(selected.toSet())
-            }
+            BooksSelectionBar(
+                selected.size,
+                onClear = { selected = emptyList() },
+                onAll = { selected = visibleIds.toList() },
+                onAdd = { onAddToCategory(selected.toSet()) },
+                onMatch = { onMatch(selected.toSet()) },
+                onExport = { onExport(selected.toSet()) },
+            )
         }
         AnimatedVisibility(
             visible = state.isScanning,

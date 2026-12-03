@@ -118,7 +118,8 @@ internal fun AboutContent(
             Text("privacy", style = DeftTypography.title)
             Text(
                 "Deft works offline and needs no account. It stores your library and reading activity on this " +
-                    "device and includes no analytics.",
+                    "device. When you request edition matching, Deft sends an ISBN or title and first author " +
+                    "to Open Library. Cover downloads also contact Open Library.",
                 style = DeftTypography.body,
                 color = colors.muted,
             )

@@ -118,6 +118,44 @@ class OrganizationRepositoryTest {
             )
         }
 
+    @Test fun bulkRemovalPreservesOtherMembershipsBooksAndSeriesExclusions() =
+        runBlocking {
+            val first = book("one", "Series", 1.0, 4.5)
+            val second = book("two", "Series", 2.0)
+            val third = book("three", "Series", 3.0)
+            val selected = setOf(first, second)
+            repo.autoFill()
+            val series =
+                repo
+                    .get()
+                    .categories
+                    .single()
+                    .category.id
+            val other = repo.createCategoryWithBooks(name = "Favorites", bookIds = selected)
+            val failed = runCatching { repo.removeMembers(series, selected + Long.MAX_VALUE) }
+            assertTrue(failed.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(3, db.organizationDao().members(series).size)
+            repo.removeMembers(series, selected)
+            repo.autoFill()
+            assertEquals(
+                setOf(third),
+                db
+                    .organizationDao()
+                    .members(series)
+                    .map { it.bookId }
+                    .toSet(),
+            )
+            assertEquals(
+                selected,
+                db
+                    .organizationDao()
+                    .members(other)
+                    .map { it.bookId }
+                    .toSet(),
+            )
+            assertEquals(4.5, db.bookDao().getById(first)!!.rating!!, 0.0)
+        }
+
     private suspend fun book(
         title: String,
         series: String? = null,

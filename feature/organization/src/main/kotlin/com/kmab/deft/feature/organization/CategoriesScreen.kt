@@ -49,6 +49,7 @@ import com.kmab.deft.library.organization.CategorySummary
 internal fun CategoriesScreen(
     state: OrganizationUiState,
     model: OrganizationViewModel,
+    onExport: (Set<Long>) -> Unit = {},
     open: (Long) -> Unit,
 ) {
     val snapshot =
@@ -85,7 +86,21 @@ internal fun CategoriesScreen(
     }
     Column {
         AnimatedVisibility(selected.isNotEmpty()) {
-            CategorySelectionBar(selected.size, busy, { selected = emptyList() }, { selected = visibleIds.toList() }) {
+            val chosen = selected.toSet()
+            val bookIds =
+                categories
+                    .asSequence()
+                    .filter { it.category.id in chosen }
+                    .flatMap { it.books.asSequence() }
+                    .map { it.book.book.id }
+                    .toSet()
+            CategorySelectionBar(
+                selected.size,
+                busy,
+                { selected = emptyList() },
+                { selected = visibleIds.toList() },
+                export = if (bookIds.isEmpty()) null else ({ onExport(bookIds) }),
+            ) {
                 actionIds = selected.toList()
                 action = it
             }

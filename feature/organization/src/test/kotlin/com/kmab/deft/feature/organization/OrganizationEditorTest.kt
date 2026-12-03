@@ -289,12 +289,13 @@ class OrganizationEditorTest {
         val category = CategorySummary(record, listOf(series), listOf(member), OrganizationStats(total = 1))
         val snapshot = OrganizationSnapshot(categories = listOf(category), types = listOf(series), books = listOf(book))
         var opened = 0L
+        var exported = emptySet<Long>()
         compose.setContent {
             DeftTheme(darkTheme = false) {
                 OrganizationRenderSurface {
                     Column {
                         DeftTopBar("category")
-                        CategoryDetail(category, snapshot, model, {}) { opened = it }
+                        CategoryDetail(category, snapshot, model, {}, onExport = { exported = it }) { opened = it }
                     }
                 }
             }
@@ -307,6 +308,12 @@ class OrganizationEditorTest {
         captureDetail("042-category-detail-paper")
         membership.performClick()
         assertEquals(book.book.id, opened)
+        membership.performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithContentDescription("remove selected books from category").performClick()
+        compose.onNodeWithText("remove 1 book from this category?").assertIsDisplayed()
+        compose.onNodeWithText("cancel").performClick()
+        compose.onNodeWithContentDescription("export selected books").performClick()
+        assertEquals(setOf(book.book.id), exported)
     }
 
     @Test
@@ -326,12 +333,13 @@ class OrganizationEditorTest {
                 stats,
             )
         var opened = 0L
+        var exported = emptySet<Long>()
         compose.setContent {
             DeftTheme(darkTheme = true) {
                 OrganizationRenderSurface {
                     Column {
                         DeftTopBar("author")
-                        AuthorDetail(author, listOf(author), model, {}) { opened = it }
+                        AuthorDetail(author, listOf(author), model, {}, onExport = { exported = it }) { opened = it }
                     }
                 }
             }
@@ -341,6 +349,9 @@ class OrganizationEditorTest {
         captureDetail("author-detail-ink")
         compose.onNodeWithText(book.book.title).performClick()
         assertEquals(book.book.id, opened)
+        compose.onNodeWithText(book.book.title).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithContentDescription("export selected books").performClick()
+        assertEquals(setOf(book.book.id), exported)
     }
 
     @Test fun addBooksConfirmationStaysVisibleAfterScrollingAndFiltering() {

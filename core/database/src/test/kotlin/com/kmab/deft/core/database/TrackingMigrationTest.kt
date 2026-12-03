@@ -40,6 +40,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_8_TO_9,
                         DatabaseMigrations.FROM_9_TO_10,
                         DatabaseMigrations.FROM_10_TO_11,
+                        DatabaseMigrations.FROM_11_TO_12,
                     ).build()
             try {
                 val book = db.bookDao().getById(1)!!
@@ -95,6 +96,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_8_TO_9,
                         DatabaseMigrations.FROM_9_TO_10,
                         DatabaseMigrations.FROM_10_TO_11,
+                        DatabaseMigrations.FROM_11_TO_12,
                     ).build()
             try {
                 val sessions = db.trackingDao().getSessions(1)
@@ -138,8 +140,11 @@ class TrackingMigrationTest {
             val db =
                 Room
                     .databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(DatabaseMigrations.FROM_9_TO_10, DatabaseMigrations.FROM_10_TO_11)
-                    .build()
+                    .addMigrations(
+                        DatabaseMigrations.FROM_9_TO_10,
+                        DatabaseMigrations.FROM_10_TO_11,
+                        DatabaseMigrations.FROM_11_TO_12,
+                    ).build()
             try {
                 val reads = db.trackingDao().getReadThroughs(1).associateBy { it.id }
                 assertEquals(-14400, reads.getValue(1).endZoneOffsetSeconds)
@@ -168,7 +173,7 @@ class TrackingMigrationTest {
             val db =
                 Room
                     .databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(DatabaseMigrations.FROM_10_TO_11)
+                    .addMigrations(DatabaseMigrations.FROM_10_TO_11, DatabaseMigrations.FROM_11_TO_12)
                     .build()
             try {
                 val session = db.trackingDao().getSessions(1).single()
@@ -180,6 +185,27 @@ class TrackingMigrationTest {
                 db.close()
                 context.deleteDatabase(name)
             }
+        }
+
+    @Test fun versionElevenGetsEmptyEditionMatchesAndPreservesLocalBook() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val name = "matching-migration.db"
+            context.deleteDatabase(name)
+            createDatabase(context, name, 11)
+
+            val db = DatabaseModule.open(context, name)
+            try {
+                assertEquals("Kept", db.bookDao().getById(1)?.title)
+                db.openHelper.readableDatabase.query("SELECT count(*) FROM edition_matches").use {
+                    it.moveToFirst()
+                    assertEquals(0, it.getInt(0))
+                }
+            } finally {
+                db.close()
+            }
+            context.deleteDatabase(name)
+            Unit
         }
 
     private fun createDatabase(

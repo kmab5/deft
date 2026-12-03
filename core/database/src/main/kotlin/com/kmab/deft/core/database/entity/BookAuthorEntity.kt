@@ -6,7 +6,7 @@ import androidx.room.Index
 
 @Entity(
     tableName = "book_authors",
-    primaryKeys = ["bookId", "authorId"],
+    primaryKeys = ["bookId", "authorId", "overridden"],
     foreignKeys = [
         ForeignKey(
             entity = BookEntity::class,

@@ -278,9 +278,40 @@ private fun BookEdition(details: BookDetails) {
             "language" to book.language,
             "isbn" to (book.isbn13 ?: book.isbn10),
         ).filter { !it.second.isNullOrBlank() }
+    EditionFields("edition", DeftActionIcons.Info, fields)
+    details.matchedEdition?.let { match ->
+        val authors =
+            remember(match.canonicalAuthors) {
+                val names = org.json.JSONArray(match.canonicalAuthors)
+                (0 until names.length()).joinToString(", ") { names.getString(it) }
+            }
+        EditionFields(
+            "matched edition",
+            DeftActionIcons.Match,
+            listOf(
+                "provider" to "Open Library",
+                "title" to match.canonicalTitle,
+                "authors" to authors,
+                "published" to match.year,
+                "ISBN-10" to match.isbn10,
+                "ISBN-13" to match.isbn13,
+                "edition ID" to match.editionId,
+                "work ID" to match.workId,
+                "cover ID" to match.coverId?.toString(),
+            ).filter { !it.second.isNullOrBlank() },
+        )
+    }
+}
+
+@Composable
+private fun EditionFields(
+    title: String,
+    icon: ImageVector,
+    fields: List<Pair<String, String?>>,
+) {
     if (fields.isEmpty()) return
     val colors = LocalDeftColors.current
-    DetailSection("edition", DeftActionIcons.Info) {
+    DetailSection(title, icon) {
         fields.forEachIndexed { index, (label, value) ->
             if (index > 0) HorizontalDivider(color = colors.line)
             BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
