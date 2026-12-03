@@ -2,7 +2,7 @@
 
 Use the signed release APK as an update to your current Deft install. Record the Android version, device, file and physical page with any failure. A screenshot of the open View sheet helps reproduce rendering issues.
 
-For the generated 512-page PDF and RTL comic with a damaged page, run `python scripts/m8-fixtures.py /path/to/output` and copy the two files to a library folder. Existing real-world books are also useful for performance and password checks.
+For the generated 512-page PDF and RTL comic with a damaged page, run `python scripts/m8-fixtures.py /path/to/output` and copy the two files to a library folder. The PDFium [encrypted PDF fixture](https://raw.githubusercontent.com/ramit9d/pdfium-cmake/72a16918433dbcea43271c8023a463593f31b1d1/testing/resources/encrypted_hello_world_r6.pdf) opens with `hôtel`. The DjVu smoke fixture is `doc/lizard2002.djvu` in the pinned DjVuLibre source archive.
 
 ## Library and opening
 
