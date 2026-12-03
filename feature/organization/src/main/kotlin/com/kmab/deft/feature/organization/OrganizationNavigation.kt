@@ -37,7 +37,7 @@ fun NavGraphBuilder.organizationGraph(
     val openBook: (Long) -> Unit = { navController.navigate("book/$it") }
     composable("categories") {
         OrganizationPage("categories", null, openSettings, onScanDetails.takeIf { hasScanDetails }) { state, model ->
-            CategoriesScreen(state, model) { navController.navigate("category/$it") }
+            CategoriesScreen(state, model, onExport) { navController.navigate("category/$it") }
         }
     }
     composable("authors") {

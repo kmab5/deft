@@ -41,6 +41,7 @@ internal fun CategorySelectionBar(
     busy: Boolean,
     clear: () -> Unit,
     selectAll: () -> Unit,
+    export: (() -> Unit)?,
     act: (CategoryBulkAction) -> Unit,
 ) {
     val colors = LocalDeftColors.current
@@ -66,6 +67,15 @@ internal fun CategorySelectionBar(
         Box {
             IconButton({ menu = true }, enabled = !busy) { Icon(DeftActionIcons.More, "category selection actions") }
             DropdownMenu(menu, { menu = false }, containerColor = colors.surface, shape = DeftShapes.card) {
+                DropdownMenuItem(
+                    text = { Text("export books") },
+                    leadingIcon = { Icon(DeftActionIcons.Share, null) },
+                    enabled = !busy && export != null,
+                    onClick = {
+                        menu = false
+                        export?.invoke()
+                    },
+                )
                 CategoryBulkAction.entries.forEach { action ->
                     DropdownMenuItem(
                         text = { Text(action.label) },
