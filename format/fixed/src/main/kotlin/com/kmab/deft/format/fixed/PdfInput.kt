@@ -16,7 +16,7 @@ private const val HEADER_BYTES = 1024
 internal fun copyPdfInput(
     input: InputStream,
     staged: File,
-    expansionLimit: Long = minOf(MAX_EXPANDED_BYTES, staged.usableSpace - CACHE_RESERVE),
+    expansionLimit: Long = minOf(MAX_EXPANDED_BYTES, staged.absoluteFile.parentFile.usableSpace - CACHE_RESERVE),
 ) {
     val source = input.buffered()
     source.mark(2)
