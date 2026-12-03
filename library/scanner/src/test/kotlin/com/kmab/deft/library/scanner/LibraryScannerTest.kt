@@ -12,6 +12,7 @@ import com.kmab.deft.core.database.entity.LibraryFolderEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookSort
 import com.kmab.deft.core.model.ContentHash
+import com.kmab.deft.core.model.MetadataExtractor
 import com.kmab.deft.format.epub.EpubMetadataExtractor
 import com.kmab.deft.format.epub.TestEpubBuilder
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -124,8 +127,29 @@ class LibraryScannerTest {
             val book = requireNotNull(dao.getById(books().single().id))
             dao.update(book.copy(metadataError = "Could not open PDF"))
             assertEquals(listOf(book.id), dao.fixedBooksWithoutMetadata())
-            dao.update(book.copy(metadataError = "This file contains HTML instead of PDF pages."))
-            assertTrue(dao.fixedBooksWithoutMetadata().isEmpty())
+            val invalidPdf =
+                object : MetadataExtractor {
+                    override val formats = setOf(BookFormat.PDF)
+
+                    override fun extract(
+                        input: InputStream,
+                        fileName: String,
+                    ): Nothing = throw IOException("This file contains a web page saved as a PDF.")
+                }
+            val upgraded =
+                LibraryScanner(
+                    tree,
+                    ContentHasher(),
+                    MetadataExtractorRegistry(setOf(invalidPdf)),
+                    FileCoverStore(ApplicationProvider.getApplicationContext<android.content.Context>().filesDir),
+                    db,
+                    TimeSource { Instant.EPOCH },
+                )
+            assertEquals(1, upgraded.scan(listOf("R"), invalidPdf.formats).updated)
+            assertEquals("This file contains a web page saved as a PDF.", dao.getById(book.id)?.metadataError)
+            tree.opens = 0
+            assertEquals(1, upgraded.scan(listOf("R"), invalidPdf.formats).unchanged)
+            assertEquals(0, tree.opens)
         }
 
     @Test fun initialImportOf1500EpubsResumesAfterBudgetWithoutLosingBooks() =

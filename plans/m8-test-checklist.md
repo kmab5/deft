@@ -11,7 +11,7 @@ The marks and review notes below record the 0.8.0 test on the Galaxy S25 FE. Sta
 - [ ] With the same folder grant and no rescan, open a previously failing PDF, CBZ and DjVu from Book details. Check that the first page renders, then turn a page.
 - [ ] Open both supplied scans, *Classical Mechanics* (.djvu) and *Stochastic Methods in Quantum Mechanics* (.djv). Jump farther into each, leave the reader, and reopen from Continue reading.
 - [ ] Open the password sample, retry an incorrect password, then enter `hôtel`. Move a separate test file away and check that Deft still reports the unavailable file.
-- [ ] Recheck the individual scan errors shown in the screenshot separately from books that already have covers. Record the filename and exact error for any remaining failure.
+- [ ] Rescan the folder from the screenshot. Open `C1BxaOC0-IS.pdf` and confirm 92 pages. `Her.pdf` and `Amharic-Proverbs-In-Amharic.pdf` should report a web page saved as a PDF. The Clean Code, 3D for iPhone and Sams Visual C Sharp files should report damaged or undecodable PDF data. Scan again and confirm the same unchanged failures are skipped.
 - [ ] Once opening works, run the previously blocked navigation, notes, tracking and recovery checks below.
 
 ## Library and opening
