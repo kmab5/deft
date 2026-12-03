@@ -158,6 +158,38 @@
           "items": {
             "$ref": "#/$defs/annotation"
           }
+        },
+        "fixedLayout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "continuous",
+            "fit",
+            "inverted",
+            "crop",
+            "rtl"
+          ],
+          "properties": {
+            "continuous": {
+              "type": "boolean"
+            },
+            "fit": {
+              "enum": [
+                "PAGE",
+                "WIDTH",
+                "HEIGHT"
+              ]
+            },
+            "inverted": {
+              "type": "boolean"
+            },
+            "crop": {
+              "type": "boolean"
+            },
+            "rtl": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -229,6 +261,26 @@
         "page": {
           "type": "integer",
           "minimum": 1
+        },
+        "point": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
         }
       },
       "anyOf": [

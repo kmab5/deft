@@ -1,5 +1,6 @@
 package com.kmab.deft.data.exchange
 
+import com.kmab.deft.core.database.toJson
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -58,6 +59,7 @@ class ProfileExporter(
         put("state", value.state.name)
         put("rating", value.rating ?: JSONObject.NULL)
         put("favorite", value.favorite)
+        value.fixedPreferences?.let { put("fixedLayout", it.toJson()) }
         put("activeSeconds", snapshot.history.book(value.id).activeSeconds)
         put(
             "readThroughs",
@@ -100,6 +102,7 @@ class ProfileExporter(
             put("quote", includedQuote)
             put("chapter", chapter)
             put("page", page)
+            if (includedNote != null) point?.let { put("point", JSONObject().put("x", it.first).put("y", it.second)) }
         }
     }
 
