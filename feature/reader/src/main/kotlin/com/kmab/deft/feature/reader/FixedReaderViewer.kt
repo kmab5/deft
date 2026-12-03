@@ -165,6 +165,12 @@ private fun FixedSurface(
         onRelease = { it.release() },
         update = { canvas ->
             canvas.interaction = interact
+            canvas.loading = { page ->
+                ui.page = page
+                ui.ready = false
+                ui.failed = false
+                ui.label = null
+            }
             canvas.edgeTaps = edgeTaps
             canvas.pin = ui.activePin
             canvas.toggleChrome = {

@@ -45,6 +45,7 @@ internal class FixedPageCanvas(
             resources.displayMetrics.density * PAGE_GAP_DP,
         )
     var changed: (FixedPosition, FixedMotion, Boolean, String?) -> Unit = { _, _, _, _ -> }
+    var loading: (Int) -> Unit = {}
     var interaction: () -> Unit = {}
     var toggleChrome: () -> Unit = {}
     var pickPoint: ((Int, Float, Float) -> Unit)? = null
@@ -57,6 +58,7 @@ internal class FixedPageCanvas(
     private var motion = FixedMotion.RESTORE
     private var delivered: FixedPosition? = null
     private var lastError = false
+    private var pendingPage: Int? = null
     private var visible = linkedMapOf<Int, RectF>()
     private val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     var pin: FixedReaderEntry? = null
@@ -163,8 +165,14 @@ internal class FixedPageCanvas(
         val preview = images.preview(pos.page)
         val failed = images.failed(pos.page)
         val waiting = preview == null && !failed
+        if (waiting) {
+            if (pendingPage != pos.page) loading(pos.page)
+            pendingPage = pos.page
+            return
+        }
         val unchanged = delivered == pos && lastError == failed
-        if (waiting || unchanged) return
+        if (unchanged && pendingPage == null) return
+        pendingPage = null
         val reason = if (failed) FixedMotion.FAILED else motion
         delivered = pos
         lastError = failed
