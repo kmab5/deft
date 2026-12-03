@@ -35,26 +35,41 @@ object FixedDocument {
         uri: Uri,
         format: BookFormat,
         password: String? = null,
-    ): PageSource {
-        // A SAF grant authorizes the provider stream. Reopening its descriptor as a path can be denied.
-        val input =
-            context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot read the selected document.")
-        return input.use { stageAndOpen(context.cacheDir, it, format, password) }
-    }
+    ): PageSource =
+        stageAndOpen(context.cacheDir, format, password) { file ->
+            // A SAF grant authorizes the provider stream. Reopening its descriptor as a path can be denied.
+            val input =
+                context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot read the selected document.")
+            input.use { copyDocument(it, file, format) }
+        }
 
     internal fun stageAndOpen(
         directory: File,
         input: InputStream,
         format: BookFormat,
-        password: String? = null,
+    ): PageSource = stageAndOpen(directory, format, null) { file -> copyDocument(input, file, format) }
+
+    private fun copyDocument(
+        input: InputStream,
+        file: File,
+        format: BookFormat,
+    ) {
+        if (format == BookFormat.PDF) {
+            copyPdfInput(input, file)
+        } else {
+            file.outputStream().use { input.copyTo(it) }
+        }
+    }
+
+    private fun stageAndOpen(
+        directory: File,
+        format: BookFormat,
+        password: String?,
+        stage: (File) -> Unit,
     ): PageSource {
         val file = File.createTempFile("deft-page-", ".tmp", stagingDirectory(directory))
         try {
-            if (format == BookFormat.PDF) {
-                copyPdfInput(input, file)
-            } else {
-                file.outputStream().use { input.copyTo(it) }
-            }
+            stage(file)
             return owned(openFile(file, format, password)) { file.delete() }
         } catch (error: Throwable) {
             file.delete()

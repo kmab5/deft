@@ -46,6 +46,20 @@ class FixedDocumentGrantTest {
         assertTrue(stagedFiles.isEmpty())
     }
 
+    @Test fun providerCloseFailureDiscardsTheStagedDocument() {
+        val stream =
+            object : FilterInputStream(comic) {
+                override fun close() {
+                    super.close()
+                    throw IOException("Provider failed to finish the read.")
+                }
+            }
+        shadowOf(context.contentResolver).registerInputStream(uri, stream)
+        val error = assertThrows(IOException::class.java) { FixedDocument.open(context, uri, BookFormat.CBZ) }
+        assertEquals("Provider failed to finish the read.", error.message)
+        assertTrue(stagedFiles.isEmpty())
+    }
+
     private fun verifyGrant(input: InputStream) {
         val stream = grant(input)
         FixedDocument.open(context, uri, BookFormat.CBZ).use { source ->
