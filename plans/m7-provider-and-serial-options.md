@@ -2,6 +2,8 @@
 
 Research for the 3 December 2026 review. The current release uses Open Library. The options below describe possible follow-up work. [Agreed milestone scope](2026-12-02-through-1.0-decisions.md)
 
+Google Books is now deferred indefinitely. For full two-way tracking, see the [Hardcover sync proposal](hardcover-sync.md). The lookup research below records the narrower M7 question.
+
 ## What would it take to add Google Books?
 
 Enable the Books API in a Google Cloud project and create a key restricted to that API. A public volumes search supports ISBN and title/author queries over HTTPS. The response includes a Google volume ID and available edition identifiers. Readers can search without a Google login or Play Services. Access to their private Google bookshelves would require a separate OAuth feature. Check the project's quota in the console before committing to a batch size. [Getting started](https://developers.google.com/books/docs/v1/getting_started) · [Volume searches and credentials](https://developers.google.com/books/docs/v1/using)

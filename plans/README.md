@@ -11,6 +11,8 @@ M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test
 
 ## Current guidance
 
+- [Hardcover tracking and automatic sync](hardcover-sync.md) covers API capabilities, sign-in, infrastructure and engineering effort.
+
 - [Product specification and decision log](2026-11-13-deft-design.md): approved behavior, architecture and constraints.
 - [Roadmap](2026-11-13-deft-roadmap.md): milestone scope, acceptance criteria and dependencies.
 - [Device-reviewed design system](design-system.md) collects the author’s M1–M6 approvals, rejected layouts, accepted refinements and pre-handover checks.
