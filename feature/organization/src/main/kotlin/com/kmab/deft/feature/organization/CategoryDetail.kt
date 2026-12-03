@@ -39,6 +39,7 @@ internal fun CategoryDetail(
     snapshot: OrganizationSnapshot,
     model: OrganizationViewModel,
     close: () -> Unit,
+    onExport: (Set<Long>) -> Unit = {},
     openBook: (Long) -> Unit,
 ) {
     val details = category.category
@@ -47,15 +48,17 @@ internal fun CategoryDetail(
     var grid by rememberSaveable(details.id) { mutableStateOf(false) }
     val availableWidth = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
     val columns = if (availableWidth < MEMBER_GRID_MIN_WIDTH) 1 else 2
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            CategoryOverview(category) { action = it }
+    MemberBookSelection(details.id, category.books.map { it.book.book.id }.toSet(), onExport, openBook) { selection ->
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                CategoryOverview(category) { action = it }
+            }
+            if (category.needsReview) item { CategoryReview(category, model) }
+            item {
+                CategoryBooksHeader(category, grid, { grid = it }, { action = it })
+            }
+            categoryMemberItems(category, model, grid, columns, selection)
         }
-        if (category.needsReview) item { CategoryReview(category, model) }
-        item {
-            CategoryBooksHeader(category, grid, { grid = it }, { action = it })
-        }
-        categoryMemberItems(category, model, grid, columns, openBook)
     }
     when (action) {
         "edit" -> CategoryEditor(category, snapshot.types, model, closeSheet)
@@ -123,7 +126,7 @@ private fun LazyListScope.categoryMemberItems(
     model: OrganizationViewModel,
     grid: Boolean,
     columns: Int,
-    openBook: (Long) -> Unit,
+    selection: MemberBookActions,
 ) {
     if (category.books.isEmpty()) item { OrganizationEmpty("No books in this category.") }
     if (grid) {
@@ -134,8 +137,8 @@ private fun LazyListScope.categoryMemberItems(
         }) { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { member ->
-                    OrganizationBookTile(member.book, Modifier.weight(1f), { openBook(member.book.book.id) }) {
-                        CategoryMemberActions(category, member, model)
+                    OrganizationBookTile(member.book, Modifier.weight(1f), selection) {
+                        if (selection.selectedIds.isEmpty()) CategoryMemberActions(category, member, model)
                     }
                 }
                 repeat(columns - row.size) { Box(Modifier.weight(1f)) }
@@ -143,7 +146,7 @@ private fun LazyListScope.categoryMemberItems(
         }
     } else {
         items(category.books, key = { it.book.book.id }) { member ->
-            CategoryMemberRow(category, member, model, { openBook(member.book.book.id) }, Modifier.animateItem())
+            CategoryMemberRow(category, member, model, selection, Modifier.animateItem())
         }
     }
 }

@@ -202,7 +202,11 @@ private fun DeftNavigation(
                     onExport = { navController.openExchange("export", it) },
                 )
                 bookGraph(navController, onRead, onOpenNote, matchBooks)
-                organizationGraph(navController, openDetails, hasScanDetails)
+                organizationGraph(
+                    navController,
+                    openDetails,
+                    hasScanDetails,
+                ) { navController.openExchange("export", it) }
                 settingsGraph(navController, onScanDetails = openDetails) {
                     RestoreFoldersEntry { navController.navigate("settings/exchange") }
                 }
