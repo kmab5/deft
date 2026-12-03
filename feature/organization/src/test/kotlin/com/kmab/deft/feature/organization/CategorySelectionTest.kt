@@ -133,16 +133,14 @@ class CategorySelectionTest {
             }
         }
         compose.waitUntil {
-            model.state.value.snapshot
-                ?.categories
-                ?.size == 3
+            compose.onAllNodesWithTag("category_$alpha").fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
         return restoration
     }
 
     private fun selectAlpha() {
-        compose.onNodeWithText("Alpha").performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        compose.onNodeWithTag("category_$alpha").performSemanticsAction(SemanticsActions.OnLongClick) { it() }
         compose.onNodeWithContentDescription("1 selected").assertIsDisplayed()
         assertEquals(null, opened)
     }
@@ -150,12 +148,12 @@ class CategorySelectionTest {
     @Test fun longPressTogglesSelectionAndBackClearsBeforeOpening() {
         show()
         selectAlpha()
-        compose.onNodeWithText("Beta").performClick()
+        compose.onNodeWithTag("category_$beta").performClick()
         compose.onNodeWithContentDescription("2 selected").assertIsDisplayed()
         compose.onNodeWithTag("category_$alpha").assertIsSelected()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("category_selection_bar").assertDoesNotExist()
-        compose.onNodeWithText("Beta").performClick()
+        compose.onNodeWithTag("category_$beta").performClick()
         assertEquals(beta, opened)
     }
 
@@ -206,7 +204,7 @@ class CategorySelectionTest {
             }
         show()
         selectAlpha()
-        compose.onNodeWithText("Beta").performClick()
+        compose.onNodeWithTag("category_$beta").performClick()
         compose.onNodeWithContentDescription("category selection actions").performClick()
         compose.onNodeWithText("export books").performClick()
         assertEquals(ids.take(2).toSet(), exported)
@@ -216,7 +214,7 @@ class CategorySelectionTest {
     @Test fun deleteCanBeCancelledThenRemovesOnlySelectedCategories() {
         show()
         selectAlpha()
-        compose.onNodeWithText("Beta").performClick()
+        compose.onNodeWithTag("category_$beta").performClick()
         compose.onNodeWithContentDescription("category selection actions").performClick()
         compose.onNodeWithText("delete categories").performClick()
         compose.onNodeWithText("cancel").performClick()
@@ -243,7 +241,7 @@ class CategorySelectionTest {
     @Test fun bulkTypesApplyOnlyToSelectedCategories() {
         show()
         selectAlpha()
-        compose.onNodeWithText("Beta").performClick()
+        compose.onNodeWithTag("category_$beta").performClick()
         compose.onNodeWithContentDescription("category selection actions").performClick()
         compose.onNodeWithText("add types").performClick()
         compose.onNodeWithText("Series").performClick()
@@ -265,7 +263,7 @@ class CategorySelectionTest {
     @Test fun mergeUsesExplicitDestinationAndCanBeCancelled() {
         show()
         selectAlpha()
-        compose.onNodeWithText("Beta").performClick()
+        compose.onNodeWithTag("category_$beta").performClick()
         compose.onNodeWithContentDescription("category selection actions").performClick()
         compose.onNodeWithText("merge categories").performClick()
         compose.onNodeWithTag("merge_target_$gamma").performClick()
