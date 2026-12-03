@@ -7,6 +7,7 @@ import com.kmab.deft.core.common.SystemTimeSource
 import com.kmab.deft.core.common.TimeSource
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.format.epub.EpubMetadataExtractor
+import com.kmab.deft.format.fixed.FixedMetadataExtractor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -42,11 +43,12 @@ object ScannerModule {
         covers: CoverStore,
         db: AppDatabase,
         time: TimeSource,
+        @ApplicationContext context: Context,
     ): LibraryScanner =
         LibraryScanner(
             tree,
             ContentHasher(),
-            MetadataExtractorRegistry(setOf(EpubMetadataExtractor())),
+            MetadataExtractorRegistry(setOf(EpubMetadataExtractor(), FixedMetadataExtractor(context.cacheDir))),
             covers,
             db,
             time,

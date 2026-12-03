@@ -68,6 +68,52 @@ class LibraryScannerTest {
 
     @After fun close() = db.close()
 
+    @Test fun rescanEnrichesPreviouslyIndexedComicAndRetainsReaderEdits() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val stream = java.io.ByteArrayOutputStream()
+            java.util.zip.ZipOutputStream(stream).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("ComicInfo.xml"))
+                zip.write("<ComicInfo><Title>Embedded title</Title><Writer>Writer</Writer></ComicInfo>".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(java.util.zip.ZipEntry("1.jpg"))
+                zip.write(byteArrayOf(0))
+                zip.closeEntry()
+            }
+            tree.put("comic", bytes = stream.toByteArray())
+            val (entry, bytes) = tree.files.getValue("comic")
+            tree.files["comic"] = entry.copy(name = "legacy.cbz") to bytes
+            val formats = setOf(BookFormat.CBZ)
+            scanner.scan(listOf("R"), formats)
+            val id = books().single().id
+            val dao = db.bookDao()
+            dao.update(requireNotNull(dao.getById(id)).copy(titleOverride = "My title", rating = 4.0))
+            val upgraded =
+                LibraryScanner(
+                    tree,
+                    ContentHasher(),
+                    MetadataExtractorRegistry(
+                        setOf(
+                            com.kmab.deft.format.fixed
+                                .FixedMetadataExtractor(context.cacheDir),
+                        ),
+                    ),
+                    FileCoverStore(context.filesDir),
+                    db,
+                    TimeSource { Instant.EPOCH },
+                )
+            assertEquals(1, upgraded.scan(listOf("R"), formats).updated)
+            val enriched = requireNotNull(dao.getById(id))
+            assertEquals("Embedded title", enriched.title)
+            assertEquals("My title", enriched.titleOverride)
+            assertEquals(4.0, enriched.rating)
+            assertEquals(1, enriched.pageCount)
+            assertEquals(listOf("Writer"), dao.getAuthorNames(id))
+            tree.opens = 0
+            assertEquals(1, upgraded.scan(listOf("R"), formats).unchanged)
+            assertEquals(0, tree.opens)
+        }
+
     @Test fun initialImportOf1500EpubsResumesAfterBudgetWithoutLosingBooks() =
         runBlocking {
             repeat(1500) { n ->

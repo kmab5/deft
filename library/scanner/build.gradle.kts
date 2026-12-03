@@ -3,6 +3,7 @@ plugins {
     id("deft.android.hilt")
 }
 dependencies {
+    implementation(project(":format:fixed"))
     implementation(project(":library:organization"))
     implementation(project(":core:model"))
     implementation(project(":core:common"))

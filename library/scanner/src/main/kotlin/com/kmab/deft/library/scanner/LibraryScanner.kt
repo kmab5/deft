@@ -44,7 +44,14 @@ class LibraryScanner(
                 val accessible = selected.filter { isAccessible(it) }
                 validateRoots(accessible)
                 val session =
-                    ScanSession(files.getAll(), formats, selected - accessible.toSet(), onProgress, shouldYield)
+                    ScanSession(
+                        files.getAll(),
+                        formats,
+                        selected - accessible.toSet(),
+                        onProgress,
+                        shouldYield,
+                        books.fixedBooksWithoutMetadata().toMutableSet(),
+                    )
                 try {
                     accessible.forEach { session.scanRoot(it) }
                 } catch (_: ScanBudgetReached) {
@@ -80,6 +87,7 @@ class LibraryScanner(
         unavailableRoots: List<String>,
         private val onProgress: suspend (ScanProgress) -> Unit,
         private val shouldYield: () -> Boolean,
+        private val needsMetadata: MutableSet<Long>,
     ) {
         private val existingFiles = before.associateBy { it.uri }
         private val presentBefore = before.filterNot { it.missing }.groupBy { it.bookId }
@@ -177,7 +185,8 @@ class LibraryScanner(
         ): Boolean {
             currentCoroutineContext().ensureActive()
             val existing = existingFiles[entry.uri]
-            if (existing != null && fingerprintMatches(existing, entry)) {
+            val refresh = existing?.bookId in needsMetadata && registry.supports(format)
+            if (existing != null && !refresh && fingerprintMatches(existing, entry)) {
                 useUnchanged(existing, entry)
                 return true
             }
@@ -232,9 +241,14 @@ class LibraryScanner(
             val known = books.findByHash(hash.hex)
             val bookId =
                 if (known == null) {
-                    createBook(entry, format, hash, existing)
+                    extractBook(entry, format, hash, existing)
                 } else {
-                    db.withTransaction { saveFile(existing, entry, known.id) }
+                    if (known.id in needsMetadata && registry.supports(format)) {
+                        extractBook(entry, format, hash, existing, known.id)
+                        needsMetadata.remove(known.id)
+                    } else {
+                        db.withTransaction { saveFile(existing, entry, known.id) }
+                    }
                     known.id
                 }
             when {
@@ -248,11 +262,12 @@ class LibraryScanner(
             if (known != null && existing == null) candidateEntries.getOrPut(bookId) { mutableListOf() }.add(entry)
         }
 
-        private suspend fun createBook(
+        private suspend fun extractBook(
             entry: DocumentEntry,
             format: BookFormat,
             hash: ContentHash,
             existing: BookFileEntity?,
+            previousId: Long? = null,
         ): Long {
             val (metadata, metadataError) = tree.open(entry.uri).use { registry.extract(format, it, entry.name) }
             if (metadataError != null) {
@@ -291,13 +306,44 @@ class LibraryScanner(
                 )
             val id =
                 db.withTransaction {
-                    val id = books.insert(entity)
+                    val id =
+                        if (previousId == null) {
+                            books.insert(entity)
+                        } else {
+                            updateExtracted(previousId, entity)
+                            previousId
+                        }
                     db.authorDao().setBookAuthors(id, metadata.authors)
                     saveFile(existing, entry, id)
                     id
                 }
-            created += id
+            if (previousId == null) created += id
             return id
+        }
+
+        private suspend fun updateExtracted(
+            previousId: Long,
+            entity: BookEntity,
+        ) {
+            val previous = requireNotNull(books.getById(previousId))
+            books.update(
+                previous.copy(
+                    title = entity.title,
+                    sortTitle = sortTitle(previous.titleOverride ?: entity.title),
+                    language = entity.language,
+                    publisher = entity.publisher,
+                    publishedDate = entity.publishedDate,
+                    description = entity.description,
+                    isbn10 = entity.isbn10,
+                    isbn13 = entity.isbn13,
+                    pageCount = entity.pageCount,
+                    coverPath = entity.coverPath ?: previous.coverPath,
+                    extractedSeriesName = entity.extractedSeriesName,
+                    extractedSeriesIndex = entity.extractedSeriesIndex,
+                    drmProtected = entity.drmProtected,
+                    metadataError = entity.metadataError,
+                ),
+            )
         }
 
         suspend fun finish(removedRoots: List<String>): ScanReport {
