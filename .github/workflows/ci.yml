@@ -35,7 +35,16 @@ jobs:
           else
             python3 scripts/ci-signing.py
           fi
+      - name: Cache Robolectric Android runtimes
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/robolectric-sdks
+          key: robolectric-${{ hashFiles('scripts/robolectric-sdks.sha256') }}
+      - name: Prepare verified Robolectric runtimes
+        run: bash scripts/prepare-robolectric-sdks.sh "$RUNNER_TEMP/robolectric-sdks"
       - name: Check and assemble debug
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.offline=true -Drobolectric.dependency.dir=${{ runner.temp }}/robolectric-sdks
         run: ./gradlew --max-workers=2 check assembleDebug
       - name: Assemble release
         # Isolate R8 from test and lint workers on the hosted runner.
