@@ -18,6 +18,19 @@ import java.io.InputStream
 // Each acquisition transfers ownership on success and cleans up before rethrowing any failed open.
 @Suppress("TooGenericExceptionCaught")
 object FixedDocument {
+    private val initialized = mutableSetOf<File>()
+
+    /** Both SAF reads and WorkManager scans run in the app process. Sweep once before its first new spool. */
+    @Synchronized
+    private fun stagingDirectory(cache: File): File {
+        val directory = File(cache, "fixed-pages")
+        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot prepare the document cache.")
+        if (initialized.add(directory)) {
+            directory.listFiles()?.filter { it.name.startsWith("deft-page-") && it.extension == "tmp" }?.forEach { it.delete() }
+        }
+        return directory
+    }
+
     fun open(
         context: Context,
         uri: Uri,
@@ -54,7 +67,7 @@ object FixedDocument {
         format: BookFormat,
         password: String? = null,
     ): PageSource {
-        val file = File.createTempFile("deft-page-", ".tmp", directory)
+        val file = File.createTempFile("deft-page-", ".tmp", stagingDirectory(directory))
         try {
             file.outputStream().use { input.copyTo(it) }
             return owned(openFile(file, format, password)) { file.delete() }

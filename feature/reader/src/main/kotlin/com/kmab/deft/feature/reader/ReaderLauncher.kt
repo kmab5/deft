@@ -3,11 +3,17 @@ package com.kmab.deft.feature.reader
 import android.content.Context
 import android.content.Intent
 import com.kmab.deft.core.datastore.ReaderSettingsRepository
+import com.kmab.deft.core.model.LayoutKind
 import com.kmab.deft.library.scanner.BookRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,6 +31,8 @@ class ReaderLauncher
         private val settings: ReaderSettingsRepository,
         private val books: BookRepository,
     ) {
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        private var pendingLaunch: Job? = null
         private var visit: ReadingVisit? = null
         private val returned = MutableStateFlow<ReadingVisit?>(null)
         val returnedVisit = returned.asStateFlow()
@@ -80,12 +88,26 @@ class ReaderLauncher
             require(bookId > 0)
             returned.value = null
             visit = ReadingVisit(bookId, Instant.now())
-            context.startActivity(
-                Intent(
-                    context,
-                    ReaderActivity::class.java,
-                ).putExtra(BOOK_ID, bookId).putExtra(LOCATOR, locatorJson).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+            pendingLaunch?.cancel()
+            pendingLaunch =
+                scope.launch {
+                    val fixed =
+                        books
+                            .getBook(bookId)
+                            ?.book
+                            ?.format
+                            ?.layout == LayoutKind.FIXED
+                    context.startActivity(
+                        Intent(
+                            context,
+                            if (fixed) FixedReaderActivity::class.java else ReaderActivity::class.java,
+                        ).putExtra(
+                            BOOK_ID,
+                            bookId,
+                        ).putExtra(LOCATOR, locatorJson)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
         }
 
         internal companion object {

@@ -13,6 +13,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":format:fixed"))
     implementation("com.caverock:androidsvg-aar:1.4")
     implementation(project(":core:model"))
     implementation(project(":tracking"))
