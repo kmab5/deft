@@ -1,0 +1,76 @@
+package com.kmab.deft.feature.reader
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.RectF
+import android.os.Looper
+import android.util.Size
+import com.kmab.deft.core.model.ExtractedMetadata
+import com.kmab.deft.format.fixed.PageSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class FixedPageImagesTest {
+    @Test fun decoderKeepsDamagedPageAndRetriesItWithoutWalkingTheDocument() {
+        val fail = AtomicBoolean(true)
+        val renders = CopyOnWriteArrayList<Int>()
+        val source = object : PageSource {
+            override val pageCount = 512
+            override fun size(page: Int) = Size(24000, 36000)
+            override fun label(page: Int) = "p$page"
+            override fun metadata() = ExtractedMetadata.EMPTY
+            override fun close() = Unit
+            override fun render(page: Int, target: Bitmap, region: RectF) {
+                check(Looper.myLooper() != Looper.getMainLooper())
+                require(maxOf(target.width, target.height) <= 512)
+                renders.add(page)
+                if (page == 200 && fail.get()) throw IOException("Damaged page")
+                target.eraseColor(Color.WHITE)
+            }
+        }
+        val deck = FixedPageImages(source) {}
+        try {
+            val current = FixedTile(200, 0, 0, 0)
+            val next = FixedTile(201, 0, 0, 0)
+            val visible = linkedMapOf(
+                current to FixedRequest(current, RectF(), 0, 0),
+                next to FixedRequest(next, RectF(), 0, 0),
+            )
+            deck.request(visible)
+            await { deck.preview(201) != null }
+            assertTrue(deck.failed(200))
+            assertEquals(listOf(200, 201), renders.toList())
+            fail.set(false)
+            deck.retry(200)
+            deck.request(visible)
+            await { deck.preview(200) != null }
+            assertFalse(deck.failed(200))
+            assertNotNull(deck.dimensions(200))
+            assertEquals("p200", deck.preview(200)?.label)
+            assertEquals(listOf(200, 201, 200), renders.toList())
+        } finally {
+            deck.close()
+        }
+    }
+
+    private fun await(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (!condition() && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        assertTrue("Visible decode did not complete", condition())
+    }
+}

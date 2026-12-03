@@ -519,6 +519,9 @@ internal fun ReaderChrome(
     showLocations: Boolean = false,
     onInteraction: () -> Unit = {},
     onScrubbing: (Boolean) -> Unit = {},
+    primaryTool: @Composable (() -> Unit)? = null,
+    settingsLabel: String = "Reading settings",
+    formatProgress: ((Float) -> String)? = null,
     playbackControl: @Composable () -> Unit = {},
 ) {
     val sliderInteraction = remember { MutableInteractionSource() }
@@ -556,7 +559,13 @@ internal fun ReaderChrome(
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.headlineSmall,
                     )
-                    IconButton(onClick = onSearch) { Icon(ReaderIcons.Search, "Search this book") }
+                    if (primaryTool !=
+                        null
+                    ) {
+                        primaryTool()
+                    } else {
+                        IconButton(onClick = onSearch) { Icon(ReaderIcons.Search, "Search this book") }
+                    }
                     IconButton(onClick = onContents) { Icon(ReaderIcons.Contents, "Contents and bookmarks") }
                     IconButton(onClick = onBookmark, enabled = state.rendered) {
                         Icon(
@@ -564,7 +573,7 @@ internal fun ReaderChrome(
                             if (bookmarked) "Remove bookmark" else "Add bookmark",
                         )
                     }
-                    IconButton(onClick = onSettings) { Icon(ReaderIcons.Settings, "Reading settings") }
+                    IconButton(onClick = onSettings) { Icon(ReaderIcons.Settings, settingsLabel) }
                 }
             }
         }
@@ -614,7 +623,8 @@ internal fun ReaderChrome(
                             )
                             Text(
                                 listOfNotNull(
-                                    progressLabel(slider ?: progress, positions, showLocations),
+                                    formatProgress?.invoke(slider ?: progress)
+                                        ?: progressLabel(slider ?: progress, positions, showLocations),
                                     remainingTimeLabel(slider ?: progress, positions.size, measuredPace),
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.labelMedium,

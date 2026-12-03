@@ -1,0 +1,74 @@
+package com.kmab.deft.feature.reader
+
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.util.Size
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.kmab.deft.core.designsystem.DeftTheme
+import com.kmab.deft.core.model.ExtractedMetadata
+import com.kmab.deft.format.fixed.PageSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class FixedSheetTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun goToOffersBothRepeatedLabelsAndExplicitPhysicalIndex() {
+        var destination: Int? = null
+        val source =
+            object : PageSource {
+                override val pageCount = 12
+
+                override fun label(page: Int): String? =
+                when (page) {
+                    0 -> throw java.io.IOException("Unreadable page label")
+                    3, 7 -> "2"
+                    else -> null
+                }
+
+            override fun size(page: Int) = Size(2, 2)
+
+                override fun render(
+                    page: Int,
+                    target: Bitmap,
+                    region: RectF,
+                ) = Unit
+
+                override fun metadata() = ExtractedMetadata.EMPTY
+
+                override fun close() = Unit
+            }
+        compose.setContent { DeftTheme(darkTheme = false) { FixedGoSheet(source, { destination = it }, {}) } }
+        compose.onNodeWithText("Page label or file page").performTextInput("2")
+        val matchingLabel = compose.onAllNodesWithText("Page 2 · file page 8 of 12")
+        compose.waitUntil { matchingLabel.fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("File page 2 of 12").assertExists()
+        compose.onNodeWithText("Page 2 · file page 4 of 12").assertExists()
+        compose.onNodeWithText("Page 2 · file page 8 of 12").performClick()
+        assertEquals(7, destination)
+    }
+
+    @Test fun wholePageIsSelectedAndChooseSpotIsExplicit() {
+        var choose = false
+        compose.setContent {
+            DeftTheme(darkTheme = false) {
+                FixedNoteSheet(5, false, "", {}, {}, { choose = true }, {}, {})
+            }
+        }
+        compose.onNodeWithText("Whole page").assertIsSelected()
+        compose.onNodeWithText("Choose a spot").performClick()
+        assertTrue(choose)
+    }
+}

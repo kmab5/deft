@@ -1,0 +1,144 @@
+package com.kmab.deft.feature.reader
+
+import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.setValue
+import com.kmab.deft.core.model.FixedMotion
+import com.kmab.deft.core.model.FixedPosition
+import com.kmab.deft.core.model.FixedPreferences
+
+internal enum class FixedSheet { VIEW, CONTENTS, GO, NOTE }
+
+private const val MAX_JUMP_HISTORY = 64
+
+internal class FixedReaderUi(
+    initial: FixedPosition,
+    preferences: FixedPreferences,
+    initialPin: FixedReaderEntry?,
+) {
+    var view by mutableStateOf<FixedPageCanvas?>(null)
+    var prefs by mutableStateOf(preferences)
+    var page by mutableIntStateOf(initial.page)
+    var label by mutableStateOf<String?>(null)
+    var ready by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    var chrome by mutableStateOf(true)
+    var sheet by mutableStateOf<FixedSheet?>(null)
+    var picking by mutableStateOf(false)
+    var notePage by mutableIntStateOf(initial.page)
+    var noteX by mutableStateOf<Float?>(null)
+    var noteY by mutableStateOf<Float?>(null)
+    var draft by mutableStateOf("")
+    var activePin by mutableStateOf(initialPin)
+    val history = mutableStateListOf<FixedPosition>()
+    var activityTick by mutableIntStateOf(0)
+    var scrubbing by mutableStateOf(false)
+    val overlayOpen get() = sheet != null || picking
+
+    fun dismiss() {
+        sheet = if (picking) FixedSheet.NOTE else null
+        picking = false
+        activityTick++
+    }
+
+    fun jump(target: FixedPosition) {
+        view?.let {
+            if (it.camera.position != target) {
+                if (history.size == MAX_JUMP_HISTORY) history.removeAt(0)
+                history.add(it.camera.position)
+                it.jump(target, FixedMotion.JUMP)
+            }
+        }
+        sheet = null
+        activityTick++
+    }
+
+    fun go(page: Int) {
+        view?.let { jump(it.camera.target(page)) }
+    }
+
+    fun go(entry: FixedReaderEntry) {
+        activePin = entry.takeIf { it.x != null && it.y != null }
+        view?.let {
+            it.pin = activePin
+            val dest = it.camera.target(entry.page)
+            jump(dest.copy(centerX = entry.x ?: dest.centerX, centerY = entry.y ?: dest.centerY))
+        }
+    }
+
+    fun returnToLast() {
+        if (history.isNotEmpty()) view?.jump(history.removeAt(history.lastIndex), FixedMotion.JUMP)
+        activePin = null
+        activityTick++
+    }
+
+    fun beginNote() {
+        draft = ""
+        setSpot(page, null, null)
+    }
+
+    fun setSpot(
+        page: Int,
+        x: Float?,
+        y: Float?,
+    ) {
+        notePage = page
+        noteX = x
+        noteY = y
+        picking = false
+        sheet = FixedSheet.NOTE
+    }
+
+    fun zoom(factor: Float) {
+        view?.let { it.zoom(factor, it.width / 2f, it.height / 2f) }
+        activityTick++
+    }
+
+    companion object {
+        fun saver(
+            initial: FixedPosition,
+            prefs: FixedPreferences,
+            pin: FixedReaderEntry?,
+        ) = Saver<FixedReaderUi, Bundle>(
+            save = { state ->
+                Bundle().apply {
+                    putBoolean("chrome", state.chrome)
+                    putString("sheet", state.sheet?.name)
+                    putBoolean("picking", state.picking)
+                    putString("draft", state.draft)
+                    putInt("page", state.notePage)
+                    state.noteX?.let { putFloat("x", it) }
+                    state.noteY?.let { putFloat("y", it) }
+                    putParcelableArrayList("history", ArrayList(state.history.map { it.toBundle() }))
+                }
+            },
+            restore = { bundle ->
+                FixedReaderUi(initial, prefs, pin).apply {
+                    chrome = bundle.getBoolean("chrome")
+                    sheet = bundle.getString("sheet")?.let(FixedSheet::valueOf)
+                    picking = bundle.getBoolean("picking")
+                    draft = bundle.getString("draft").orEmpty()
+                    notePage = bundle.getInt("page")
+                    noteX = bundle.getFloat("x").takeIf { bundle.containsKey("x") }
+                    noteY = bundle.getFloat("y").takeIf { bundle.containsKey("y") }
+                    @Suppress("DEPRECATION")
+                    bundle.getParcelableArrayList<Bundle>("history")?.mapTo(history) { it.toPosition() }
+                }
+            },
+        )
+    }
+}
+
+private fun FixedPosition.toBundle() =
+    Bundle().apply {
+        putInt("page", page)
+        putFloat("zoom", zoom)
+        putFloat("x", centerX)
+        putFloat("y", centerY)
+    }
+
+private fun Bundle.toPosition() = FixedPosition(getInt("page"), getFloat("zoom"), getFloat("x"), getFloat("y"))

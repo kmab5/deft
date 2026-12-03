@@ -1,0 +1,312 @@
+package com.kmab.deft.feature.reader
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.widget.OverScroller
+import com.kmab.deft.core.model.FixedMotion
+import com.kmab.deft.core.model.FixedPosition
+import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.format.fixed.PageSource
+import kotlin.math.abs
+
+private const val PAGE_GAP_DP = 3f
+private const val PAPER_SURROUND = 0xFF585858.toInt()
+private const val PIN_PURPLE = 0xFF674AA6.toInt()
+private const val PIN_RADIUS_DP = 7f
+private const val PIN_CORE_FRACTION = .65f
+private const val COMMIT_VELOCITY_DP = 700
+private const val TURN_DURATION_MS = 160L
+private const val EDGE_TAP_FRACTION = .35f
+private const val MAX_FLING_PX = 100_000
+
+// Android drawing and input callbacks act on the same camera and frame cache.
+@Suppress("TooManyFunctions")
+internal class FixedPageCanvas(
+    context: Context,
+    source: PageSource,
+    initial: FixedPosition,
+    prefs: FixedPreferences,
+) : View(context) {
+    private val images = FixedPageImages(source, ::invalidate)
+    private val tiles = FixedPageTiles(images)
+    val camera =
+        FixedViewport(
+            source.pageCount,
+            prefs,
+            initial,
+            images::dimensions,
+            resources.displayMetrics.density * PAGE_GAP_DP,
+        )
+    var changed: (FixedPosition, FixedMotion, Boolean, String?) -> Unit = { _, _, _, _ -> }
+    var interaction: () -> Unit = {}
+    var toggleChrome: () -> Unit = {}
+    var pickPoint: ((Int, Float, Float) -> Unit)? = null
+    var edgeTaps = true
+    private val gestures = FixedPageGestures(this)
+    private val fling = OverScroller(context)
+    private var lastFling = 0
+    private var drag = 0f
+    private var settle: ValueAnimator? = null
+    private var motion = FixedMotion.RESTORE
+    private var delivered: FixedPosition? = null
+    private var lastError = false
+    private var visible = linkedMapOf<Int, RectF>()
+    private val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    var pin: FixedReaderEntry? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                camera.focusPin = value
+                invalidate()
+            }
+        }
+
+    init {
+        isFocusable = true
+        contentDescription = "Book page"
+    }
+
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        camera.width = w
+        camera.height = h
+        if (oldw > 0 && oldh > 0) motion = FixedMotion.INSPECT
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawColor(if (camera.prefs.inverted) Color.BLACK else PAPER_SURROUND)
+        val page = camera.position.page
+        if (images.dimensions(page) != null) camera.constrain()
+        val rect = camera.currentRect()
+        rect.offset(drag, 0f)
+        val requests = linkedMapOf<FixedTile, FixedRequest>()
+        visible = linkedMapOf()
+
+        fun draw(
+            index: Int,
+            bounds: RectF,
+        ) {
+            visible[index] = bounds
+            tiles.draw(canvas, index, bounds, camera.dims(index).crop, camera.prefs.inverted, requests)
+            drawPin(canvas, index, bounds)
+        }
+        draw(page, rect)
+        if (camera.prefs.continuous) {
+            var top = rect.top - camera.gap
+            var index = page - 1
+            while (index >= 0 && top > 0) {
+                val bounds = camera.adjacentRect(index, top - camera.extent(index).height)
+                draw(index--, bounds)
+                top = bounds.top - camera.gap
+            }
+            top = rect.bottom + camera.gap
+            index = page + 1
+            while (index < camera.count && top < height) {
+                val bounds = camera.adjacentRect(index, top)
+                draw(index++, bounds)
+                top = bounds.bottom + camera.gap
+            }
+        } else if (drag != 0f) {
+            val dir = if (drag < 0) 1 else -1
+            val next = page + readingDirection(dir)
+            if (next in 0 until camera.count) {
+                val e = camera.extent(next)
+                val offset = width * dir + drag
+                val left =
+                    if (e.width <=
+                        width
+                    ) {
+                        (width - e.width) / 2f
+                    } else if (camera.prefs.rtl) {
+                        width - e.width
+                    } else {
+                        0f
+                    }
+                val top = ((height - e.height) / 2f).coerceAtLeast(0f)
+                draw(next, RectF(left + offset, top, left + offset + e.width, top + e.height))
+            }
+        }
+        images.request(requests)
+        deliver()
+    }
+
+    private fun drawPin(
+        canvas: Canvas,
+        page: Int,
+        rect: RectF,
+    ) {
+        val note = pin ?: return
+        if (note.page != page || note.x == null || note.y == null) return
+        val crop = camera.dims(page).crop
+        val x = rect.left + crop.relativeX(note.x) * rect.width()
+        val y = rect.top + crop.relativeY(note.y) * rect.height()
+        val radius = resources.displayMetrics.density * PIN_RADIUS_DP
+        pinPaint.color = Color.WHITE
+        canvas.drawCircle(x, y, radius, pinPaint)
+        pinPaint.color = PIN_PURPLE
+        canvas.drawCircle(x, y, radius * PIN_CORE_FRACTION, pinPaint)
+    }
+
+    private fun deliver() {
+        val pos = camera.position
+        val preview = images.preview(pos.page)
+        val failed = images.failed(pos.page)
+        val waiting = preview == null && !failed
+        val unchanged = delivered == pos && lastError == failed
+        if (waiting || unchanged) return
+        val reason = if (failed) FixedMotion.FAILED else motion
+        delivered = pos
+        lastError = failed
+        motion = FixedMotion.INSPECT
+        changed(pos, reason, failed, preview?.label)
+    }
+
+    fun retry() = images.retry(camera.position.page)
+
+    fun adjust(
+        preferences: FixedPreferences,
+        resetZoom: Boolean,
+    ) {
+        camera.prefs = preferences
+        if (resetZoom) camera.set(camera.position.copy(zoom = 1f))
+        motion = FixedMotion.INSPECT
+        invalidate()
+    }
+
+    fun jump(
+        position: FixedPosition,
+        reason: FixedMotion,
+    ) {
+        stopMotion()
+        camera.set(position)
+        motion = reason
+        invalidate()
+    }
+
+    fun turn(step: Int) {
+        val target = camera.position.page + step
+        if (target in 0 until camera.count) jump(camera.target(target), FixedMotion.TURN)
+    }
+
+    fun pan(
+        dx: Float,
+        dy: Float,
+    ) {
+        val previous = camera.position.page
+        camera.move(dx, dy)
+        if (camera.position.page != previous) motion = FixedMotion.TURN
+        invalidate()
+    }
+
+    fun zoom(
+        scale: Float,
+        x: Float,
+        y: Float,
+    ) {
+        camera.zoom(scale, x, y)
+        motion = FixedMotion.INSPECT
+        invalidate()
+    }
+
+    fun trackDrag(delta: Float) {
+        val shift = (drag + delta).coerceIn(-width.toFloat(), width.toFloat())
+        val dir = if (shift < 0f) 1 else -1
+        drag = if (camera.position.page + readingDirection(dir) in 0 until camera.count) shift else 0f
+        invalidate()
+    }
+
+    fun releaseDrag(
+        velocity: Float,
+        cancelled: Boolean,
+    ) {
+        if (drag == 0f) return
+        val dir = if (drag < 0) 1 else -1
+        val flick = velocity * dir < -COMMIT_VELOCITY_DP * resources.displayMetrics.density
+        val commit = !cancelled && (abs(drag) >= width / 2f || flick)
+        val target = if (commit) -width.toFloat() * dir else 0f
+        settle =
+            ValueAnimator.ofFloat(drag, target).apply {
+                duration = TURN_DURATION_MS
+                interpolator = DecelerateInterpolator()
+                addUpdateListener {
+                    drag = it.animatedValue as Float
+                    if (it.animatedFraction >= 1f) {
+                        drag = 0f
+                        if (commit) {
+                            camera.set(camera.target(camera.position.page + readingDirection(dir)))
+                            motion = FixedMotion.TURN
+                        }
+                    }
+                    invalidate()
+                }
+                start()
+            }
+    }
+
+    fun tap(
+        x: Float,
+        y: Float,
+    ) {
+        val atEdge = x < width * EDGE_TAP_FRACTION || x > width * (1f - EDGE_TAP_FRACTION)
+        val pick = pickPoint
+        if (pick != null) {
+            val entry = visible.entries.firstOrNull { it.value.contains(x, y) && !images.failed(it.key) } ?: return
+            val crop = camera.dims(entry.key).crop
+            pick(
+                entry.key,
+                crop.originalX((x - entry.value.left) / entry.value.width()),
+                crop.originalY((y - entry.value.top) / entry.value.height()),
+            )
+        } else if (!camera.prefs.continuous && edgeTaps && atEdge) {
+            turn(readingDirection(if (x < width / 2f) -1 else 1))
+        } else {
+            performClick()
+        }
+    }
+
+    private fun readingDirection(direction: Int) = if (camera.prefs.rtl) -direction else direction
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        toggleChrome()
+        return true
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean = gestures.touch(event)
+
+    fun stopMotion() {
+        fling.forceFinished(true)
+        settle?.cancel()
+        drag = 0f
+    }
+
+    fun startFling(velocityY: Int) {
+        lastFling = 0
+        fling.fling(0, 0, 0, velocityY, 0, 0, -MAX_FLING_PX, MAX_FLING_PX)
+        postInvalidateOnAnimation()
+    }
+
+    override fun computeScroll() {
+        if (fling.computeScrollOffset()) {
+            pan(0f, (fling.currY - lastFling).toFloat())
+            lastFling = fling.currY
+            postInvalidateOnAnimation()
+        }
+    }
+
+    fun release() {
+        stopMotion()
+        images.close()
+    }
+}
