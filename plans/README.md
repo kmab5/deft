@@ -28,7 +28,7 @@ See the [confirmed M7–M10 decisions](2026-12-02-through-1.0-decisions.md) for 
 
 | Milestone | Initial version | Scope |
 |---|---|---|
-| M8 | 0.8.0 | PDF, CBZ and DjVu readers |
+| M8 | 0.8.1 | PDF, CBZ and DjVu readers |
 | M9 | 0.9.0 | TXT, FB2 and MOBI/AZW/AZW3 conversion |
 | M10 | 1.0.0 | Final polish, accessibility, performance and signed GitHub release |
 

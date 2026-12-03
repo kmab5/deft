@@ -23,7 +23,7 @@ The remaining order is:
 
 | Milestone | Scope | Initial version |
 |---|---|---|
-| M8 | PDF, CBZ and DjVu readers | 0.8.0 |
+| M8 | PDF, CBZ and DjVu readers | 0.8.1 |
 | M9 | TXT, FB2 and MOBI/AZW/AZW3 conversion | 0.9.0 |
 | M10 | Final polish, accessibility, performance and signed GitHub release | 1.0.0 |
 
