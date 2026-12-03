@@ -41,7 +41,8 @@ def source(cache, url, sha):
             run(["git", "-C", root, "config", "remote.origin.promisor", "true"])
             run(["git", "-C", root, "config", "remote.origin.partialclonefilter", "blob:none"])
             run(["git", "-C", root, "fetch", "--depth=1", "--filter=blob:none", "origin", sha])
-            run(["git", "-C", root, "sparse-checkout", "set", "--no-cone", "/*", "!/build-vendored/"])
+            run(["git", "-C", root, "sparse-checkout", "set", "--cone", "cmake", "constants", "core",
+                 "fpdfsdk", "fxbarcode", "fxjs", "public", "third_party"])
             run(["git", "-C", root, "checkout", "--detach", sha])
             revision = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
             if revision != sha:

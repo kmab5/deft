@@ -49,7 +49,7 @@ class NativePageSource private constructor(
 
     override val outline: List<OutlineEntry> by lazy {
         access { id ->
-            NativeBridge.outline(id).asList().chunked(3).map { (depth, page, title) ->
+            NativeBridge.outline(id).asList().chunked(OUTLINE_FIELDS).map { (depth, page, title) ->
                 OutlineEntry(title, page.toInt(), depth.toInt())
             }
         }
@@ -60,18 +60,16 @@ class NativePageSource private constructor(
             fun field(key: String) = NativeBridge.metadata(id, key).trim().takeIf(String::isNotEmpty)
             val xmp = xmpMetadata(NativeBridge.metadata(id, "XMP"))
             val isbn = field("ISBN")?.replace("-", "")?.replace(" ", "")
+            val creationYear = field("CreationDate")?.removePrefix("D:")?.take(YEAR_DIGITS)
             xmp.copy(
                 title = xmp.title ?: field("Title"),
                 authors = xmp.authors.ifEmpty { listOfNotNull(field("Author")) },
                 language = xmp.language ?: field("Language"),
                 publisher = xmp.publisher ?: field("Publisher"),
-                publishedDate =
-                    xmp.publishedDate ?: field(
-                        "Date",
-                    ) ?: field("CreationDate")?.removePrefix("D:")?.take(4),
+                publishedDate = xmp.publishedDate ?: field("Date") ?: creationYear,
                 description = xmp.description ?: field("Subject") ?: field("Description"),
-                isbn10 = xmp.isbn10 ?: isbn?.takeIf { it.length == 10 },
-                isbn13 = xmp.isbn13 ?: isbn?.takeIf { it.length == 13 },
+                isbn10 = xmp.isbn10 ?: isbn?.takeIf { it.length == ISBN10_DIGITS },
+                isbn13 = xmp.isbn13 ?: isbn?.takeIf { it.length == ISBN13_DIGITS },
                 pageCount = pageCount,
             )
         }
@@ -86,6 +84,10 @@ class NativePageSource private constructor(
     }
 
     companion object {
+        private const val OUTLINE_FIELDS = 3
+        private const val YEAR_DIGITS = 4
+        private const val ISBN10_DIGITS = 10
+        private const val ISBN13_DIGITS = 13
         private val engineLock = Any()
 
         fun open(
@@ -101,13 +103,13 @@ class NativePageSource private constructor(
                         format == BookFormat.PDF,
                         password.orEmpty().toByteArray(Charsets.UTF_8),
                     )
+                var transferred = false
                 try {
                     val count = NativeBridge.count(handle)
                     if (count <= 0) throw IOException("This document contains no pages")
-                    NativePageSource(handle, count)
-                } catch (failure: Throwable) {
-                    NativeBridge.close(handle)
-                    throw failure
+                    NativePageSource(handle, count).also { transferred = true }
+                } finally {
+                    if (!transferred) NativeBridge.close(handle)
                 }
             }
     }

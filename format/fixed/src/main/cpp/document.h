@@ -22,12 +22,11 @@ struct Raster {
 struct Document {
     virtual ~Document() = default;
     virtual int count() const = 0;
-    virtual std::pair<int,int> size(int page) = 0;
+    virtual std::pair<int, int> size(int page) = 0;
     virtual bool render(int page, const Raster& target) = 0;
     virtual std::string label(int page) = 0;
     virtual std::vector<Bookmark> outline() = 0;
     virtual std::string metadata(const std::string& key) = 0;
-    virtual std::string xmp() { return {}; }
 };
 
 struct PasswordRequired : std::exception {};
