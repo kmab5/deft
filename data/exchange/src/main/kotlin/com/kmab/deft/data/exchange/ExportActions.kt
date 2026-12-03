@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -74,12 +75,15 @@ internal fun ExportActions(
 
     if (snapshot == null) return
 
+    val latestPreparation by rememberUpdatedState { snapshot.prepareFile(context, format, unmatched, privacy) }
+
     fun export(toFile: Boolean) {
+        val preparation = latestPreparation
         busy = true
         scope.launch {
             try {
                 deliverExport(
-                    prepare = { snapshot.prepareFile(context, format, unmatched, privacy) },
+                    prepare = preparation,
                 ) { prepared ->
                     if (toFile) {
                         pendingFile = prepared.file.absolutePath
@@ -100,7 +104,7 @@ internal fun ExportActions(
     }
     val ready = count > 0 && !busy && pendingFile == null
     val privateCounts = profilePreview(format, snapshot, privacy)
-    ExportFooter(count, privateCounts, busy, ready, ::export)
+    ExportFooter(count, privateCounts, busy, ready) { toFile -> export(toFile) }
 }
 
 internal suspend fun finishExportSave(

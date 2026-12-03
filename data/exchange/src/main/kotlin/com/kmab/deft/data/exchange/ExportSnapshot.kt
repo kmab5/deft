@@ -70,6 +70,7 @@ internal enum class ExportFormat(
 ) {
     Profile("Reading Profile"),
     Goodreads("Goodreads CSV"),
+    StoryGraph("StoryGraph CSV"),
     Hardcover("Hardcover CSV"),
 }
 

@@ -16,12 +16,27 @@ CSV dates use yyyy/MM/dd. Ratings round half up, and zero represents an unrated 
 
 StoryGraph documents support for the three standard Goodreads status shelves, did-not-finish, and mapping custom shelves to tags. Hardcover documents its Goodreads import and currently-reading handling. Its public DNF issue records variation by shelf spelling, so check DNF mapping during import. These are documentation checks. Account imports remain device acceptance steps. [StoryGraph import FAQ](https://thestorygraph.com/) · [Hardcover importer changes](https://hardcover.app/blog/hardcover-report-for-october-2026) · [Hardcover DNF issue](https://roadmap.hardcover.app/feature-requests/posts/goodreads-import-recognize-dnf-)
 
-## 0.7.1 device review
+## Historical 0.7.1 device review
 
 **Goodreads and StoryGraph.** Select **Goodreads CSV** in Deft. The author successfully imported the six-row 0.7.0 file into StoryGraph. Goodreads itself still needs an account import test. Deft preserves its 24-column format and leaves Goodreads Book Id empty because an Open Library edition ID belongs to a different catalog.
 
 **Hardcover.** Select **Hardcover CSV** in Deft and **StoryGraph** on Hardcover’s import screen. All six rows from the review had ISBN-10 and ISBN-13 values, but Hardcover’s StoryGraph reader looks for the ISBN under `ISBN/UID` and author names under `Authors`. Several local titles also began with a series number that was absent from the confirmed edition title. This layout writes those named fields, preferring the confirmed edition’s title, authors and ISBN. For explicitly included unmatched books, it uses available embedded ISBNs and local names. Hardcover can still request a manual match when its catalog lacks an edition. A live import of the revised file remains a device check. [Hardcover’s import matching notes](https://hardcover.app/blog/hardcover-report-for-november-2026)
 
-The Hardcover layout follows a reader’s actual StoryGraph export. Dates added and last read use dd/MM/yyyy. Completed read-throughs use yyyy/MM/dd-yyyy/MM/dd, newest first. The CSV retains fractional star ratings, reading status, read count and optional category tags and reviews. Its fixture verifies field order, quoting and date values. [Original StoryGraph export with examples](https://github.com/mateusz-bak/openreads/files/14586824/StoryGraph-reduced.csv) · [Deft regression fixture](../data/exchange/src/test/resources/hardcover-storygraph.csv)
+The Hardcover layout follows a reader’s actual StoryGraph export. Dates added and last read use dd/MM/yyyy. Completed read-throughs use yyyy/MM/dd-yyyy/MM/dd, newest first. The CSV retains fractional star ratings, reading status, read count and optional category tags and reviews. Its fixture verifies field order, quoting and date values. [Original StoryGraph export with examples](https://github.com/mateusz-bak/openreads/files/14586824/StoryGraph-reduced.csv) · [Deft regression fixture](../data/exchange/src/test/resources/storygraph.csv)
 
 **Scope and privacy.** All formats can narrow the current library or selection to favorites or finished books. The privacy panel controls review text and category names for each file. Profiles also offer independent choices for personal notes, quotations and edition identifiers. Omitted categories produce an empty array, and turning off edition identifiers omits the optional editionMatch object. Both are valid v1 profiles. Shared files use the same filtered snapshot as their preview.
+
+## 0.7.2 format selection
+
+Save and Share use the format and privacy choices selected when the button is tapped. The filename, Android MIME type and the bytes of the file all follow that selection.
+
+| Deft format | Output | Import destination |
+| --- | --- | --- |
+| Reading Profile | JSON with the v1 profile schema | Deft-compatible profile readers |
+| Goodreads CSV | 24 Goodreads columns | Goodreads or StoryGraph’s Goodreads importer |
+| StoryGraph CSV | 23 StoryGraph export columns | Services with a StoryGraph import option |
+| Hardcover CSV | 35 Hardcover template columns, beginning with `Title,Author,Status` | Hardcover’s custom CSV importer after onboarding |
+
+Hardcover's case-sensitive headers come directly from its template. Deft fills the confirmed title, authors and ISBN when available. It uses Hardcover status names, ISO dates, private visibility, and optional category tags and review text. Finished attempts have paired start and finish dates. A current or unfinished reread adds its known start date and leaves its finish open. Hardcover book and edition ID cells stay empty because Open Library identifiers belong to a different catalog. The regression fixture covers the entire native header and one completed read. A live account import still needs a device test. [Hardcover template](https://docs.google.com/spreadsheets/d/11QPn6KH3mgdFJRb3p4-tzJnKN8RYbdAIZ6yrpeph188/edit) · [Hardcover fixture](../data/exchange/src/test/resources/hardcover.csv)
+
+StoryGraph currently documents Goodreads-formatted CSV as its supported bulk import. Select Goodreads CSV to import into StoryGraph itself. Select StoryGraph CSV when the receiving application explicitly requests a StoryGraph export. [StoryGraph bulk import instructions](https://thestorygraph.freshdesk.com/support/solutions/articles/79000146300-bulk-import-template)

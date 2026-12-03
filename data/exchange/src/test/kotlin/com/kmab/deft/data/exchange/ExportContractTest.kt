@@ -72,7 +72,7 @@ class ExportContractTest {
                 review = "She wrote, \"Hello!\"",
             )
         val category = ExportCategory("Book Club", emptyList(), mapOf(1L to 2.5), null)
-        val csv = GoodreadsCsv.write(ExportSnapshot(listOf(matched), listOf(category), emptyList()), reviews = true)
+        val csv = CatalogCsv.write(ExportSnapshot(listOf(matched), listOf(category), emptyList()), reviews = true)
         assertTrue(csv.contains(",0123456789,,4,"))
         assertTrue(csv.contains("2026/12/02,2026/12/02,book-club,,did-not-finish,"))
         assertTrue(csv.contains("\"She wrote, \"\"Hello!\"\"\",,,2,"))
@@ -81,7 +81,7 @@ class ExportContractTest {
     @Test fun csvRequiresExplicitUnmatchedOptInAndFollowsGoldenHeaderAndRow() {
         assertEquals(
             1,
-            GoodreadsCsv
+            CatalogCsv
                 .write(snapshot)
                 .trim()
                 .lines()
@@ -90,11 +90,11 @@ class ExportContractTest {
         val expected = checkNotNull(javaClass.getResource("/goodreads.csv")).readText().trimEnd()
         assertEquals(
             expected.replace("\r\n", "\n"),
-            GoodreadsCsv.write(snapshot, unmatched = true).trimEnd().replace("\r\n", "\n"),
+            CatalogCsv.write(snapshot, unmatched = true).trimEnd().replace("\r\n", "\n"),
         )
     }
 
-    @Test fun hardcoverFileUsesStoryGraphImportColumnsAndTheConfirmedEdition() {
+    @Test fun platformCsvFilesUseTheirOwnHeadersAndConfirmedEdition() {
         val matched =
             book.copy(
                 edition =
@@ -111,19 +111,45 @@ class ExportContractTest {
             )
         val category = ExportCategory("My shelf", emptyList(), mapOf(1L to 0.0), null)
         val data = ExportSnapshot(listOf(matched), listOf(category), emptyList(), ZoneOffset.UTC)
-        val csv = GoodreadsCsv.write(data, storyGraph = true)
+        val csv = CatalogCsv.write(data, format = ExportFormat.StoryGraph)
         val actual = csv.trimEnd().replace("\r\n", "\n")
         val expected =
             checkNotNull(
-                javaClass.getResource("/hardcover-storygraph.csv"),
+                javaClass.getResource("/storygraph.csv"),
             ).readText().trimEnd().replace("\r\n", "\n")
         assertEquals(expected, actual)
-        assertFalse(GoodreadsCsv.write(data, categories = false, storyGraph = true).contains("my-shelf"))
+        val hardcover = CatalogCsv.write(data, format = ExportFormat.Hardcover).trimEnd().replace("\r\n", "\n")
+        val nativeTemplate = checkNotNull(javaClass.getResource("/hardcover.csv")).readText().trimEnd()
+        assertEquals(nativeTemplate.replace("\r\n", "\n"), hardcover)
+        assertFalse(CatalogCsv.write(data, categories = false, format = ExportFormat.StoryGraph).contains("my-shelf"))
         val local = ExportSnapshot(listOf(book.copy(localIsbn13 = "9780441172719")), emptyList(), emptyList())
-        assertTrue(GoodreadsCsv.write(local, unmatched = true, storyGraph = true).contains(",9780441172719,"))
+        assertTrue(
+            CatalogCsv.write(local, unmatched = true, format = ExportFormat.StoryGraph).contains(",9780441172719,"),
+        )
     }
 
-    @Test fun hardcoverReadDatesUseTheRecordedOffsetWhenExportingAfterTravel() {
+    @Test fun hardcoverUsesTheNativeUnreadStatus() {
+        val data = ExportSnapshot(listOf(book.copy(reads = emptyList())), emptyList(), emptyList())
+        val csv = CatalogCsv.write(data, unmatched = true, format = ExportFormat.Hardcover)
+        assertTrue(csv.contains(",Want To Read,Private,"))
+    }
+
+    @Test fun hardcoverRetainsTheStartOfAnUnfinishedReread() {
+        val completed = ReadThrough(1, 1, now.minusSeconds(86400), now, ReadThroughOutcome.FINISHED)
+        val current = ReadThrough(2, 1, now.plusSeconds(86400), null, ReadThroughOutcome.IN_PROGRESS)
+        val data =
+            ExportSnapshot(
+                listOf(book.copy(reads = listOf(current, completed))),
+                emptyList(),
+                emptyList(),
+                ZoneOffset.UTC,
+            )
+        val csv = CatalogCsv.write(data, unmatched = true, format = ExportFormat.Hardcover)
+        assertTrue(csv.contains(",Currently Reading,Private,"))
+        assertTrue(csv.contains("""2026-12-02,"2026-12-01, 2026-12-03",2026-12-02,3.5,"""))
+    }
+
+    @Test fun storyGraphReadDatesUseTheRecordedOffsetWhenExportingAfterTravel() {
         val read =
             ReadThrough(
                 1,
@@ -140,7 +166,7 @@ class ExportContractTest {
                 emptyList(),
                 ZoneOffset.ofHours(9),
             )
-        val csv = GoodreadsCsv.write(data, unmatched = true, storyGraph = true)
+        val csv = CatalogCsv.write(data, unmatched = true, format = ExportFormat.StoryGraph)
         assertTrue(csv.contains(",02/12/2026,2026/12/02-2026/12/02,1,"))
     }
 

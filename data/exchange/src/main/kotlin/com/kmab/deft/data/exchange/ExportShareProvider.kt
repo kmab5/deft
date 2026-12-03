@@ -71,6 +71,7 @@ internal fun ExportSnapshot.prepareFile(
         when (format) {
             ExportFormat.Profile -> "deft-profile-$day.json" to "application/json"
             ExportFormat.Goodreads -> "deft-books-$day.csv" to "text/csv"
+            ExportFormat.StoryGraph -> "deft-storygraph-$day.csv" to "text/csv"
             ExportFormat.Hardcover -> "deft-hardcover-$day.csv" to "text/csv"
         }
     val output = ExportFile(File(directory, filename), mime)
@@ -83,7 +84,7 @@ internal fun ExportSnapshot.prepareFile(
                     .orEmpty()
             ProfileExporter(this).model(privacy, version, now).toString(2)
         } else {
-            GoodreadsCsv.write(this, unmatched, privacy.reviews, privacy.categories, format == ExportFormat.Hardcover)
+            CatalogCsv.write(this, unmatched, privacy.reviews, privacy.categories, format)
         }
     check(directory.mkdirs())
     try {

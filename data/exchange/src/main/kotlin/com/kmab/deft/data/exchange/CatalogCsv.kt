@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-object GoodreadsCsv {
+internal object CatalogCsv {
     private const val HEADER =
         "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding," +
             "Number of Pages,Year Published,Original Publication Year,Date Read,Date Added," +
@@ -21,6 +21,13 @@ object GoodreadsCsv {
             "Dates Read,Read Count,Moods,Pace,Character- or Plot-Driven?,Strong Character Development?," +
             "Loveable Characters?,Diverse Characters?,Flawed Characters?,Star Rating,Review,Content Warnings," +
             "Content Warning Description,Tags,Owned?"
+    private const val HARDCOVER_HEADER =
+        "Title,Author,Status,Privacy,Hardcover Book ID,Hardcover Edition ID,ISBN 10,ISBN 13,ASIN,Media," +
+            "Country Code,Language Code,Binding,Pages,Duration in Seconds,Publish Date,Publisher,Genres,Moods," +
+            "Tags,Content Warnings,Lists,Date Added,Date Started,Date Finished,Rating,Review," +
+            "Review Contains Spoilers," +
+            "Sponsored Review,Review Date,Review URL,Review Media URL,Private Notes,Owned,Compilation"
+    private val hardcoverColumns = HARDCOVER_HEADER.split(',')
     private val storyDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
     private const val YEAR_DIGITS = 4
     private val date = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.ROOT)
@@ -32,14 +39,21 @@ object GoodreadsCsv {
         unmatched: Boolean = false,
         reviews: Boolean = false,
         categories: Boolean = true,
-        storyGraph: Boolean = false,
+        format: ExportFormat = ExportFormat.Goodreads,
     ): String =
         buildString {
-            append(if (storyGraph) STORYGRAPH_HEADER else HEADER).append("\r\n")
+            val (header, fields) =
+                when (format) {
+                    ExportFormat.Goodreads -> HEADER to CsvBook::goodreads
+                    ExportFormat.StoryGraph -> STORYGRAPH_HEADER to CsvBook::storyGraph
+                    ExportFormat.Hardcover -> HARDCOVER_HEADER to CsvBook::hardcover
+                    ExportFormat.Profile -> error("Reading Profile requires the JSON writer.")
+                }
+            append(header).append("\r\n")
             val shelves = if (categories) categoryShelves(snapshot.categories) else emptyMap()
             snapshot.books.filter { it.edition != null || unmatched }.forEach { book ->
                 val row = CsvBook(book, snapshot.zone, shelves[book.id].orEmpty(), reviews)
-                val values = if (storyGraph) row.storyGraph() else row.goodreads()
+                val values = fields(row)
                 append(values.joinToString(",") { escape(it?.toString().orEmpty()) }).append("\r\n")
             }
         }
@@ -98,6 +112,56 @@ object GoodreadsCsv {
                 "",
             )
 
+        private val catalogTitle get() = book.edition?.title?.takeIf(String::isNotBlank) ?: book.title
+        private val catalogAuthors get() =
+            book.edition
+                ?.authors
+                .orEmpty()
+                .ifEmpty { book.authors }
+                .joinToString(", ")
+
+        fun hardcover(): List<Any?> {
+            val status =
+                when (book.state) {
+                    BookState.FINISHED -> "Read"
+                    BookState.READING, BookState.PAUSED -> "Currently Reading"
+                    BookState.NOT_STARTED -> "Want To Read"
+                    BookState.ABANDONED -> "Did Not Finish"
+                }
+            val completed = finished.filter { it.endedAt != null }.sortedBy { it.startedAt }
+            val current = book.reads.maxByOrNull { it.id }?.takeIf { it.outcome != ReadThroughOutcome.FINISHED }
+            val attempts = completed + listOfNotNull(current)
+            val started =
+                attempts.joinToString(", ") {
+                    it.startedAt
+                        .atZone(it.zone())
+                        .toLocalDate()
+                        .toString()
+                }
+            val ended = completed.mapNotNull { it.endedAt?.atZone(it.zone())?.toLocalDate() }.joinToString(", ")
+            val published = book.year?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+            val values =
+                mapOf(
+                    "Title" to catalogTitle,
+                    "Author" to catalogAuthors,
+                    "Status" to status,
+                    "Privacy" to "Private",
+                    "ISBN 10" to isbn10,
+                    "ISBN 13" to isbn13,
+                    "Media" to "Ebook",
+                    "Pages" to book.pages,
+                    "Publish Date" to published,
+                    "Publisher" to book.publisher,
+                    "Tags" to shelves,
+                    "Date Added" to added.toLocalDate(),
+                    "Date Started" to started,
+                    "Date Finished" to ended,
+                    "Rating" to book.rating,
+                    "Review" to review,
+                )
+            return hardcoverColumns.map(values::get)
+        }
+
         fun storyGraph(): List<Any?> {
             val dates =
                 finished.sortedByDescending { it.endedAt }.mapNotNull { read ->
@@ -105,12 +169,8 @@ object GoodreadsCsv {
                     "${read.startedAt.atZone(ended.zone).format(date)}-${ended.format(date)}"
                 }
             return listOf(
-                book.edition?.title?.takeIf(String::isNotBlank) ?: book.title,
-                book.edition
-                    ?.authors
-                    .orEmpty()
-                    .ifEmpty { book.authors }
-                    .joinToString(", "),
+                catalogTitle,
+                catalogAuthors,
                 "",
                 isbn13 ?: isbn10,
                 "digital",

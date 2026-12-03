@@ -152,7 +152,8 @@ private fun FormatPanel(
             when (format) {
                 ExportFormat.Profile -> "A portable JSON profile of your reading history."
                 ExportFormat.Goodreads -> "Choose Goodreads import in Goodreads or StoryGraph."
-                ExportFormat.Hardcover -> "In Hardcover, choose Import → StoryGraph to match by ISBN and edition name."
+                ExportFormat.StoryGraph -> "For StoryGraph exports. For imports into StoryGraph, choose Goodreads CSV."
+                ExportFormat.Hardcover -> "In Hardcover, choose Import → Hardcover CSV (custom CSV)."
             },
         )
     }
