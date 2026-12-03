@@ -50,7 +50,11 @@ object FixedDocument {
     ): PageSource {
         val file = File.createTempFile("deft-page-", ".tmp", stagingDirectory(directory))
         try {
-            file.outputStream().use { input.copyTo(it) }
+            if (format == BookFormat.PDF) {
+                copyPdfInput(input, file)
+            } else {
+                file.outputStream().use { input.copyTo(it) }
+            }
             return owned(openFile(file, format, password)) { file.delete() }
         } catch (error: Throwable) {
             file.delete()
@@ -65,7 +69,16 @@ object FixedDocument {
     ): PageSource =
         when (format) {
             BookFormat.CBZ -> CbzSource.open(file)
-            BookFormat.PDF, BookFormat.DJVU -> NativePageSource.open(file, format, password)
+            BookFormat.PDF ->
+                try {
+                    NativePageSource.open(file, format, password)
+                } catch (error: IOException) {
+                    if (error.message != "Could not open PDF") throw error
+                    val detail =
+                        pdfFailureDetail(file) ?: "The PDF could not be decoded. Try another copy."
+                    throw IOException(detail, error)
+                }
+            BookFormat.DJVU -> NativePageSource.open(file, format, password)
             else -> throw IOException("This document has no fixed-layout reader.")
         }
 
