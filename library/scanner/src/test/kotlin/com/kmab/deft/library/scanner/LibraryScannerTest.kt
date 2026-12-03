@@ -114,6 +114,20 @@ class LibraryScannerTest {
             assertEquals(0, tree.opens)
         }
 
+    @Test fun retriesLegacyPdfOpenErrorsOnUpgradeOnly() =
+        runBlocking {
+            tree.put("pdf", bytes = "%PDF-1.4".toByteArray())
+            val (entry, bytes) = tree.files.getValue("pdf")
+            tree.files["pdf"] = entry.copy(name = "test.pdf") to bytes
+            scanner.scan(listOf("R"), setOf(BookFormat.PDF))
+            val dao = db.bookDao()
+            val book = requireNotNull(dao.getById(books().single().id))
+            dao.update(book.copy(metadataError = "Could not open PDF"))
+            assertEquals(listOf(book.id), dao.fixedBooksWithoutMetadata())
+            dao.update(book.copy(metadataError = "This file contains HTML instead of PDF pages."))
+            assertTrue(dao.fixedBooksWithoutMetadata().isEmpty())
+        }
+
     @Test fun initialImportOf1500EpubsResumesAfterBudgetWithoutLosingBooks() =
         runBlocking {
             repeat(1500) { n ->

@@ -20,7 +20,8 @@ abstract class BookDao {
 
     @Query(
         "SELECT id FROM books WHERE format IN ('PDF','CBZ','DJVU') " +
-            "AND pageCount IS NULL AND metadataError IS NULL AND drmProtected = 0",
+            "AND pageCount IS NULL AND drmProtected = 0 " +
+            "AND (metadataError IS NULL OR (format = 'PDF' AND metadataError = 'Could not open PDF'))",
     )
     abstract suspend fun fixedBooksWithoutMetadata(): List<Long>
 
