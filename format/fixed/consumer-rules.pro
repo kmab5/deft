@@ -1,0 +1,3 @@
+-keep class com.kmab.deft.format.fixed.NativeBridge { *; }
+-keep class com.kmab.deft.format.fixed.PasswordRequiredException { <init>(); }
+-keep class com.kmab.deft.format.fixed.ProtectedDocumentException { <init>(); }

@@ -6,7 +6,39 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86, x86_64, host]
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: native
+        with:
+          path: format/fixed/build/native/libs/${{ matrix.abi }}
+          key: deft-engines-linux-${{ matrix.abi }}-${{ hashFiles('format/fixed/build_native.py', 'format/fixed/native_fixture.py', 'format/fixed/src/main/cpp/**') }}
+      - uses: android-actions/setup-android@v3
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          packages: 'cmake;3.22.1 ndk;28.2.13676358'
+      - name: Compile verified decoder sources
+        if: steps.native.outputs.cache-hit != 'true'
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          python3 format/fixed/build_native.py --abi "$ABI" --jobs 4
+          if [[ "$ABI" == host ]]; then
+            mkdir -p format/fixed/build/native/libs/host
+            echo "Native PDF and DjVu smoke tests passed" > format/fixed/build/native/libs/host/smoke.txt
+          fi
   check:
+    needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -21,8 +53,28 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1 ndk;28.2.13676358'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Restore arm64-v8a page engines
+        uses: actions/cache/restore@v4
+        with:
+          path: format/fixed/build/native/libs/arm64-v8a
+          key: deft-engines-linux-arm64-v8a-${{ hashFiles('format/fixed/build_native.py', 'format/fixed/native_fixture.py', 'format/fixed/src/main/cpp/**') }}
+      - name: Restore armeabi-v7a page engines
+        uses: actions/cache/restore@v4
+        with:
+          path: format/fixed/build/native/libs/armeabi-v7a
+          key: deft-engines-linux-armeabi-v7a-${{ hashFiles('format/fixed/build_native.py', 'format/fixed/native_fixture.py', 'format/fixed/src/main/cpp/**') }}
+      - name: Restore x86 page engines
+        uses: actions/cache/restore@v4
+        with:
+          path: format/fixed/build/native/libs/x86
+          key: deft-engines-linux-x86-${{ hashFiles('format/fixed/build_native.py', 'format/fixed/native_fixture.py', 'format/fixed/src/main/cpp/**') }}
+      - name: Restore x86_64 page engines
+        uses: actions/cache/restore@v4
+        with:
+          path: format/fixed/build/native/libs/x86_64
+          key: deft-engines-linux-x86_64-${{ hashFiles('format/fixed/build_native.py', 'format/fixed/native_fixture.py', 'format/fixed/src/main/cpp/**') }}
       - name: Configure signing
         env:
           DEFT_KEYSTORE_BASE64: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.DEFT_KEYSTORE_BASE64 || '' }}
