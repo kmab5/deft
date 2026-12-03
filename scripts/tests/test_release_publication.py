@@ -3,9 +3,11 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+import tempfile
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from release_publication import release_version, validate_certificate
+from release_publication import release_version, validate_certificate, validate_page_engines
 
 
 class ReleasePublicationTest(unittest.TestCase):
@@ -22,6 +24,16 @@ class ReleasePublicationTest(unittest.TestCase):
                        'CN=Deft CI Only\ncertificate SHA-256 digest: ' + expected, ''):
             with self.subTest(output=output), self.assertRaises(ValueError):
                 validate_certificate(output, expected)
+
+    def test_other_native_libraries_cannot_mask_a_missing_page_engine(self):
+        with tempfile.TemporaryDirectory() as directory:
+            apk = Path(directory) / "deft.apk"
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("lib/arm64-v8a/libdeftpages.so", b"fixture")
+                archive.writestr("lib/x86_64/libunrelated.so", b"fixture")
+            validate_page_engines(apk, {"arm64-v8a"})
+            with self.assertRaises(ValueError):
+                validate_page_engines(apk, {"arm64-v8a", "x86_64"})
 
     def test_release_requires_all_signing_secrets_before_creating_any_key(self):
         env = {key: value for key, value in os.environ.items() if not key.startswith('DEFT_')}

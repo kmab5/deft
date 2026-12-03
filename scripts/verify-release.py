@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 from release_sdk import resolve_sdk
-from release_publication import validate_certificate
+from release_publication import SUPPORTED_ABIS, validate_certificate, validate_page_engines
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--allow-ci", action="store_true", help="Permit an explicitly CI-only certificate inside CI")
@@ -23,6 +23,8 @@ tools = sorted((sdk / "build-tools").glob("*"), key=lambda p: tuple(int(n) for n
 if not tools:
     raise SystemExit("Android build tools are missing.")
 apk = args.apk or root / "app/build/outputs/apk/release/app-release.apk"
+if apk.is_file() and not args.apk:
+    validate_page_engines(apk, SUPPORTED_ABIS)
 mapping = root / "app/build/outputs/mapping/release/mapping.txt"
 if not apk.is_file() or not mapping.is_file() or not mapping.stat().st_size:
     raise SystemExit("Signed APK or R8 mapping is missing; run assembleRelease first.")
