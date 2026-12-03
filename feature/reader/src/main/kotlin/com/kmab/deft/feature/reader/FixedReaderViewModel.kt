@@ -94,9 +94,9 @@ internal class FixedReaderViewModel
                 sequenceOf(jump, details.currentLocator)
                     .mapNotNull(FixedLocator::position)
                     .firstOrNull { it.page < count } ?: prefs.startPosition()
+            books.recordOpened(book)
             mutable.value =
                 FixedReaderState(true, initial, prefs, openingChoice = snapshot.state.takeIf(::requiresReadingChoice))
-            books.recordOpened(book)
             viewModelScope.launch {
                 books.observeBookmarks(bookId).collect { rows ->
                     mutable.update { it.copy(bookmarks = rows) }
