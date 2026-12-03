@@ -59,6 +59,7 @@ class NativePageSource private constructor(
         access { id ->
             fun field(key: String) = NativeBridge.metadata(id, key).trim().takeIf(String::isNotEmpty)
             val xmp = xmpMetadata(NativeBridge.metadata(id, "XMP"))
+            val isbn = field("ISBN")?.replace("-", "")?.replace(" ", "")
             xmp.copy(
                 title = xmp.title ?: field("Title"),
                 authors = xmp.authors.ifEmpty { listOfNotNull(field("Author")) },
@@ -69,6 +70,8 @@ class NativePageSource private constructor(
                         "Date",
                     ) ?: field("CreationDate")?.removePrefix("D:")?.take(4),
                 description = xmp.description ?: field("Subject") ?: field("Description"),
+                isbn10 = xmp.isbn10 ?: isbn?.takeIf { it.length == 10 },
+                isbn13 = xmp.isbn13 ?: isbn?.takeIf { it.length == 13 },
                 pageCount = pageCount,
             )
         }
