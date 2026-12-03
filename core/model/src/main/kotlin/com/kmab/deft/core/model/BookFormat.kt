@@ -18,6 +18,8 @@ enum class BookFormat(
     CBZ("CBZ", listOf("cbz"), LayoutKind.FIXED),
     ;
 
+    val readable: Boolean get() = this == EPUB || layout == LayoutKind.FIXED
+
     companion object {
         private val extensionsByLength =
             entries

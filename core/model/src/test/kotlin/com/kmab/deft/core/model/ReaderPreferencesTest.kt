@@ -20,6 +20,14 @@ class ReaderPreferencesTest {
         assertEquals(0f, ReaderPreferences(brightness = -1f).normalized().brightness)
     }
 
+    @Test fun fixedOpeningDefaultsAreScopedByFormatAndKeepComicDirection() {
+        val prefs = ReaderPreferences(fixedDefaults = mapOf(BookFormat.CBZ to FixedStart(true, FixedFit.HEIGHT)))
+        assertEquals(FixedPreferences(true, FixedFit.HEIGHT, rtl = true), prefs.fixedStart(BookFormat.CBZ, true))
+        assertEquals(FixedPreferences(true, FixedFit.WIDTH), prefs.fixedStart(BookFormat.PDF, false))
+        assertEquals(FixedPreferences(true, FixedFit.WIDTH), prefs.fixedStart(BookFormat.DJVU, false))
+        assertEquals(FixedPreferences(false, FixedFit.PAGE), ReaderPreferences().fixedStart(BookFormat.CBZ, false))
+    }
+
     @Test fun builtInThemesMatchReadablePalettesAndFollowSystemSelection() {
         assertEquals(listOf("light", "sepia", "dark", "black"), ReaderThemes.builtIn.map { it.id })
         ReaderThemes.builtIn.forEach {

@@ -18,6 +18,12 @@ abstract class BookDao {
     @Query("SELECT * FROM books WHERE contentHash = :hash")
     abstract suspend fun findByHash(hash: String): BookEntity?
 
+    @Query(
+        "SELECT id FROM books WHERE format IN ('PDF','CBZ','DJVU') " +
+            "AND pageCount IS NULL AND metadataError IS NULL AND drmProtected = 0",
+    )
+    abstract suspend fun fixedBooksWithoutMetadata(): List<Long>
+
     @Insert abstract suspend fun insert(book: BookEntity): Long
 
     @Update abstract suspend fun update(book: BookEntity)
@@ -47,6 +53,12 @@ abstract class BookDao {
     abstract suspend fun recordOpened(
         id: Long,
         at: Instant,
+    )
+
+    @Query("UPDATE books SET readerPrefsJson = :json WHERE id = :id")
+    abstract suspend fun saveReaderPreferences(
+        id: Long,
+        json: String,
     )
 
     @Query("UPDATE books SET ignored = :ignored WHERE id = :id")
@@ -79,7 +91,7 @@ abstract class BookDao {
  COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
  COALESCE((SELECT f.displayPath FROM book_files f WHERE f.bookId = b.id ORDER BY f.missing, f.displayPath COLLATE NOCASE, f.id LIMIT 1), '') AS fileLocation,
  NOT EXISTS (SELECT 1 FROM book_files f WHERE f.bookId = b.id AND f.missing = 0) AS missing, b.drmProtected
- FROM books b  WHERE b.ignored = 0 AND b.drmProtected = 0 AND b.format = 'EPUB'
+ FROM books b  WHERE b.ignored = 0 AND b.drmProtected = 0 AND b.format IN ('EPUB', 'PDF', 'DJVU', 'CBZ')
       AND b.currentLocator IS NOT NULL AND b.lastOpenedAt IS NOT NULL
       AND EXISTS (SELECT 1 FROM book_files f WHERE f.bookId = b.id AND f.missing = 0)
       ORDER BY b.lastOpenedAt DESC, b.id DESC LIMIT 1

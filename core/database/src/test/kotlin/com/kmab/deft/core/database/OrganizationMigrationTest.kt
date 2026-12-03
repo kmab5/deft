@@ -26,7 +26,7 @@ class OrganizationMigrationTest {
                     AppDatabase::class.java,
                 ).build()
         try {
-            assertEquals(12, db.openHelper.writableDatabase.version)
+            assertEquals(13, db.openHelper.writableDatabase.version)
         } finally {
             db.close()
         }
@@ -48,6 +48,7 @@ class OrganizationMigrationTest {
                         DatabaseMigrations.FROM_9_TO_10,
                         DatabaseMigrations.FROM_10_TO_11,
                         DatabaseMigrations.FROM_11_TO_12,
+                        DatabaseMigrations.FROM_12_TO_13,
                     ).build()
             try {
                 val book = db.bookDao().getById(1)!!

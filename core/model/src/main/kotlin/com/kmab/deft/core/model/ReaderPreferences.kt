@@ -34,6 +34,7 @@ data class ReaderPreferences(
     val autoScrollEnabled: Boolean = false,
     val autoScrollMeasured: Boolean = false,
     val autoScrollSeconds: Int = 30,
+    val fixedDefaults: Map<BookFormat, FixedStart> = emptyMap(),
 ) {
     fun normalized(): ReaderPreferences =
         copy(

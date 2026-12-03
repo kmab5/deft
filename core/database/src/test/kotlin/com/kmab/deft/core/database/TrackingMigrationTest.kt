@@ -41,6 +41,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_9_TO_10,
                         DatabaseMigrations.FROM_10_TO_11,
                         DatabaseMigrations.FROM_11_TO_12,
+                        DatabaseMigrations.FROM_12_TO_13,
                     ).build()
             try {
                 val book = db.bookDao().getById(1)!!
@@ -97,6 +98,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_9_TO_10,
                         DatabaseMigrations.FROM_10_TO_11,
                         DatabaseMigrations.FROM_11_TO_12,
+                        DatabaseMigrations.FROM_12_TO_13,
                     ).build()
             try {
                 val sessions = db.trackingDao().getSessions(1)
@@ -144,6 +146,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_9_TO_10,
                         DatabaseMigrations.FROM_10_TO_11,
                         DatabaseMigrations.FROM_11_TO_12,
+                        DatabaseMigrations.FROM_12_TO_13,
                     ).build()
             try {
                 val reads = db.trackingDao().getReadThroughs(1).associateBy { it.id }
@@ -173,8 +176,11 @@ class TrackingMigrationTest {
             val db =
                 Room
                     .databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(DatabaseMigrations.FROM_10_TO_11, DatabaseMigrations.FROM_11_TO_12)
-                    .build()
+                    .addMigrations(
+                        DatabaseMigrations.FROM_10_TO_11,
+                        DatabaseMigrations.FROM_11_TO_12,
+                        DatabaseMigrations.FROM_12_TO_13,
+                    ).build()
             try {
                 val session = db.trackingDao().getSessions(1).single()
                 assertNull(session.manualPositionDelta)
@@ -205,6 +211,26 @@ class TrackingMigrationTest {
                 db.close()
             }
             context.deleteDatabase(name)
+            Unit
+        }
+
+    @Test fun m7MigrationPreservesPositionAndDefaultsPerBookView() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val name = "fixed-migration.db"
+            context.deleteDatabase(name)
+            createDatabase(context, name, 12)
+            val db = DatabaseModule.open(context, name)
+            try {
+                val book = requireNotNull(db.bookDao().getById(1))
+                assertEquals("kept-locator", book.currentLocator)
+                assertEquals(null, book.readerPrefsJson)
+                db.bookDao().saveReaderPreferences(1, "{}")
+                assertEquals("{}", db.bookDao().getById(1)?.readerPrefsJson)
+            } finally {
+                db.close()
+                context.deleteDatabase(name)
+            }
             Unit
         }
 
