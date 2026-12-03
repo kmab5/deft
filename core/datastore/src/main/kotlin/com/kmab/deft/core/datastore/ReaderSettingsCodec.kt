@@ -99,9 +99,9 @@ internal object ReaderSettingsCodec {
         buildMap {
             for (format in BookFormat.entries.filter { it.layout == LayoutKind.FIXED }) {
                 val value = settings?.optJSONObject(format.name) ?: continue
-                val fit = FixedFit.entries.find { it.name == value.optString("fit") } ?: continue
-                val continuous = value.opt("continuous") as? Boolean ?: continue
-                put(format, FixedStart(continuous, fit))
+                val fit = FixedFit.entries.find { it.name == value.optString("fit") }
+                val continuous = value.opt("continuous") as? Boolean
+                if (continuous != null && fit != null) put(format, FixedStart(continuous, fit))
             }
         }
 

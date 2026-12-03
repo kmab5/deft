@@ -74,10 +74,7 @@ class BackupRoundTripTest {
                 assertEquals(1, preview.info.books)
                 val copy = DatabaseModule.open(context, File(preview.stage, "new/deft.db").path)
                 try {
-                    val restoredBook = requireNotNull(copy.bookDao().getById(book.id))
-                    assertEquals("Latest committed review", restoredBook.review)
-                    assertEquals(view, restoredBook.readerPrefsJson)
-                    assertEquals("Diagram", copy.highlightDao().findAt(book.id, pageNote)?.note)
+                    assertRestoredReading(copy, book.id, view, pageNote)
                 } finally {
                     copy.close()
                 }
@@ -132,6 +129,18 @@ class BackupRoundTripTest {
         } finally {
             db.close()
         }
+    }
+
+    private suspend fun assertRestoredReading(
+        db: AppDatabase,
+        bookId: Long,
+        view: String,
+        pageNote: String,
+    ) {
+        val book = requireNotNull(db.bookDao().getById(bookId))
+        assertEquals("Latest committed review", book.review)
+        assertEquals(view, book.readerPrefsJson)
+        assertEquals("Diagram", db.highlightDao().findAt(bookId, pageNote)?.note)
     }
 
     private suspend fun seedFixedReading(
