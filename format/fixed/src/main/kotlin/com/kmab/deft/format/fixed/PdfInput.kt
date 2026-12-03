@@ -1,6 +1,7 @@
 package com.kmab.deft.format.fixed
 
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -24,7 +25,12 @@ internal fun copyPdfInput(
     source.reset()
     staged.outputStream().use { output ->
         if (wrapped) {
-            GZIPInputStream(source).use { it.copyWithinBudget(output, expansionLimit) }
+            // End the inflater without closing the stream owned by the scanner or SAF caller.
+            val borrowed =
+                object : FilterInputStream(source) {
+                    override fun close() = Unit
+                }
+            GZIPInputStream(borrowed).use { it.copyWithinBudget(output, expansionLimit) }
         } else {
             source.copyTo(output)
         }

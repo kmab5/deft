@@ -2,11 +2,13 @@ package com.kmab.deft.format.fixed
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.GZIPOutputStream
@@ -32,6 +34,19 @@ class PdfInputTest {
         assertThrows(IOException::class.java) {
             copyPdfInput(wrapped.copyOf(wrapped.size - 2).inputStream(), staged, pdf.size.toLong())
         }
+    }
+
+    @Test fun leavesTheBorrowedScannerStreamOpen() {
+        var closed = false
+        val input =
+            object : ByteArrayInputStream(compress(pdf)) {
+                override fun close() {
+                    closed = true
+                    super.close()
+                }
+            }
+        copyPdfInput(input, directory.newFile())
+        assertFalse(closed)
     }
 
     @Test fun distinguishesWebDownloadsAndIncompletePdfFromAnUnexplainedDecoderFailure() {
