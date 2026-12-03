@@ -10,7 +10,6 @@ import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedStart
 import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.fixedStart
-import java.util.Locale
 
 @Composable
 internal fun FixedStartSettings(
@@ -32,7 +31,13 @@ internal fun FixedStartSettings(
             }
         }
         SettingDivider()
-        Choices("fit", FixedFit.entries, start.fit, { it.name.lowercase(Locale.ROOT) }) { fit ->
+        Choices("fit", FixedFit.entries, start.fit, {
+            when (it) {
+                FixedFit.PAGE -> "whole page"
+                FixedFit.WIDTH -> "width"
+                FixedFit.HEIGHT -> "height"
+            }
+        }) { fit ->
             update { current ->
                 val choice = FixedStart(current.fixedStart(selectedFormat, false).continuous, fit)
                 current.copy(fixedDefaults = current.fixedDefaults + (selectedFormat to choice))
