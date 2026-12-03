@@ -126,6 +126,12 @@ internal class MatchingRepository(
                 }
             }.also { prefs.edit().putBoolean("remaining", unmatchedOnly).apply() }
 
+    suspend fun retrySelection(ids: List<Long>) =
+        db.withTransaction { ids.distinct().chunked(QUEUE_INSERT_SIZE).forEach { dao.resetForLookup(it) } }
+
+    suspend fun removeFromQueue(ids: List<Long>) =
+        db.withTransaction { ids.distinct().chunked(QUEUE_INSERT_SIZE).forEach { dao.remove(it) } }
+
     suspend fun recheck(id: Long) {
         dao.entry(id)?.let { dao.queue(it.copy(status = UNCHECKED, automatic = false)) }
     }
@@ -136,7 +142,6 @@ internal class MatchingRepository(
     ): String? =
         try {
             runQueue(ids, progress)
-            null
         } catch (failure: IOException) {
             lookupError(failure)
         }
@@ -144,7 +149,7 @@ internal class MatchingRepository(
     private suspend fun runQueue(
         ids: List<Long>,
         progress: (Int, Int) -> Unit,
-    ) {
+    ): String? {
         check(consented)
         ids.singleOrNull()?.let { dao.requireReview(it) }
         val selection = ids.toSet()
@@ -153,32 +158,48 @@ internal class MatchingRepository(
             books.first().filter {
                 it.inScope(selection, remaining) && it.entry.status in setOf(UNCHECKED, FAILED)
             }
-        val total = pending.size
         var checked = 0
-        progress(checked, total)
-        pending.firstOrNull()?.let {
-            lookup(it)
-            progress(++checked, total)
+        var failed = 0
+        var lastFailure: String? = null
+        val done: (IOException?) -> Unit = { failure ->
+            if (failure != null) {
+                failed++
+                lastFailure = lookupError(failure)
+            }
+            progress(++checked, pending.size)
         }
+        progress(0, pending.size)
+        pending.firstOrNull()?.let { lookup(it, done) }
         pending.drop(1).chunked(ISBN_BATCH_SIZE).forEach { group ->
-            val numbered = group.filter { it.local.isbn != null }
-            if (numbered.isNotEmpty()) {
-                if (numbered.size > 1) batch(numbered) else lookup(numbered.single())
-                checked += numbered.size
-                progress(checked, total)
-            }
-            group.filter { it.local.isbn == null }.forEach {
-                lookup(it)
-                progress(++checked, total)
-            }
+            val (numbered, unnumbered) = group.partition { it.local.isbn != null }
+            if (numbered.size > 1) batch(numbered, done) else numbered.forEach { lookup(it, done) }
+            unnumbered.forEach { lookup(it, done) }
+        }
+        return when (failed) {
+            0 -> null
+            1 -> "1 lookup failed. $lastFailure"
+            else -> "$failed lookups failed. Retry them from the queue."
         }
     }
 
-    private suspend fun batch(group: List<MatchingBook>) {
-        val result = attempt(group) { provider.isbns(group.mapNotNull { it.local.isbn }.distinct()) } ?: return
-        if (!result.complete) {
-            // A truncated batch can hide another selected ISBN. Resolve each query before classification.
-            group.forEach { lookup(it) }
+    private suspend fun batch(
+        group: List<MatchingBook>,
+        done: (IOException?) -> Unit,
+    ) {
+        check(consented)
+        val result =
+            try {
+                provider.isbns(group.mapNotNull { it.local.isbn }.distinct())
+            } catch (failure: IOException) {
+                if (failure.pausesQueue()) {
+                    dao.markFailed(group.map { it.entry.bookId })
+                    throw failure
+                }
+                null
+            }
+        if (result == null || !result.complete) {
+            // An incomplete or malformed batch may hide a valid individual edition.
+            group.forEach { lookup(it, done) }
         } else {
             db.withTransaction {
                 group.forEach { book ->
@@ -186,25 +207,26 @@ internal class MatchingRepository(
                     finish(book, SearchResult(candidates, true))
                 }
             }
+            repeat(group.size) { done(null) }
         }
     }
 
-    private suspend fun lookup(book: MatchingBook) {
-        val result = attempt(listOf(book)) { provider.search(book.local) } ?: return
-        finish(book, result)
+    private suspend fun lookup(
+        book: MatchingBook,
+        done: (IOException?) -> Unit,
+    ) {
+        check(consented)
+        val failure =
+            try {
+                finish(book, provider.search(book.local))
+                null
+            } catch (failure: IOException) {
+                dao.markFailed(listOf(book.entry.bookId))
+                if (failure.pausesQueue()) throw failure
+                failure
+            }
+        done(failure)
     }
-
-    private suspend fun attempt(
-        group: List<MatchingBook>,
-        query: suspend () -> SearchResult,
-    ): SearchResult? =
-        try {
-            check(consented)
-            query()
-        } catch (failure: IOException) {
-            group.forEach { dao.queue(it.entry.copy(status = FAILED)) }
-            throw failure
-        }
 
     private suspend fun finish(
         book: MatchingBook,
@@ -214,7 +236,7 @@ internal class MatchingRepository(
         val status = if (result.editions.isEmpty()) NONE else REVIEW
         val candidates = JSONArray(result.editions.map { it.json() }).toString()
         db.withTransaction {
-            if (db.bookDao().getById(book.entry.bookId) != null) {
+            if (dao.entry(book.entry.bookId) != null) {
                 dao.queue(book.entry.copy(status = status, candidates = candidates))
                 accepted?.let { confirm(book.entry.bookId, it.id) }
             }
@@ -381,3 +403,7 @@ internal fun MatchingBook.inScope(
     val pending = entry.status == FAILED || entry.status == UNCHECKED
     return !ignored && !(remaining && pending && match != null)
 }
+
+private fun IOException.pausesQueue() =
+    this is java.net.UnknownHostException || this is java.net.ConnectException ||
+        this is java.net.NoRouteToHostException || this is ProviderPause

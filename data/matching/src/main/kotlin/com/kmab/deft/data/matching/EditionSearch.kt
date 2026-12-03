@@ -87,22 +87,39 @@ internal data class SearchResult(
 internal fun parseSearch(body: String): SearchResult {
     val root = JSONObject(body)
     val docs = root.getJSONArray("docs")
-    val editions =
-        List(docs.length()) { index ->
-            val doc = docs.getJSONObject(index)
-            val id = doc.getString("key").substringAfterLast('/')
-            val workId = doc.getJSONArray("work_key").getString(0).substringAfterLast('/')
-            require(Regex("OL[0-9]+M").matches(id) && Regex("OL[0-9]+W").matches(workId))
-            Edition(
-                id,
-                workId,
-                doc.getString("title"),
-                doc.optJSONArray("author_name")?.strings().orEmpty(),
-                doc.optJSONArray("isbn")?.strings().orEmpty(),
-                doc.optJSONArray("publish_date")?.optString(0),
-                doc.optLong("cover_i").takeIf { it > 0 },
-            )
-        }
-    val complete = root.getInt("numFound") == docs.length() && root.optBoolean("numFoundExact", true)
+    val editions = (0 until docs.length()).mapNotNull { docs.optJSONObject(it)?.edition() }
+    if (docs.length() > 0 && editions.isEmpty()) throw org.json.JSONException("No identifiable editions")
+    val complete =
+        root.getInt("numFound") == docs.length() && editions.size == docs.length() &&
+            root.optBoolean("numFoundExact", true)
     return SearchResult(editions.distinctBy { it.id }, complete)
+}
+
+private val editionKey = Regex("OL[0-9]+M")
+private val workKey = Regex("OL[0-9]+W")
+
+private fun JSONObject.textValues(field: String): List<String> =
+    when (val value = opt(field)) {
+        is JSONArray -> (0 until value.length()).mapNotNull { value.opt(it) as? String }
+        is String -> listOf(value)
+        else -> emptyList()
+    }
+
+private fun JSONObject.edition(): Edition? {
+    val id = optString("key").substringAfterLast('/')
+    val work = textValues("work_key").map { it.substringAfterLast('/') }.firstOrNull(workKey::matches)
+    val title = (opt("title") as? String)?.takeIf(String::isNotBlank)
+    return if (editionKey.matches(id) && work != null && title != null) {
+        Edition(
+            id,
+            work,
+            title,
+            textValues("author_name"),
+            textValues("isbn"),
+            textValues("publish_date").firstOrNull(),
+            optLong("cover_i").takeIf { it > 0 },
+        )
+    } else {
+        null
+    }
 }

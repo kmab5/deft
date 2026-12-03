@@ -1,5 +1,6 @@
 package com.kmab.deft.data.matching
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,6 +63,7 @@ import java.io.IOException
 fun MatchingScreen(
     bookIds: List<Long>,
     onBack: () -> Unit,
+    onBook: (Long) -> Unit,
 ) {
     val vm: MatchingViewModel = hiltViewModel()
     val repository = vm.repository
@@ -97,61 +99,120 @@ fun MatchingScreen(
         if (failure != null) notices?.show(failure, DeftNoticeKind.Error)
     }
     DisposableEffect(repository) { onDispose { job?.cancel() } }
-    LaunchedEffect(bookIds) { repository.prepare(bookIds) }
-    val visible = remember(rows, filter) { rows.filter { filter == null || it.entry.status == filter } }
+    var prepared by rememberSaveable(bookIds) { mutableStateOf(false) }
+    LaunchedEffect(bookIds) {
+        if (!prepared) {
+            repository.prepare(bookIds)
+            prepared = true
+        }
+    }
     val colors = LocalDeftColors.current
     Scaffold(containerColor = colors.bg, contentColor = colors.text, topBar = {
         DeftSettingsTopBar("match edition", navigationIcon = {
             IconButton(onBack) { Icon(DeftActionIcons.Back, "back") }
         })
     }) { insets ->
-        MatchingCovers {
-            Column(Modifier.padding(insets)) {
-                if (job != null) {
-                    ActivityPanel(activity, progress, stop = { job?.cancel() })
-                }
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+        Column(Modifier.padding(insets)) {
+            if (job != null) ActivityPanel(activity, progress, stop = { job?.cancel() })
+            MatchingQueue(
+                rows,
+                bookIds.isEmpty(),
+                filter,
+                { filter = it },
+                consent,
+                job == null,
+                repository,
+                act,
+                onBook,
+                toggleProvider = {
+                    job?.cancel()
+                    repository.consent(it)
+                    consent = it
+                },
+                resume = { act("looking up editions") { lookup(bookIds) } },
+                catalog = { remaining ->
+                    filter = null
+                    act("looking up editions") {
+                        val ids = repository.prepareCatalog(remaining)
+                        remainingScope = remaining
+                        if (ids.isEmpty()) notices?.show(emptyCatalogMessage(remaining)) else lookup(ids)
+                    }
+                },
+                lookup = lookup,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MatchingQueue(
+    rows: List<MatchingBook>,
+    library: Boolean,
+    filter: String?,
+    setFilter: (String?) -> Unit,
+    consent: Boolean,
+    idle: Boolean,
+    repository: MatchingRepository,
+    act: MatchAction,
+    onBook: (Long) -> Unit,
+    toggleProvider: (Boolean) -> Unit,
+    resume: () -> Unit,
+    catalog: (Boolean) -> Unit,
+    lookup: suspend (List<Long>) -> Unit,
+) {
+    var marked by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    val markedIds = remember(marked) { marked.toSet() }
+    val toggle: (Long) -> Unit = { id -> marked = if (id in markedIds) marked - id else marked + id }
+    BackHandler(enabled = marked.isNotEmpty()) { marked = emptyList() }
+    val visible = remember(rows, filter) { rows.filter { filter == null || it.entry.status == filter } }
+    MatchingCovers {
+        if (marked.isNotEmpty()) {
+            QueueSelectionBar(
+                count = marked.size,
+                onClear = { marked = emptyList() },
+                onAll = { marked = visible.map { it.entry.bookId } },
+                onRemove = {
+                    val ids = marked
+                    act("updating queue") {
+                        repository.removeFromQueue(ids)
+                        marked = emptyList()
+                    }
+                },
+                onLookup = {
+                    val ids = marked
+                    act("looking up editions") {
+                        marked = emptyList()
+                        repository.retrySelection(ids)
+                        lookup(ids)
+                    }
+                },
+                canLookup = consent,
+            )
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (marked.isEmpty()) {
+                item { ProviderDisclosure(consent, toggleProvider) }
+                item { QueueControls(rows, library, consent && idle, filter, setFilter, resume, catalog) }
+            }
+            items(visible, key = { it.entry.bookId }) { row ->
+                val id = row.entry.bookId
+                MatchingBookCard(
+                    row,
+                    repository,
+                    consent,
+                    idle,
+                    act,
+                    marked.isNotEmpty(),
+                    id in markedIds,
+                    openBook = { onBook(id) },
+                    toggle = { toggle(id) },
                 ) {
-                    item {
-                        ProviderDisclosure(consent) {
-                            job?.cancel()
-                            repository.consent(it)
-                            consent = it
-                        }
-                    }
-                    item {
-                        QueueControls(
-                            rows,
-                            bookIds.isEmpty(),
-                            consent && job == null,
-                            filter,
-                            { filter = it },
-                            resume = { act("looking up editions") { lookup(bookIds) } },
-                            catalog = { remaining ->
-                                filter = null
-                                act("looking up editions") {
-                                    val ids = repository.prepareCatalog(remaining)
-                                    remainingScope = remaining
-                                    if (ids.isEmpty()) {
-                                        notices?.show(
-                                            emptyCatalogMessage(remaining),
-                                        )
-                                    } else {
-                                        lookup(ids)
-                                    }
-                                }
-                            },
-                        )
-                    }
-                    items(visible, key = { it.entry.bookId }) { row ->
-                        MatchingBookCard(row, repository, consent, job == null, act) {
-                            act("looking up editions") {
-                                repository.recheck(row.entry.bookId)
-                                lookup(listOf(row.entry.bookId))
-                            }
-                        }
+                    act("looking up editions") {
+                        repository.recheck(id)
+                        lookup(listOf(id))
                     }
                 }
             }

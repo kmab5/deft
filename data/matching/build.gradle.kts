@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    implementation(libs.activity.compose)
     implementation("io.coil-kt.coil3:coil-compose-core:3.3.0")
     implementation("io.coil-kt.coil3:coil-core:3.3.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

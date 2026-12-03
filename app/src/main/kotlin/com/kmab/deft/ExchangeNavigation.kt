@@ -25,7 +25,7 @@ private fun NavBackStackEntry.selectedBooks(): Set<Long>? = savedStateHandle.get
 internal fun NavGraphBuilder.exchangeGraph(nav: NavController) {
     composable("settings/matching") { entry ->
         val ids = remember(entry) { entry.selectedBooks().orEmpty().toList() }
-        MatchingScreen(ids, rememberDestinationBack(nav, entry))
+        MatchingScreen(ids, rememberDestinationBack(nav, entry), onBook = { nav.navigate("book/$it") })
     }
     composable("settings/exchange") { entry ->
         BackupScreen(rememberDestinationBack(nav, entry), onExport = { nav.navigate("export") })

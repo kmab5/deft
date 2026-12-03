@@ -86,6 +86,58 @@ class MatchingRepositoryTest {
         return book
     }
 
+    @Test fun failedPdfLookupKeepsProcessingAndCanBeRetriedAlone() =
+        runBlocking {
+            val first =
+                db.bookDao().insert(
+                    BookEntity(
+                        contentHash = "pdf",
+                        format = BookFormat.PDF,
+                        title = "Algorithm",
+                        sortTitle = "algorithm",
+                        addedAt = Instant.EPOCH,
+                    ),
+                )
+            val second = book(1)
+            val ids = listOf(first, second)
+            repository.prepare(ids)
+            repository.consent(true)
+            search = {
+                if (it.title == "Algorithm") throw IOException("Unreadable response")
+                SearchResult(emptyList(), true)
+            }
+            val progress = mutableListOf<Pair<Int, Int>>()
+            val error = repository.run(ids) { checked, total -> progress.add(checked to total) }
+            assertEquals(true, error?.contains("1 lookup failed"))
+            assertEquals(listOf(0 to 2, 1 to 2, 2 to 2), progress)
+            assertEquals(FAILED, db.matchingDao().entry(first)?.status)
+            assertEquals(NONE, db.matchingDao().entry(second)?.status)
+            search = { SearchResult(emptyList(), true) }
+            repository.run(ids)
+            assertEquals(3, searches)
+            assertEquals(NONE, db.matchingDao().entry(first)?.status)
+        }
+
+    @Test fun offlineLeavesTheRestUncheckedAndRemovingQueuedBooksPreservesSavedEdition() =
+        runBlocking {
+            val first = book(0)
+            val second = book(1)
+            val ids = listOf(first, second)
+            repository.prepare(ids)
+            repository.consent(true)
+            search = { throw java.net.UnknownHostException() }
+            assertEquals(true, repository.run(ids)?.startsWith("Offline"))
+            assertEquals(UNCHECKED, db.matchingDao().entry(second)?.status)
+            search = { SearchResult(listOf(candidate), true) }
+            repository.run(listOf(second))
+            repository.confirm(second, candidate.id)
+            repository.removeFromQueue(ids)
+            assertEquals(emptyList<MatchingBook>(), repository.books.first())
+            assertEquals(candidate.id, db.matchingDao().getMatch(second)?.editionId)
+            repository.run(emptyList())
+            assertEquals(2, searches)
+        }
+
     @Test fun manualMatchIsSeparateFromMetadataAndRequiresConsent() =
         runBlocking {
             val id = book(0, "Local title")
@@ -193,6 +245,23 @@ class MatchingRepositoryTest {
             assertEquals(true, file.exists())
             repository.restoreOriginal(second, title = false, authors = false, cover = true)
             assertEquals(false, file.exists())
+        }
+
+    @Test fun busyOrUnavailableProviderPausesAfterOneRequestUntilExplicitResume() =
+        runBlocking {
+            val ids = listOf(book(0), book(1))
+            repository.prepare(ids)
+            repository.consent(true)
+            listOf(429, 502, 503, 504).forEachIndexed { index, status ->
+                search = { throw httpFailure(status) }
+                assertEquals(true, repository.run(ids)?.contains("Resume later"))
+                assertEquals(index + 1, searches)
+                assertEquals(FAILED, db.matchingDao().entry(ids.first())?.status)
+                assertEquals(UNCHECKED, db.matchingDao().entry(ids.last())?.status)
+            }
+            search = { SearchResult(emptyList(), true) }
+            assertNull(repository.run(ids))
+            assertEquals(listOf(NONE, NONE), repository.books.first().map { it.entry.status })
         }
 
     @Test fun failedNameResolutionGivesAnExplicitOfflineMessageWithoutLeakingTheHostname() {

@@ -2,6 +2,7 @@ package com.kmab.deft.data.matching
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -56,20 +59,17 @@ internal fun MatchingBookCard(
     consent: Boolean,
     idle: Boolean,
     act: MatchAction,
+    selecting: Boolean,
+    selected: Boolean,
+    openBook: () -> Unit,
+    toggle: () -> Unit,
     recheck: () -> Unit,
 ) {
     val colors = LocalDeftColors.current
     val notices = LocalDeftNoticeState.current
     MatchPanel {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OriginalCover(row)
-            Column(Modifier.weight(1f)) {
-                Text("your book", style = DeftTypography.label, color = colors.dim)
-                Text(row.originalTitle.ifBlank { "<no-title>" }, style = DeftTypography.title)
-                Text(row.originalAuthors.joinToString().ifBlank { "<no-author>" }, style = DeftTypography.body)
-                row.local.isbn?.let { Text("ISBN $it", style = DeftTypography.mono, color = colors.dim) }
-            }
-        }
+        QueueIdentity(row, selecting, selected, idle, openBook, toggle)
+        if (selecting) return@MatchPanel
         HorizontalDivider(color = colors.line)
         Text(row.entry.status.lowercase(), style = DeftTypography.label, color = colors.accentText)
         row.match?.let { match ->
@@ -86,7 +86,7 @@ internal fun MatchingBookCard(
         }
         if (row.entry.status == REVIEW) {
             ReviewChoices(row, idle, consent, repository, act)
-        } else if (row.entry.status in setOf(MATCHED, NONE)) {
+        } else if (row.entry.status in setOf(MATCHED, NONE, FAILED)) {
             DeftButton(
                 "look up again",
                 recheck,
@@ -95,6 +95,42 @@ internal fun MatchingBookCard(
                 icon = DeftActionIcons.Refresh,
             )
         }
+    }
+}
+
+@Composable
+private fun QueueIdentity(
+    row: MatchingBook,
+    selecting: Boolean,
+    selected: Boolean,
+    idle: Boolean,
+    openBook: () -> Unit,
+    toggle: () -> Unit,
+) {
+    val colors = LocalDeftColors.current
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(
+            onClickLabel = if (selecting) "toggle selection" else "open book",
+            onLongClickLabel = "select book",
+            onLongClick = toggle.takeIf { idle },
+            onClick = if (selecting) toggle else openBook,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OriginalCover(row)
+        Column(Modifier.weight(1f)) {
+            Text("your book", style = DeftTypography.label, color = colors.dim)
+            Text(row.originalTitle.ifBlank { "<no-title>" }, style = DeftTypography.title)
+            Text(row.originalAuthors.joinToString().ifBlank { "<no-author>" }, style = DeftTypography.body)
+            row.local.isbn?.let { Text("ISBN $it", style = DeftTypography.mono, color = colors.dim) }
+        }
+        Checkbox(
+            checked = selected,
+            onCheckedChange = { toggle() },
+            enabled = idle,
+            modifier = Modifier.semantics { contentDescription = "select ${row.originalTitle}" },
+        )
     }
 }
 

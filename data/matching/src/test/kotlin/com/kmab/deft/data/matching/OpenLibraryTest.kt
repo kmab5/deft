@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +19,17 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class OpenLibraryTest {
+    @Test fun incompleteAlgorithmEditionsDoNotDiscardUsableResultsOrQualifyForAutomaticMatching() {
+        val result =
+            parseSearch(
+                """{"numFound":2,"docs":[
+                {"key":"/books/OL22235116M","work_key":["OL9146967W"],"title":"Algorithms","isbn":["9780618640157"]},
+                {"key":"/books/OL10087127M","title":"Algorithmics"}]}""",
+            )
+        assertEquals(listOf("OL22235116M"), result.editions.map { it.id })
+        assertNull(result.automatic(Lookup("Algorithms", null, "9780618640157")))
+    }
+
     @Test fun identicalSearchUsesDiskCacheAfterServerCloses() =
         runBlocking {
             val context: Context = ApplicationProvider.getApplicationContext()

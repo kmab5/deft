@@ -33,6 +33,11 @@ internal interface EditionProvider {
     suspend fun cover(id: Long): ByteArray
 }
 
+internal class ProviderPause(
+    message: String,
+) : IOException(message)
+
+private const val HTTP_RATE_LIMITED = 429
 private const val CACHE_BYTES = 20L * 1024 * 1024
 private const val REQUEST_TIMEOUT_SECONDS = 20L
 private const val MAX_JSON_BYTES = 1024 * 1024
@@ -144,7 +149,7 @@ internal class OpenLibrary(
                         ) {
                             try {
                                 response.use {
-                                    if (!it.isSuccessful) throw IOException("Open Library returned HTTP " + it.code)
+                                    if (!it.isSuccessful) throw httpFailure(it.code)
                                     val source =
                                         it.body?.source() ?: throw IOException("Empty Open Library response")
                                     if (source.request(
@@ -164,3 +169,16 @@ internal class OpenLibrary(
             }
         }
 }
+
+internal fun httpFailure(code: Int): IOException =
+    when (code) {
+        java.net.HttpURLConnection.HTTP_UNAUTHORIZED, java.net.HttpURLConnection.HTTP_FORBIDDEN ->
+            ProviderPause("Open Library denied access. Lookup paused.")
+        java.net.HttpURLConnection.HTTP_BAD_GATEWAY,
+        java.net.HttpURLConnection.HTTP_UNAVAILABLE,
+        java.net.HttpURLConnection.HTTP_GATEWAY_TIMEOUT,
+        ->
+            ProviderPause("Open Library is temporarily unavailable (HTTP $code). Resume later.")
+        HTTP_RATE_LIMITED -> ProviderPause("Open Library has temporarily limited requests. Resume later.")
+        else -> IOException("Open Library returned HTTP $code")
+    }

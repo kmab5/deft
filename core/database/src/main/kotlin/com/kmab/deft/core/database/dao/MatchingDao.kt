@@ -68,8 +68,17 @@ interface MatchingDao {
     )
     suspend fun recheckMatches()
 
+    @Query("UPDATE matching_queue SET status = 'Unchecked' WHERE bookId IN (:ids)")
+    suspend fun resetForLookup(ids: List<Long>)
+
     @Query("UPDATE matching_queue SET automatic = 0 WHERE bookId = :id AND automatic = 1")
     suspend fun requireReview(id: Long)
+
+    @Query("DELETE FROM matching_queue WHERE bookId IN (:ids)")
+    suspend fun remove(ids: List<Long>)
+
+    @Query("UPDATE matching_queue SET status = 'Lookup failed' WHERE bookId IN (:ids)")
+    suspend fun markFailed(ids: List<Long>)
 
     @Upsert suspend fun queue(entry: MatchingQueueEntity)
 
