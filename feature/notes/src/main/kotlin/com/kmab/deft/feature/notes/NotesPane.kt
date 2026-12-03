@@ -19,8 +19,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kmab.deft.core.designsystem.DeftNoticeKind
 import com.kmab.deft.core.designsystem.LocalDeftNoticeState
-import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.HighlightColor
+import com.kmab.deft.core.model.LayoutKind
 import com.kmab.deft.library.notes.HighlightDraft
 import com.kmab.deft.library.notes.NoteEntry
 import com.kmab.deft.library.notes.NoteFilter
@@ -145,7 +145,7 @@ internal fun NoteEntry.openBlockReason(): String? =
     when {
         drmProtected -> "This file is DRM-protected. You can still edit or share its notes."
         missing -> "Deft can't find this file. You can still edit or share its notes."
-        bookFormat != BookFormat.EPUB -> "${bookFormat.displayName} reading comes in a later update."
+        !bookFormat.readable -> "${bookFormat.displayName} reading comes in a later update."
         else -> null
     }
 
@@ -174,6 +174,7 @@ private fun NotesEntryEditor(
             model::closeEditor,
             remove,
             busy,
+            pageNote = entry.bookFormat.layout == LayoutKind.FIXED,
         )
     }
 }

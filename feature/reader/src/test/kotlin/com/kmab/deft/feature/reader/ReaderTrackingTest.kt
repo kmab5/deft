@@ -96,6 +96,27 @@ class ReaderTrackingTest {
             database.close()
         }
 
+    @Test fun fixedPageInspectionAndJumpDoNotAddPagesToPace() =
+        runBlocking {
+            tracking.prepare(book)
+            tracking.navigation(500, true)
+            tracking.accept(ReaderEvent.Visibility(book, position, true))
+            elapsed = 40_000
+            val inspected = position.copy(position = 36)
+            tracking.accept(ReaderEvent.Inspect(book, inspected))
+            val target = position.copy(position = 200)
+            tracking.accept(ReaderEvent.Location(book, target))
+            elapsed = 70_000
+            val next = target.copy(position = 201)
+            tracking.accept(ReaderEvent.PageTurn(book, next))
+            tracking.accept(ReaderEvent.Visibility(book, next, false))
+            tracking.prepare(other)
+            val session = reads.get(book).sessions.single()
+            assertEquals(70L, session.activeSeconds)
+            assertEquals(1, session.pagesTurned)
+            assertEquals(1, session.manualPositionDelta)
+        }
+
     @Test fun idleWakeResumesWithoutCountingIdleTimeOrTurningAPage() =
         runBlocking {
             settings.update { it.copy(reflowableIdleMinutes = 1) }

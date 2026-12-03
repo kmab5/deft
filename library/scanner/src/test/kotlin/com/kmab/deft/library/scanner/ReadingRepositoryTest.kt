@@ -75,11 +75,14 @@ class ReadingRepositoryTest {
             val readable = addBook("Readable")
             val protected = addBook("Protected", protected = true)
             val pdf = addBook("PDF", format = BookFormat.PDF)
-            listOf(readable, protected, pdf).forEach { id ->
+            val unsupported = addBook("MOBI", format = BookFormat.MOBI)
+            listOf(readable, protected, pdf, unsupported).forEach { id ->
                 now = now.plusSeconds(1)
                 repository.recordOpened(id)
                 repository.savePosition(id, position)
             }
+            assertEquals(pdf, repository.observeContinueReading().first()?.id)
+            repository.setIgnored(pdf, true)
             assertEquals(readable, repository.observeContinueReading().first()?.id)
             repository.setIgnored(readable, true)
             assertNull(repository.observeContinueReading().first())
