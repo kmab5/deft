@@ -4,9 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.net.Uri
-import android.system.ErrnoException
-import android.system.Os
-import android.system.OsConstants
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ExtractedMetadata
 import com.kmab.deft.core.model.MetadataExtractor
@@ -39,28 +36,10 @@ object FixedDocument {
         format: BookFormat,
         password: String? = null,
     ): PageSource {
-        val resolver = context.contentResolver
-        val descriptor =
-            resolver.openFileDescriptor(uri, "r") ?: throw IOException("Cannot read the selected document.")
-        try {
-            val seekable =
-                try {
-                    Os.lseek(descriptor.fileDescriptor, 0, OsConstants.SEEK_CUR)
-                    true
-                } catch (_: ErrnoException) {
-                    false
-                }
-            if (seekable) {
-                val source = openFile(File("/proc/self/fd/${descriptor.fd}"), format, password)
-                return owned(source, descriptor::close)
-            }
-        } catch (error: Throwable) {
-            descriptor.close()
-            throw error
-        }
-        return android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use {
-            stageAndOpen(context.cacheDir, it, format, password)
-        }
+        // A SAF grant authorizes the provider stream. Reopening its descriptor as a path can be denied.
+        val input =
+            context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot read the selected document.")
+        return input.use { stageAndOpen(context.cacheDir, it, format, password) }
     }
 
     internal fun stageAndOpen(
