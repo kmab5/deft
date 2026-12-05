@@ -131,6 +131,37 @@ class FixedPageImagesTest {
         }
     }
 
+    @Test fun everyVisiblePartGetsDetailEvenWhenTheViewportCrossesTwoLargePages() {
+        val budget = 16 * 1024 * 1024
+        for (offset in listOf(-311, -682, -1045)) {
+            val pages =
+                (0..1).map { index ->
+                    val top = (offset + index * 2048).toFloat()
+                    val full = RectF(-230f, top, 1450f, top + 2048)
+                    val clip = RectF(full)
+                    assertTrue(clip.intersect(0f, 0f, 1080f, 2340f))
+                    FixedVisiblePage(index, full, clip)
+                }
+            val requests = fixedFrameDetails(pages, budget)
+            assertTrue(requests.sumOf { it.width * it.height * ARGB_BYTES } <= budget)
+            for ((page, full, clip) in pages) {
+                val parts = requests.filter { it.tile.page == page }
+                var covered = 0f
+                for (part in parts) {
+                    val rect =
+                        RectF(
+                            full.left + part.region.left * full.width(),
+                            full.top + part.region.top * full.height(),
+                            full.left + part.region.right * full.width(),
+                            full.top + part.region.bottom * full.height(),
+                        )
+                    if (rect.intersect(clip)) covered += rect.width() * rect.height()
+                }
+                assertEquals(clip.width() * clip.height(), covered, 1f)
+            }
+        }
+    }
+
     private fun await(condition: () -> Boolean) {
         val deadline = System.nanoTime() + 10_000_000_000L
         while (!condition() && System.nanoTime() < deadline) {

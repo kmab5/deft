@@ -103,32 +103,23 @@ internal class FixedPageCanvas(
         if (images.dimensions(page) != null) camera.constrain()
         val rect = camera.currentRect()
         rect.offset(drag, 0f)
-        val requests = linkedMapOf<FixedTile, FixedRequest>()
         visible = linkedMapOf()
         drawnPins.clear()
 
-        fun draw(
-            index: Int,
-            bounds: RectF,
-        ) {
-            visible[index] = bounds
-            tiles.draw(canvas, index, bounds, camera.dims(index).crop, camera.prefs.inverted, requests)
-            drawPin(canvas, index, bounds)
-        }
-        draw(page, rect)
+        visible[page] = rect
         if (camera.prefs.continuous) {
             var top = rect.top - camera.gap
             var index = page - 1
             while (index >= 0 && top > 0) {
                 val bounds = camera.adjacentRect(index, top - camera.extent(index).height)
-                draw(index--, bounds)
+                visible[index--] = bounds
                 top = bounds.top - camera.gap
             }
             top = rect.bottom + camera.gap
             index = page + 1
             while (index < camera.count && top < height) {
                 val bounds = camera.adjacentRect(index, top)
-                draw(index++, bounds)
+                visible[index++] = bounds
                 top = bounds.bottom + camera.gap
             }
         } else if (drag != 0f) {
@@ -148,10 +139,11 @@ internal class FixedPageCanvas(
                         0f
                     }
                 val top = ((height - e.height) / 2f).coerceAtLeast(0f)
-                draw(next, RectF(left + offset, top, left + offset + e.width, top + e.height))
+                visible[next] = RectF(left + offset, top, left + offset + e.width, top + e.height)
             }
         }
-        images.request(requests)
+        tiles.drawFrame(canvas, visible, { camera.dims(it).crop }, camera.prefs.inverted)
+        visible.forEach { (index, bounds) -> drawPin(canvas, index, bounds) }
         deliver()
     }
 
