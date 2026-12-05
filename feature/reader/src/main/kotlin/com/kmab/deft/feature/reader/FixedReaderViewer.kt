@@ -62,6 +62,7 @@ internal fun FixedReaderViewer(
     turns: Flow<Int>? = null,
     edgeTaps: Boolean = true,
     onOverlayChanged: (Boolean) -> Unit = {},
+    playback: FixedPlaybackSettings = FixedPlaybackSettings(),
 ) {
     val ui =
         rememberSaveable(source, saver = FixedReaderUi.saver(initialPosition, initialPreferences)) {
@@ -77,13 +78,16 @@ internal fun FixedReaderViewer(
         onPreferences(next)
         interact()
     }
+    FixedPlaybackEffects(ui, playback)
     FixedViewerEffects(ui, turns, interact, onChromeChanged, onOverlayChanged)
     Box(Modifier.fillMaxSize()) {
         FixedSurface(source, initialPosition, initialPreferences, ui, entries, edgeTaps, interact, onPosition)
         if (ui.picking) {
             PickNoteSpot(Modifier.align(Alignment.TopCenter), ui)
         } else {
-            FixedChrome(ui, source.pageCount, title, entries, onBack, onBookmark, interact, change)
+            FixedChrome(ui, source.pageCount, title, entries, onBack, onBookmark, interact, change) {
+                FixedPlaybackControl(ui, playback)
+            }
         }
         if (ui.failed && !ui.picking) FailedPage(Modifier.align(Alignment.Center), ui, source.pageCount)
     }
@@ -176,6 +180,7 @@ private fun FixedSurface(
         update = { canvas ->
             canvas.interaction = interact
             canvas.loading = { page ->
+            canvas.playbackTouch = { ui.touching = it }
                 ui.page = page
                 ui.ready = false
                 ui.failed = false
@@ -213,6 +218,7 @@ private fun FixedChrome(
     change: (FixedPreferences, Boolean) -> Unit,
 ) {
     ReaderChrome(
+    playbackControl: @Composable () -> Unit,
         visible = ui.chrome,
         state =
             ReaderChromeState(
@@ -243,6 +249,7 @@ private fun FixedChrome(
         settingsLabel = "View",
         formatProgress = { fraction -> "${(fraction * (count - 1)).roundToInt() + 1} of $count" },
     )
+        playbackControl = playbackControl,
 }
 
 @Composable

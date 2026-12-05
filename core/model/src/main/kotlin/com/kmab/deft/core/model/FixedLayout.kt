@@ -2,7 +2,7 @@ package com.kmab.deft.core.model
 
 enum class FixedFit { PAGE, WIDTH, HEIGHT }
 
-enum class FixedMotion { TURN, INSPECT, JUMP, RESTORE, FAILED }
+enum class FixedMotion { TURN, AUTO, INSPECT, JUMP, RESTORE, FAILED }
 
 /** Page is zero-based. Centers are fractions of the uncropped, upright physical page. */
 data class FixedPosition(

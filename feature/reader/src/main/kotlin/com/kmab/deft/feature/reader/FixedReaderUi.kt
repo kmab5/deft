@@ -45,7 +45,10 @@ internal class FixedReaderUi(
 
     var activityTick by mutableIntStateOf(0)
     var scrubbing by mutableStateOf(false)
-    val overlayOpen get() = sheet != null || picking
+    var choosingSpeed by mutableStateOf(false)
+    var playbackSeconds by mutableStateOf<Int?>(null)
+    var touching by mutableStateOf(false)
+    val overlayOpen get() = sheet != null || picking || choosingSpeed
 
     fun dismiss() {
         sheet = if (picking) FixedSheet.NOTE else null

@@ -48,6 +48,7 @@ internal class FixedPageCanvas(
     var changed: (FixedPosition, FixedMotion, Boolean, String?) -> Unit = { _, _, _, _ -> }
     var loading: (Int) -> Unit = {}
     var interaction: () -> Unit = {}
+    var playbackTouch: (Boolean) -> Unit = {}
     var toggleChrome: () -> Unit = {}
     var pickPoint: ((Int, Float, Float) -> Unit)? = null
     var edgeTaps = true
@@ -207,6 +208,15 @@ internal class FixedPageCanvas(
 
     fun jump(
         position: FixedPosition,
+    fun advanceAutomatically(distance: Float): Boolean {
+        val advanced = camera.advanceAutomatically(distance)
+        if (advanced) {
+            motion = FixedMotion.AUTO
+            invalidate()
+        }
+        return advanced
+    }
+
         reason: FixedMotion,
     ) {
         stopMotion()
@@ -309,7 +319,13 @@ internal class FixedPageCanvas(
         return true
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean = gestures.touch(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> playbackTouch(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> playbackTouch(false)
+        }
+        return gestures.touch(event)
+    }
 
     fun stopMotion() {
         fling.forceFinished(true)

@@ -24,6 +24,24 @@ class FixedViewportTest {
             height = 800
         }
 
+    @Test fun automaticScrollingCrossesPageGapsAndStopsAtTheLastVisibleEdge() {
+        val view = camera(true)
+        view.set(FixedPosition(510, centerY = 1f))
+        assertTrue(view.advanceAutomatically(2f))
+        assertTrue(view.advanceAutomatically(4f))
+        assertEquals(511, view.position.page)
+        assertTrue(view.advanceAutomatically(800f))
+        assertFalse(view.advanceAutomatically(1f))
+    }
+
+    @Test fun automaticPageTurnsFollowPhysicalOrderInRtlAndStopAfterLastPage() {
+        val view = camera(false, rtl = true)
+        view.set(FixedPosition(510))
+        assertTrue(view.advanceAutomatically(0f))
+        assertEquals(511, view.position.page)
+        assertFalse(view.advanceAutomatically(0f))
+    }
+
     @Test fun firstPageRetainsTheCenterLineThroughTheDivider() {
         val view = camera(true)
         view.move(0f, 403f)

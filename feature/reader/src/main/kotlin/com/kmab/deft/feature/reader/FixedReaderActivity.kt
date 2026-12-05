@@ -38,6 +38,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.kmab.deft.core.datastore.ReaderSettingsRepository
 import com.kmab.deft.core.designsystem.DeftNoticeHost
 import com.kmab.deft.core.designsystem.LocalDeftColors
@@ -46,6 +47,7 @@ import com.kmab.deft.core.model.ReaderPreferences
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.inject.Inject
 
@@ -113,7 +115,7 @@ internal class FixedReaderActivity : ComponentActivity() {
                             confirmButton = { TextButton(onClick = { document.open(null) }) { Text("Retry") } },
                             dismissButton = { TextButton(onClick = ::finish) { Text("Back") } },
                         )
-                    is FixedOpen.Open -> OpenBook(active, state, tracking, global.tapToTurn) { chrome = it }
+                    is FixedOpen.Open -> OpenBook(active, state, tracking, global) { chrome = it }
                 }
                 DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
@@ -125,7 +127,7 @@ internal class FixedReaderActivity : ComponentActivity() {
         active: FixedOpen.Open,
         state: FixedReaderState,
         tracking: ReaderTrackingState,
-        edgeTaps: Boolean,
+        global: ReaderPreferences,
         onChromeChanged: (Boolean) -> Unit,
     ) {
         val jump = remember(active) { document.launchLocator }
@@ -178,7 +180,11 @@ internal class FixedReaderActivity : ComponentActivity() {
                     syncVisibility()
                 },
                 turns = turns,
-                edgeTaps = edgeTaps,
+                edgeTaps = global.tapToTurn,
+                playback =
+                    FixedPlaybackSettings(global, tracking) { seconds ->
+                        lifecycleScope.launch { settings.update { it.copy(autoScrollSeconds = seconds) } }
+                    },
                 initialPin = remember(jump) { jump?.let { noteEntry("", it) } },
             )
         }

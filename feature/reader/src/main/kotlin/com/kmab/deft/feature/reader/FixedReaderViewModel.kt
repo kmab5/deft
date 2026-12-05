@@ -150,13 +150,21 @@ internal class FixedReaderViewModel
             }
         }
 
+        private var lastAutomaticPage: Int? = null
+
         private fun trackMove(
             motion: FixedMotion,
             changedPage: Boolean,
             reading: ReadingPosition,
         ) {
+            val automatic = motion == FixedMotion.AUTO
+            if (automatic && lastAutomaticPage == state.value.position.page) return
+            lastAutomaticPage =
+                state.value.position.page
+                    .takeIf { automatic }
             val event =
                 when {
+                    automatic -> ReaderEvent.AutoLocation(book, reading)
                     motion == FixedMotion.TURN && changedPage -> ReaderEvent.PageTurn(book, reading)
                     motion == FixedMotion.INSPECT && changedPage -> ReaderEvent.Inspect(book, reading)
                     motion == FixedMotion.INSPECT -> null
@@ -182,6 +190,7 @@ internal class FixedReaderViewModel
         }
 
         fun interaction() {
+            lastAutomaticPage = null
             if (active) tracking.accept(ReaderEvent.Inspect(book, FixedLocator.reading(state.value.position, pages)))
         }
 
