@@ -52,7 +52,8 @@ class NotesRepository
             note: String? = null,
         ) {
             require(note == null || note.isNotBlank())
-            val changed = highlights.updatePin(bookId, id, color, Instant.ofEpochMilli(System.currentTimeMillis()), note)
+            val updatedAt = Instant.ofEpochMilli(System.currentTimeMillis())
+            val changed = highlights.updatePin(bookId, id, color, updatedAt, note)
             check(changed == 1) { "This annotation was removed." }
         }
 
