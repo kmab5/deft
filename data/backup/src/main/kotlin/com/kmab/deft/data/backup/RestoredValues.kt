@@ -1,6 +1,7 @@
 package com.kmab.deft.data.backup
 
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.kmab.deft.core.database.fixedPreferences
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.CategoryOrder
 import com.kmab.deft.core.model.HighlightColor
@@ -25,6 +26,11 @@ internal fun validateRestoredValues(db: SupportSQLiteDatabase) {
         """.trimIndent()
     db.query(invalidSession, arrayOf(maxOffset)).use {
         require(!it.moveToFirst()) { "Invalid reading session in backup." }
+    }
+    db.query("SELECT DISTINCT readerPrefsJson FROM books WHERE readerPrefsJson IS NOT NULL").use { rows ->
+        while (rows.moveToNext()) {
+            require(fixedPreferences(rows.getString(0)) != null) { "Invalid fixed-layout preferences in backup." }
+        }
     }
     db.query("SELECT canonicalAuthors FROM edition_matches").use { rows ->
         while (rows.moveToNext()) validateNames(JSONArray(rows.getString(0)))

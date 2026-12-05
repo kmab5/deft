@@ -50,12 +50,15 @@ fun HighlightEditor(
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
     busy: Boolean = false,
+    pageNote: Boolean = false,
+    pinned: Boolean = false,
 ) {
     var note by rememberSaveable(draft.bookId, draft.locator) { mutableStateOf(draft.note.orEmpty()) }
     var underline by rememberSaveable(draft.bookId, draft.locator) { mutableStateOf(draft.underline) }
     var color by rememberSaveable(draft.bookId, draft.locator) { mutableStateOf(draft.color.name) }
     NoteEditorSheet(
-        title = "highlight and note",
+        title = if (pageNote) "page note" else "highlight and note",
+        canSave = !pageNote || note.isNotBlank(),
         busy = busy,
         onDismiss = onDismiss,
         onSave = {
@@ -66,25 +69,18 @@ fun HighlightEditor(
         onDelete = onDelete,
     ) {
         Text(draft.text, style = DeftTypography.body.copy(fontStyle = FontStyle.Italic))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HighlightColor.entries.forEach { choice ->
-                val label = choice.label
-                FilterChip(
-                    selected = choice.name == color,
-                    onClick = { color = choice.name },
-                    label = { Text(label, color = choice.displayColor()) },
-                    enabled = !busy,
-                    colors = notesChipColors(),
-                )
-            }
+        if (!pageNote || pinned) {
+            HighlightColorChoices(HighlightColor.valueOf(color), { color = it.name }, enabled = !busy, pin = pinned)
         }
-        FilterChip(
-            selected = underline,
-            onClick = { underline = !underline },
-            label = { Text("underline") },
-            enabled = !busy && color != HighlightColor.NONE.name,
-            colors = notesChipColors(),
-        )
+        if (!pageNote) {
+            FilterChip(
+                selected = underline,
+                onClick = { underline = !underline },
+                label = { Text("underline") },
+                enabled = !busy && color != HighlightColor.NONE.name,
+                colors = notesChipColors(),
+            )
+        }
         OutlinedTextField(
             note,
             { note = it },
@@ -165,6 +161,28 @@ internal fun NoteEditorSheet(
             { confirm = false },
             dismissLabel = "keep",
         )
+    }
+}
+
+@Composable
+fun HighlightColorChoices(
+    selected: HighlightColor,
+    change: (HighlightColor) -> Unit,
+    enabled: Boolean = true,
+    pin: Boolean = false,
+) {
+    val choices = if (pin) HighlightColor.entries.filterNot { it == HighlightColor.NONE } else HighlightColor.entries
+    val current = if (pin && selected == HighlightColor.NONE) HighlightColor.PURPLE else selected
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { choice ->
+            FilterChip(
+                selected = choice == current,
+                onClick = { change(choice) },
+                label = { Text(choice.label, color = choice.displayColor()) },
+                enabled = enabled,
+                colors = notesChipColors(),
+            )
+        }
     }
 }
 

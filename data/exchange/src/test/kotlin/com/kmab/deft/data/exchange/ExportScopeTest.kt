@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,16 +98,49 @@ class ExportScopeTest {
             assertEquals(null, pdfMarks.single().page)
         }
 
+    @Test fun pageNoteExportsPointOnlyWithNotesAndNeverCountsPageLabelAsAQuote() =
+        runBlocking {
+            val id = book("a", 4.0, format = BookFormat.PDF)
+            db.bookDao().saveReaderPreferences(
+                id,
+                """{"continuous":true,"fit":"WIDTH","inverted":true,"crop":true,"rtl":false}""",
+            )
+            addNote(
+                id,
+                """{"href":"page/3","locations":{"page":3,"x":0.125,"y":0.875},"noteId":"private-id"}""",
+                HighlightColor.GREEN,
+            )
+            val snapshot = ExportRepository(db) { TrackingPreferences() }.snapshot(null)
+            val exporter = ProfileExporter(snapshot)
+            assertEquals(0, snapshot.quoteCount)
+            val quotesOnly = exporter.model(ExportPrivacy(quotes = true), "test", now).toString()
+            assertFalse(quotesOnly.contains("my words"))
+            assertFalse(quotesOnly.contains("point"))
+            val result = exporter.model(ExportPrivacy(notes = true), "test", now).getJSONArray("books").getJSONObject(0)
+            val fixedLayout = result.getJSONObject("fixedLayout")
+            assertEquals("WIDTH", fixedLayout.getString("fit"))
+            assertFalse(fixedLayout.getBoolean("horizontal"))
+            assertTrue(fixedLayout.getBoolean("animateScroll"))
+            val mark = result.getJSONArray("annotations").getJSONObject(0)
+            assertEquals(3, mark.getInt("page"))
+            assertEquals(0.875, mark.getJSONObject("point").getDouble("y"), 0.0)
+            assertEquals("GREEN", mark.getString("pinColor"))
+            assertFalse(quotesOnly.contains("pinColor"))
+            assertFalse(mark.has("quote"))
+            assertFalse(mark.toString().contains("private-id"))
+        }
+
     private suspend fun addNote(
         book: Long,
         locator: String = """{"href":"file:///secret/path","title":"Chapter 1","text":{"before":"private context"}}""",
+        color: HighlightColor = HighlightColor.NONE,
     ) {
         db.highlightDao().insert(
             HighlightEntity(
                 bookId = book,
                 locator = locator,
                 text = "passage",
-                color = HighlightColor.NONE,
+                color = color,
                 note = "my words",
                 totalProgression = 0.0,
                 createdAt = now,

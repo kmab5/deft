@@ -1,5 +1,9 @@
 package com.kmab.deft.core.datastore
 
+import com.kmab.deft.core.model.BookFormat
+import com.kmab.deft.core.model.FixedFit
+import com.kmab.deft.core.model.FixedStart
+import com.kmab.deft.core.model.LayoutKind
 import com.kmab.deft.core.model.PageAnimation
 import com.kmab.deft.core.model.ReaderAlignment
 import com.kmab.deft.core.model.ReaderMargins
@@ -43,6 +47,7 @@ internal object ReaderSettingsCodec {
                 autoScrollEnabled = json.optBoolean("autoScrollEnabled", defaults.autoScrollEnabled),
                 autoScrollMeasured = json.optBoolean("autoScrollMeasured", defaults.autoScrollMeasured),
                 autoScrollSeconds = json.optInt("autoScrollSeconds", defaults.autoScrollSeconds),
+                fixedDefaults = fixedStarts(json.optJSONObject("fixedDefaults")),
                 orientation =
                     ReaderOrientation.entries.find { it.name == json.optString("orientation") }
                         ?: defaults.orientation,
@@ -79,7 +84,26 @@ internal object ReaderSettingsCodec {
                 put("autoScrollMeasured", value.autoScrollMeasured)
                 put("autoScrollSeconds", value.autoScrollSeconds)
                 put("orientation", value.orientation.name)
+                put(
+                    "fixedDefaults",
+                    JSONObject().apply {
+                        value.fixedDefaults.forEach { (format, start) ->
+                            val entry = JSONObject().put("continuous", start.continuous).put("fit", start.fit.name)
+                            put(format.name, entry)
+                        }
+                    },
+                )
             }.toString()
+
+    private fun fixedStarts(settings: JSONObject?): Map<BookFormat, FixedStart> =
+        buildMap {
+            for (format in BookFormat.entries.filter { it.layout == LayoutKind.FIXED }) {
+                val value = settings?.optJSONObject(format.name) ?: continue
+                val fit = FixedFit.entries.find { it.name == value.optString("fit") }
+                val continuous = value.opt("continuous") as? Boolean
+                if (continuous != null && fit != null) put(format, FixedStart(continuous, fit))
+            }
+        }
 
     fun themes(raw: String?): List<ReaderTheme> =
         try {

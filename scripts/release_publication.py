@@ -26,6 +26,17 @@ def validate_certificate(output, expected):
         raise ValueError('APK must use the permanent Deft release certificate.')
 
 
+SUPPORTED_ABIS = {'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'}
+
+
+def validate_page_engines(apk, abis):
+    with zipfile.ZipFile(apk) as archive:
+        engines = {name.split('/')[1] for name in archive.namelist()
+                   if re.fullmatch(r'lib/[^/]+/libdeftpages\.so', name)}
+        if engines != abis:
+            raise ValueError(f'{apk.name} has fixed-layout engines for {sorted(engines)}, expected {sorted(abis)}')
+
+
 def stage(tag):
     root = Path(__file__).resolve().parent.parent
     version, _ = release_version(tag, (root / 'gradle.properties').read_text())
@@ -38,7 +49,7 @@ def stage(tag):
     destination.mkdir(parents=True, exist_ok=True)
     for stale in destination.glob('*.apk'):
         stale.unlink()
-    expected = set(('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'))
+    expected = SUPPORTED_ABIS
     seen = set()
     for item in json.loads((output / 'output-metadata.json').read_text())['elements']:
         filters = item['filters']
@@ -46,6 +57,7 @@ def stage(tag):
         if (filters and abi not in expected) or abi in seen:
             raise ValueError(f'Unexpected release output filters: {filters}')
         apk = output / item['outputFile']
+        validate_page_engines(apk, {abi} if abi else expected)
         with zipfile.ZipFile(apk) as archive:
             packaged = {name.split('/')[1] for name in archive.namelist() if name.startswith('lib/') and name.endswith('.so')}
         if packaged != ({abi} if abi else expected):

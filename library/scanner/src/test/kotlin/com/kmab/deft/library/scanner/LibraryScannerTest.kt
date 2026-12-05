@@ -12,6 +12,7 @@ import com.kmab.deft.core.database.entity.LibraryFolderEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookSort
 import com.kmab.deft.core.model.ContentHash
+import com.kmab.deft.core.model.MetadataExtractor
 import com.kmab.deft.format.epub.EpubMetadataExtractor
 import com.kmab.deft.format.epub.TestEpubBuilder
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -67,6 +70,87 @@ class LibraryScannerTest {
         BookRepository(db).observeBooks(missing, emptySet(), BookSort.TITLE).first()
 
     @After fun close() = db.close()
+
+    @Test fun rescanEnrichesPreviouslyIndexedComicAndRetainsReaderEdits() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val stream = java.io.ByteArrayOutputStream()
+            java.util.zip.ZipOutputStream(stream).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("ComicInfo.xml"))
+                zip.write("<ComicInfo><Title>Embedded title</Title><Writer>Writer</Writer></ComicInfo>".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(java.util.zip.ZipEntry("1.jpg"))
+                zip.write(byteArrayOf(0))
+                zip.closeEntry()
+            }
+            tree.put("comic", bytes = stream.toByteArray())
+            val (entry, bytes) = tree.files.getValue("comic")
+            tree.files["comic"] = entry.copy(name = "legacy.cbz") to bytes
+            val formats = setOf(BookFormat.CBZ)
+            scanner.scan(listOf("R"), formats)
+            val id = books().single().id
+            val dao = db.bookDao()
+            dao.update(requireNotNull(dao.getById(id)).copy(titleOverride = "My title", rating = 4.0))
+            val upgraded =
+                LibraryScanner(
+                    tree,
+                    ContentHasher(),
+                    MetadataExtractorRegistry(
+                        setOf(
+                            com.kmab.deft.format.fixed
+                                .FixedMetadataExtractor(context.cacheDir),
+                        ),
+                    ),
+                    FileCoverStore(context.filesDir),
+                    db,
+                    TimeSource { Instant.EPOCH },
+                )
+            assertEquals(1, upgraded.scan(listOf("R"), formats).updated)
+            val enriched = requireNotNull(dao.getById(id))
+            assertEquals("Embedded title", enriched.title)
+            assertEquals("My title", enriched.titleOverride)
+            assertEquals(4.0, enriched.rating)
+            assertEquals(1, enriched.pageCount)
+            assertEquals(listOf("Writer"), dao.getAuthorNames(id))
+            tree.opens = 0
+            assertEquals(1, upgraded.scan(listOf("R"), formats).unchanged)
+            assertEquals(0, tree.opens)
+        }
+
+    @Test fun retriesLegacyPdfOpenErrorsOnUpgradeOnly() =
+        runBlocking {
+            tree.put("pdf", bytes = "%PDF-1.4".toByteArray())
+            val (entry, bytes) = tree.files.getValue("pdf")
+            tree.files["pdf"] = entry.copy(name = "test.pdf") to bytes
+            scanner.scan(listOf("R"), setOf(BookFormat.PDF))
+            val dao = db.bookDao()
+            val book = requireNotNull(dao.getById(books().single().id))
+            dao.update(book.copy(metadataError = "Could not open PDF"))
+            assertEquals(listOf(book.id), dao.fixedBooksWithoutMetadata())
+            val invalidPdf =
+                object : MetadataExtractor {
+                    override val formats = setOf(BookFormat.PDF)
+
+                    override fun extract(
+                        input: InputStream,
+                        fileName: String,
+                    ): Nothing = throw IOException("This file contains a web page saved as a PDF.")
+                }
+            val upgraded =
+                LibraryScanner(
+                    tree,
+                    ContentHasher(),
+                    MetadataExtractorRegistry(setOf(invalidPdf)),
+                    FileCoverStore(ApplicationProvider.getApplicationContext<android.content.Context>().filesDir),
+                    db,
+                    TimeSource { Instant.EPOCH },
+                )
+            assertEquals(1, upgraded.scan(listOf("R"), invalidPdf.formats).updated)
+            assertEquals("This file contains a web page saved as a PDF.", dao.getById(book.id)?.metadataError)
+            tree.opens = 0
+            assertEquals(1, upgraded.scan(listOf("R"), invalidPdf.formats).unchanged)
+            assertEquals(0, tree.opens)
+        }
 
     @Test fun initialImportOf1500EpubsResumesAfterBudgetWithoutLosingBooks() =
         runBlocking {

@@ -1,5 +1,15 @@
 # Dependency sources
 
+## M8 fixed-layout engines
+
+The `:format:fixed` module builds one `libdeftpages.so` per Android ABI. The build uses NDK 28.2.13676358, SDK CMake 3.22.1 and API 26. JavaScript, XFA and remote document actions are excluded. A Kotlin adapter serializes PDFium access and maps physical pages, metadata, outlines and cropped bitmap rendering into the shared viewer.
+
+- PDFium uses the CMake integration at revision `72a16918433dbcea43271c8023a463593f31b1d1`. Git checks out that exact revision with its bundled codec and font sources. The build passes Android's toolchain to libjpeg-turbo and statically links the engine. [Pinned PDFium sources and licenses](https://github.com/ramit9d/pdfium-cmake/tree/72a16918433dbcea43271c8023a463593f31b1d1)
+- DjVuLibre 3.5.30.1 uses the Debian upstream source archive with SHA-256 `e38eae20427fa7b17787482f1dd00e88b173913d59f5f8bc5175ee40a02872f2`. The build restricts its filename transport to the selected file. Bundled multipage and standalone DjVu documents can reference data inside that file. The decoder rejects requests for sibling files. Its license is GPL-2.0-or-later. [Pinned DjVuLibre source](https://deb.debian.org/debian/pool/main/d/djvulibre/djvulibre_3.5.30.1.orig.tar.xz)
+- The APK contains the [native dependency notices](../format/fixed/src/main/assets/licenses/native-pages.txt). GitHub builds all four architectures from source and exercises the same C++ reader adapter against a generated 512-page PDF and the `doc/lizard2002.djvu` scan supplied with DjVuLibre. The host smoke test covers image content, pagination, PDF labels, document information and outline destinations.
+
+Gradle prepares the libraries during native-library merging. To build a single architecture during development, run `python format/fixed/build_native.py --sdk <installed-android-sdk> --abi arm64-v8a`. The first build fetches the two verified sources. Subsequent builds reuse the source and object cache in `~/.cache/deft-native`, configurable with `DEFT_NATIVE_CACHE`. Each APK build checks the generated binaries against a build-input fingerprint and SHA-256 before reusing them.
+
 ## M2 reader additions
 
 - Readium Kotlin Toolkit 3.2.0, BSD-3-Clause: [release](https://github.com/readium/kotlin-toolkit/releases/tag/3.2.0), [source and license](https://github.com/readium/kotlin-toolkit/tree/3.2.0), [official release notes](https://blog.readium.org/release-note-kotlin-toolkit-version-3-2-0/). Shared, streamer and navigator are pinned together. LCP/DRM decryption modules are excluded. The existing Kotlin 2.2.21 compiler can consume these public APIs; published AAR metadata and resolved AndroidX requirements fit installed AGP 8.13.2 / SDK 36.

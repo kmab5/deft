@@ -217,6 +217,6 @@ internal fun readBlockReason(details: BookDetails): String? =
         details.book.ignored -> "Un-ignore this book to read it. Its saved position and bookmarks are kept."
         details.book.drmProtected -> "This file is DRM-protected. Deft can't open it."
         details.files.none { !it.missing } -> "Deft can't find this file anymore. Its history is safe."
-        details.book.format != BookFormat.EPUB -> "${details.book.format.displayName} reading comes in a later update."
+        !details.book.format.readable -> "${details.book.format.displayName} reading comes in a later update."
         else -> null
     }

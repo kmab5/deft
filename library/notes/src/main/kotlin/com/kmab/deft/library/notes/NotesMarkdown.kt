@@ -1,5 +1,6 @@
 package com.kmab.deft.library.notes
 
+import com.kmab.deft.core.model.LayoutKind
 import kotlin.math.roundToInt
 
 private const val PERCENT_SCALE = 100
@@ -38,6 +39,15 @@ internal fun notesMarkdown(
             appendLine()
             if (entry.type == NoteType.BOOKMARK) {
                 appendLine(entry.label.orEmpty().toMarkdownHeading())
+            } else if (entry.bookFormat.layout == LayoutKind.FIXED && entry.type == NoteType.NOTE) {
+                appendLine(entry.text.toMarkdownHeading())
+                appendLine()
+                appendLine(
+                    entry.note
+                        .orEmpty()
+                        .markdownLines()
+                        .joinToString("\n"),
+                )
             } else {
                 for (line in entry.text.markdownLines()) {
                     appendLine(if (line.isEmpty()) ">" else "> $line")

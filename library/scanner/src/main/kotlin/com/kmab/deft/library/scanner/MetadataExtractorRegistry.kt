@@ -22,6 +22,8 @@ class MetadataExtractorRegistry(
             }
         }
 
+    fun supports(format: BookFormat): Boolean = format in byFormat
+
     fun extract(
         format: BookFormat,
         input: InputStream,

@@ -13,14 +13,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -53,6 +54,26 @@ class ReaderChromeTest {
     @get:Rule val compose = createComposeRule()
 
     @After fun restoreFontScale() = RuntimeEnvironment.setFontScale(1f)
+
+    @Test fun fixedToolbarTapsAloneUpdateTheWindowInBothDirections() {
+        val updates = mutableListOf<Boolean>()
+        lateinit var toolbarChanged: (Boolean) -> Unit
+        compose.setContent {
+            toolbarChanged =
+                rememberFixedReaderChrome(fullScreen = true, dark = false) { chrome, _, _ ->
+                    updates += chrome
+                }
+        }
+        compose.runOnIdle {
+            assertEquals(true, updates.last())
+            toolbarChanged(false)
+        }
+        compose.runOnIdle {
+            assertEquals(false, updates.last())
+            toolbarChanged(true)
+        }
+        compose.runOnIdle { assertEquals(true, updates.last()) }
+    }
 
     @Test fun nativeSurfacesStayDistinctAndReadableInEveryReaderTheme() {
         val theme = mutableStateOf(ReaderThemes.builtIn.first())
@@ -87,11 +108,12 @@ class ReaderChromeTest {
             output.path,
             roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
-        compose.onNode(hasSetTextAction()).performTextReplacement("3600")
+        compose.onNodeWithTag("playbackInterval").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
         compose.onNodeWithText("Start turning pages").performClick()
         assertEquals(AutoScrollPace(3600.0), started)
-        compose.onNode(hasSetTextAction()).performTextReplacement("3601")
-        compose.onNodeWithText("Start turning pages").assertIsNotEnabled()
+        compose.onNodeWithTag("playbackInterval").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.onNodeWithText("Start turning pages").performClick()
+        assertEquals(AutoScrollPace(1.0), started)
         compose.onNodeWithText("Measured pace").performClick()
         compose.onNodeWithText("Start turning pages").performClick()
         assertEquals(AutoScrollPace(50.0, measured = true), started)

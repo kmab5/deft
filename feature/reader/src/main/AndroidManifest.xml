@@ -6,6 +6,7 @@
         </intent>
     </queries>
     <application>
+        <activity android:name=".FixedReaderActivity" android:exported="false" android:theme="@style/DeftReaderTheme" />
         <activity
             android:name="com.kmab.deft.feature.reader.ReaderActivity"
             android:exported="false"

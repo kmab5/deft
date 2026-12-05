@@ -12,14 +12,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,11 +28,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.model.ReaderPreferences
+import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 @Composable
@@ -46,8 +49,7 @@ internal fun ReaderAutoScrollPanel(
     val rate = measured?.takeIf { it.isFinite() && it > 0 && chapterPositions > 0 }
     var useMeasured by rememberSaveable { mutableStateOf(preferences.autoScrollMeasured) }
     val measuredSelected = useMeasured && rate != null
-    var interval by rememberSaveable { mutableStateOf(preferences.autoScrollSeconds.toString()) }
-    val custom = interval.toIntOrNull()?.takeIf { it in ReaderPreferences.AUTO_SCROLL_RANGE }
+    var custom by rememberSaveable { mutableStateOf(preferences.autoScrollSeconds) }
     val title = if (preferences.scroll) "Auto-scroll" else "Automatic page turns"
     Column(
         Modifier
@@ -60,35 +62,44 @@ internal fun ReaderAutoScrollPanel(
         Text(title, style = MaterialTheme.typography.headlineSmall)
         PaceOptions(rate, measuredSelected, preferences.scroll) { useMeasured = it }
         AnimatedVisibility(!measuredSelected) {
-            OutlinedTextField(
-                value = interval,
-                onValueChange = { interval = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (preferences.scroll) "Seconds per screen" else "Seconds per page") },
-                supportingText = { Text("1–${ReaderPreferences.AUTO_SCROLL_RANGE.last} seconds (up to 1 hour)") },
-                isError = interval.isNotEmpty() && custom == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-            )
+            PlaybackIntervalSlider(preferences.scroll, custom) { custom = it }
         }
         Button(
-            enabled = measuredSelected || custom != null,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 val pace =
                     if (measuredSelected) {
                         AutoScrollPace(SECONDS_PER_HOUR / rate, measured = true)
                     } else {
-                        custom?.let { AutoScrollPace(it.toDouble()) }
+                        AutoScrollPace(custom.toDouble())
                     }
-                if (pace != null) {
-                    start(pace, custom ?: preferences.autoScrollSeconds)
-                }
+                start(pace, custom)
             },
         ) {
             Icon(DeftActionIcons.Play, null, Modifier.size(18.dp))
             Text(if (preferences.scroll) "Start scrolling" else "Start turning pages", Modifier.padding(start = 8.dp))
         }
+    }
+}
+
+@Composable
+internal fun PlaybackIntervalSlider(
+    scroll: Boolean,
+    seconds: Int,
+    change: (Int) -> Unit,
+) {
+    val range = ReaderPreferences.AUTO_SCROLL_RANGE
+    val max = range.last.toDouble()
+    val unit = if (scroll) "screen" else "page"
+    val description = "$seconds seconds per $unit"
+    Column {
+        Text(description, style = MaterialTheme.typography.titleSmall)
+        // A log scale leaves room for fine control at common intervals while retaining the full hour.
+        Slider(
+            value = (ln(seconds.coerceIn(range).toDouble()) / ln(max)).toFloat(),
+            onValueChange = { change(max.pow(it.toDouble()).roundToInt().coerceIn(range)) },
+            modifier = Modifier.fillMaxWidth().testTag("playbackInterval").semantics { stateDescription = description },
+        )
     }
 }
 

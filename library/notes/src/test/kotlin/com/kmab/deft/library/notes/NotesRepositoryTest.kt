@@ -34,6 +34,46 @@ class NotesRepositoryTest {
 
     @After fun close() = db.close()
 
+    @Test fun recoloredPagePinsRemainNotesAndCanBeFilteredByColor() =
+        runBlocking {
+            val book = insertBook("Comic", format = BookFormat.CBZ)
+            val pin = """{"href":"page/1","locations":{"page":1,"x":0.4,"y":0.5},"noteId":"pin"}"""
+            val oldPin = HighlightDraft(book, pin, "Page 1", note = "diagram")
+            val id = requireNotNull(repository.saveHighlight(oldPin))
+            assertTrue(
+                repository
+                    .observe()
+                    .first()
+                    .single()
+                    .hasPin,
+            )
+            repository.updatePin(book, id, HighlightColor.GREEN)
+            val filter = NoteFilter(book, HighlightColor.GREEN, NoteType.NOTE)
+            val entry = repository.observe(filter).first().single()
+            assertTrue(entry.hasPin)
+            assertEquals(NoteType.NOTE, entry.type)
+            assertEquals(id, entry.id)
+            assertEquals(pin, entry.locator)
+            assertTrue(repository.observe(filter.copy(type = NoteType.HIGHLIGHT)).first().isEmpty())
+        }
+
+    @Test fun editingOneOfTwoOverlappingPinsPreservesBothLocationsAndIds() =
+        runBlocking {
+            val book = insertBook("Comic", format = BookFormat.CBZ)
+            val locator = """{"href":"page/1","locations":{"page":1,"x":0.4,"y":0.5},"noteId":"first"}"""
+            val first = HighlightDraft(book, locator, "Page 1", note = "First")
+            repository.saveHighlight(first)
+            val second = first.copy(locator = locator.replace("first", "second"), note = "Second")
+            val id = requireNotNull(repository.saveHighlight(second))
+            val before = repository.observeHighlights(book).first()
+            repository.updatePin(book, id, HighlightColor.GREEN, "Edited")
+            val after = repository.observeHighlights(book).first()
+            assertEquals(before.size, after.size)
+            assertEquals(before[0], after[0])
+            val expected = before[1].copy(note = "Edited", color = HighlightColor.GREEN, updatedAt = after[1].updatedAt)
+            assertEquals(expected, after[1])
+        }
+
     @Test fun updatesByLocatorKeepIdentityAndCreationTime() =
         runBlocking {
             val book = insertBook("First")
@@ -225,11 +265,12 @@ class NotesRepositoryTest {
     private suspend fun insertBook(
         title: String,
         titleOverride: String? = null,
+        format: BookFormat = BookFormat.EPUB,
     ): Long =
         db.bookDao().insert(
             BookEntity(
                 contentHash = title,
-                format = BookFormat.EPUB,
+                format = format,
                 title = title,
                 sortTitle = title,
                 titleOverride = titleOverride,

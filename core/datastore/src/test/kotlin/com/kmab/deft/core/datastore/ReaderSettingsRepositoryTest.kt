@@ -3,6 +3,9 @@ package com.kmab.deft.core.datastore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.kmab.deft.core.model.BookFormat
+import com.kmab.deft.core.model.FixedFit
+import com.kmab.deft.core.model.FixedStart
 import com.kmab.deft.core.model.PageAnimation
 import com.kmab.deft.core.model.ReaderAlignment
 import com.kmab.deft.core.model.ReaderMargins
@@ -64,6 +67,7 @@ class ReaderSettingsRepositoryTest {
                     autoScrollEnabled = true,
                     autoScrollMeasured = true,
                     autoScrollSeconds = 3_600,
+                    fixedDefaults = mapOf(BookFormat.DJVU to FixedStart(false, FixedFit.HEIGHT)),
                 )
             try {
                 first.upsertTheme(custom)

@@ -1,6 +1,7 @@
 package com.kmab.deft.feature.notes
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +22,19 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], qualifiers = "w640dp-h360dp-land-mdpi")
 class HighlightEditorTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun existingPagePinCanChangeColorWithoutChangingItsNoteOrAnchor() {
+        val original = HighlightDraft(3, "page-locator", "Page 1", note = "Diagram", id = 9)
+        var saved: HighlightDraft? = null
+        compose.setContent {
+            DeftTheme { HighlightEditor(original, { saved = it }, {}, pageNote = true, pinned = true) }
+        }
+        compose.onNodeWithText("purple").assertIsSelected()
+        compose.onNodeWithText("amber").performClick()
+        compose.onNodeWithText("underline").assertDoesNotExist()
+        compose.onNodeWithText("save").performClick()
+        assertEquals(original.copy(color = HighlightColor.AMBER), saved)
+    }
 
     @Test fun unsavedDraftSurvivesRecreationAndWritesOnlyOnSave() {
         val original = HighlightDraft(3, "locator", "Selected passage")

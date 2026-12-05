@@ -5,6 +5,7 @@ import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.dao.NoteRow
 import com.kmab.deft.core.database.entity.HighlightEntity
 import com.kmab.deft.core.model.HighlightColor
+import com.kmab.deft.core.model.LayoutKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -42,6 +43,18 @@ class NotesRepository
                     save(draft, existing, note)
                 }
             }
+        }
+
+        suspend fun updatePin(
+            bookId: Long,
+            id: Long,
+            color: HighlightColor,
+            note: String? = null,
+        ) {
+            require(note == null || note.isNotBlank())
+            val updatedAt = Instant.ofEpochMilli(System.currentTimeMillis())
+            val changed = highlights.updatePin(bookId, id, color, updatedAt, note)
+            check(changed == 1) { "This annotation was removed." }
         }
 
         suspend fun deleteHighlight(id: Long) = highlights.remove(id)
@@ -102,24 +115,25 @@ class NotesRepository
             return existing.id
         }
 
-        private fun validate(draft: HighlightDraft) {
-            require(draft.text.isNotBlank()) { "Select a passage to annotate." }
-            require(draft.totalProgression in 0.0..1.0) { "Reading progress must be between 0 and 1." }
-            require(draft.locator.length <= MAX_LOCATOR_LENGTH) { "Reading location is too large." }
-            val href =
-                try {
-                    JSONObject(draft.locator).opt("href") as? String
-                } catch (_: JSONException) {
-                    null
-                }
-            require(!href.isNullOrBlank()) { "Reading location is invalid." }
-        }
-
         private companion object {
             const val MAX_BOOKMARK_LABEL_LENGTH = 240
-            const val MAX_LOCATOR_LENGTH = 65_536
         }
     }
+
+private const val MAX_LOCATOR_LENGTH = 65_536
+
+private fun validate(draft: HighlightDraft) {
+    require(draft.text.isNotBlank()) { "Select a passage to annotate." }
+    require(draft.totalProgression in 0.0..1.0) { "Reading progress must be between 0 and 1." }
+    require(draft.locator.length <= MAX_LOCATOR_LENGTH) { "Reading location is too large." }
+    val href =
+        try {
+            JSONObject(draft.locator).opt("href") as? String
+        } catch (_: JSONException) {
+            null
+        }
+    require(!href.isNullOrBlank()) { "Reading location is invalid." }
+}
 
 private fun NoteRow.matches(query: String): Boolean =
     query.isEmpty() ||
@@ -144,9 +158,9 @@ private fun NoteRow.toEntry() =
         createdAt = createdAt,
         updatedAt = updatedAt,
         type =
-            when (color) {
-                null -> NoteType.BOOKMARK
-                HighlightColor.NONE -> NoteType.NOTE
+            when {
+                color == null -> NoteType.BOOKMARK
+                color == HighlightColor.NONE || bookFormat.layout == LayoutKind.FIXED -> NoteType.NOTE
                 else -> NoteType.HIGHLIGHT
             },
     )

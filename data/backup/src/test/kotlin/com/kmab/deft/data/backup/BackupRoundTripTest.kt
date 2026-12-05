@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
+import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.DatabaseModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,7 @@ class BackupRoundTripTest {
                 assertEquals("Books", repo.outstanding().single().name)
                 val zip = temp.newFile("manual.zip")
                 db.bookDao().update(book.copy(review = "Latest committed review"))
+                val (view, pageNote) = seedFixedReading(db, book.id)
                 repo.save(Uri.fromFile(zip))
                 ZipFile(zip).use { archive ->
                     assertFalse(archive.entries().asSequence().any { it.name.endsWith(".epub") })
@@ -72,7 +74,7 @@ class BackupRoundTripTest {
                 assertEquals(1, preview.info.books)
                 val copy = DatabaseModule.open(context, File(preview.stage, "new/deft.db").path)
                 try {
-                    assertEquals("Latest committed review", copy.bookDao().getById(book.id)?.review)
+                    assertRestoredReading(copy, book.id, view, pageNote)
                 } finally {
                     copy.close()
                 }
@@ -111,6 +113,10 @@ class BackupRoundTripTest {
         val db = DatabaseModule.open(context, "deft.db")
         try {
             val sql = db.openHelper.readableDatabase
+            sql.query("SELECT readerPrefsJson FROM books").use {
+                assertTrue(it.moveToFirst())
+                assertTrue(it.isNull(0))
+            }
             listOf("edition_matches", "category_members", "reading_sessions", "bookmarks").forEach { table ->
                 sql.query("SELECT count(*) FROM $table").use {
                     assertTrue(it.moveToFirst())
@@ -125,7 +131,38 @@ class BackupRoundTripTest {
         }
     }
 
-    private fun assertFixtureNote(db: com.kmab.deft.core.database.AppDatabase) {
+    private suspend fun assertRestoredReading(
+        db: AppDatabase,
+        bookId: Long,
+        view: String,
+        pageNote: String,
+    ) {
+        val book = requireNotNull(db.bookDao().getById(bookId))
+        assertEquals("Latest committed review", book.review)
+        assertEquals(view, book.readerPrefsJson)
+        val restored = requireNotNull(db.highlightDao().findAt(bookId, pageNote))
+        assertEquals("Diagram", restored.note)
+        assertEquals("AMBER", restored.color.name)
+    }
+
+    private suspend fun seedFixedReading(
+        db: AppDatabase,
+        bookId: Long,
+    ): Pair<String, String> {
+        val view =
+            """{"continuous":true,"fit":"PAGE","inverted":true,"crop":false,"rtl":true,"horizontal":true,""" +
+                """"animateScroll":false,"lineSweep":true,"sweepSeconds":9}"""
+        db.bookDao().saveReaderPreferences(bookId, view)
+        val pageNote = """{"href":"page/23","locations":{"page":23,"x":0.2,"y":0.8},"noteId":"first"}"""
+        db.openHelper.writableDatabase.execSQL(
+            "INSERT INTO highlights(bookId,locator,text,color,note,totalProgression,createdAt,updatedAt) " +
+                "VALUES(?,?,'Page 23','AMBER','Diagram',0.5,0,0)",
+            arrayOf<Any>(bookId, pageNote),
+        )
+        return view to pageNote
+    }
+
+    private fun assertFixtureNote(db: AppDatabase) {
         val rows = db.openHelper.readableDatabase.query("SELECT text,note FROM highlights")
         rows.use {
             assertTrue(it.moveToFirst())

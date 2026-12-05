@@ -174,17 +174,14 @@ internal class ReaderTracking(
     fun accept(event: ReaderEvent) =
         enqueue {
             if (event.bookId != bookId || gated) return@enqueue
-            if (event is ReaderEvent.Visibility) {
-                if (!event.visible) unmeasuredInterval = false
-                readerVisible = event.visible
-                if (!readerVisible) awaitingEndPrompt = false
-            }
+            updateVisibility(event)
             updateTrackingPosition(event)
             val writes =
                 when (event) {
                     is ReaderEvent.Visibility -> trackVisibility(event)
                     is ReaderEvent.PageTurn -> tracker.interact(event.position, ReadingActivity.PAGE)
                     is ReaderEvent.ScrollStep -> tracker.interact(event.position, ReadingActivity.SCROLL)
+                    is ReaderEvent.Inspect -> tracker.interact(event.position, ReadingActivity.ZOOM_PAN)
                     is ReaderEvent.Selection -> tracker.interact(event.position, ReadingActivity.SELECTION)
                     is ReaderEvent.Resume -> resumeReading(event)
                     is ReaderEvent.Jump -> beginJump(event)
@@ -226,6 +223,14 @@ internal class ReaderTracking(
         if (origin != null && arrival != null && origin.isDifferentPosition(arrival)) {
             tracker.position(arrival)
             awaitingJumpFrom = null
+        }
+    }
+
+    private fun updateVisibility(event: ReaderEvent) {
+        if (event is ReaderEvent.Visibility) {
+            if (!event.visible) unmeasuredInterval = false
+            readerVisible = event.visible
+            if (!readerVisible) awaitingEndPrompt = false
         }
     }
 
@@ -410,7 +415,7 @@ private fun ReadingPosition.isDifferentPosition(other: ReadingPosition): Boolean
 
 private fun ReaderEvent.isManualReading(): Boolean =
     this is ReaderEvent.PageTurn || this is ReaderEvent.ScrollStep || this is ReaderEvent.Selection ||
-        this is ReaderEvent.Resume
+        this is ReaderEvent.Inspect || this is ReaderEvent.Resume
 
 private class EventClock : TrackingClock {
     var time = ReadingTime.now()

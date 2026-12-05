@@ -191,6 +191,7 @@ private fun PagePreferences(
             PreferenceToggle("open last book", p.openLastBook) { value -> update { it.copy(openLastBook = value) } }
         }
     }
+    if (manageAssets) FixedStartSettings(p, update)
     ReaderSettingGroup("while reading") {
         PreferenceToggle("fullscreen reading", p.fullScreen) { value -> update { it.copy(fullScreen = value) } }
         SettingDivider()

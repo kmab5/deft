@@ -1,5 +1,6 @@
 package com.kmab.deft.feature.reader
 
+import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.core.model.ReadingPosition
 import com.kmab.deft.library.scanner.BookRepository
 import kotlinx.coroutines.CancellationException
@@ -25,7 +26,27 @@ internal class ReaderPositionWriter
         private val errors = MutableSharedFlow<String>(extraBufferCapacity = 1)
         val failures = errors.asSharedFlow()
 
+        private val preferenceChanges = Channel<Pair<Long, FixedPreferences>>(Channel.UNLIMITED)
+
+        fun preferences(
+            book: Long,
+            value: FixedPreferences,
+        ) {
+            preferenceChanges.trySend(book to value)
+        }
+
         init {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                for ((id, value) in preferenceChanges) {
+                    try {
+                        books.setFixedPreferences(id, value)
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        errors.emit("Your view settings could not be saved. Check available storage.")
+                    }
+                }
+            }
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 while (wakeup.receiveCatching().isSuccess) {
                     while (true) {

@@ -3,6 +3,7 @@ package com.kmab.deft.data.exchange
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.BookTrackingSnapshot
+import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.core.model.ReadThrough
 import com.kmab.deft.core.model.ReadingSession
 import com.kmab.deft.core.model.StatGroup
@@ -25,6 +26,8 @@ data class ExportMark(
     val quote: String?,
     val chapter: String?,
     val page: Int?,
+    val point: Pair<Double, Double>? = null,
+    val pinColor: String? = null,
 )
 
 data class ExportBook(
@@ -46,6 +49,7 @@ data class ExportBook(
     val firstAuthorSortName: String? = null,
     val localIsbn10: String? = null,
     val localIsbn13: String? = null,
+    val fixedPreferences: FixedPreferences? = null,
 ) {
     val state get() = BookTrackingSnapshot(id, reads).state
 }

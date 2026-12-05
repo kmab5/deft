@@ -519,6 +519,9 @@ internal fun ReaderChrome(
     showLocations: Boolean = false,
     onInteraction: () -> Unit = {},
     onScrubbing: (Boolean) -> Unit = {},
+    primaryTool: @Composable (() -> Unit)? = null,
+    settingsLabel: String = "Reading settings",
+    formatProgress: ((Float) -> String)? = null,
     playbackControl: @Composable () -> Unit = {},
 ) {
     val sliderInteraction = remember { MutableInteractionSource() }
@@ -556,15 +559,16 @@ internal fun ReaderChrome(
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.headlineSmall,
                     )
-                    IconButton(onClick = onSearch) { Icon(ReaderIcons.Search, "Search this book") }
-                    IconButton(onClick = onContents) { Icon(ReaderIcons.Contents, "Contents and bookmarks") }
-                    IconButton(onClick = onBookmark, enabled = state.rendered) {
-                        Icon(
-                            if (bookmarked) DeftActionIcons.Check else ReaderIcons.Bookmark,
-                            if (bookmarked) "Remove bookmark" else "Add bookmark",
-                        )
+                    if (primaryTool !=
+                        null
+                    ) {
+                        primaryTool()
+                    } else {
+                        IconButton(onClick = onSearch) { Icon(ReaderIcons.Search, "Search this book") }
                     }
-                    IconButton(onClick = onSettings) { Icon(ReaderIcons.Settings, "Reading settings") }
+                    IconButton(onClick = onContents) { Icon(ReaderIcons.Contents, "Contents and bookmarks") }
+                    ReaderBookmarkButton(bookmarked, state.rendered, onBookmark)
+                    IconButton(onClick = onSettings) { Icon(ReaderIcons.Settings, settingsLabel) }
                 }
             }
         }
@@ -614,7 +618,8 @@ internal fun ReaderChrome(
                             )
                             Text(
                                 listOfNotNull(
-                                    progressLabel(slider ?: progress, positions, showLocations),
+                                    formatProgress?.invoke(slider ?: progress)
+                                        ?: progressLabel(slider ?: progress, positions, showLocations),
                                     remainingTimeLabel(slider ?: progress, positions.size, measuredPace),
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.labelMedium,
@@ -842,3 +847,17 @@ private fun Modifier.readerInsets(fullScreen: Boolean): Modifier =
     displayCutoutPadding().then(
         if (fullScreen) Modifier.padding(top = 8.dp) else Modifier.systemBarsPadding().padding(top = 12.dp),
     )
+
+@Composable
+private fun ReaderBookmarkButton(
+    bookmarked: Boolean,
+    enabled: Boolean,
+    onBookmark: () -> Unit,
+) {
+    IconButton(onClick = onBookmark, enabled = enabled) {
+        Icon(
+            if (bookmarked) DeftActionIcons.Check else ReaderIcons.Bookmark,
+            if (bookmarked) "Remove bookmark" else "Add bookmark",
+        )
+    }
+}

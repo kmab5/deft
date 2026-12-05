@@ -4,6 +4,7 @@ import android.database.Cursor
 import androidx.room.withTransaction
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.ReadingSessionEntity
+import com.kmab.deft.core.database.fixedPreferences
 import com.kmab.deft.core.datastore.TrackingSettingsRepository
 import com.kmab.deft.core.model.ReadThrough
 import com.kmab.deft.core.model.ReadingSession
@@ -72,7 +73,7 @@ class ExportRepository internal constructor(
                 SELECT b.id, b.contentHash, COALESCE(b.titleOverride,b.title), b.format, b.addedAt,
                        b.rating, b.favorite, b.review, b.publisher, b.publishedDate, b.pageCount,
                        m.editionId, m.workId, m.isbn10, m.isbn13, m.canonicalTitle, m.canonicalAuthors,
-                       b.isbn10, b.isbn13
+                       b.isbn10, b.isbn13, b.readerPrefsJson
                 FROM books b LEFT JOIN edition_matches m ON b.id = m.bookId
                 WHERE b.ignored = 0 ORDER BY b.contentHash
                 """.trimIndent()
@@ -113,6 +114,7 @@ class ExportRepository internal constructor(
                 },
             localIsbn10 = getString(17),
             localIsbn13 = getString(18),
+            fixedPreferences = fixedPreferences(getString(19)),
         )
 
     private suspend fun categories(eligible: Set<Long>): List<ExportCategory> {
@@ -139,7 +141,7 @@ class ExportRepository internal constructor(
         database.openHelper.readableDatabase
             .query(
                 """
-                SELECT h.bookId, h.note, h.text, h.locator, b.format
+                SELECT h.bookId, h.note, h.text, h.locator, b.format, h.color
                 FROM highlights h JOIN books b ON b.id = h.bookId
                 ORDER BY h.bookId, h.totalProgression, h.id
                 """.trimIndent(),
@@ -154,19 +156,29 @@ class ExportRepository internal constructor(
                             null
                         }
                     val chapter = locator?.optString("title")?.takeIf { it.isNotBlank() && it != "null" }
-                    val page = locator?.optJSONObject("locations")?.annotationPage(row.getString(4))
+                    val locations = locator?.optJSONObject("locations")
+                    val page = locations?.annotationPage(row.getString(4))
+                    val fixedNote = locator?.has("noteId") == true && page != null
                     result.getOrPut(id) { mutableListOf() }.add(
                         ExportMark(
                             row.getString(1)?.takeIf(String::isNotBlank),
-                            row.getString(2)?.takeIf(String::isNotBlank),
+                            row.getString(2)?.takeIf { !fixedNote && it.isNotBlank() },
                             chapter,
                             page,
+                            locations?.pagePoint()?.takeIf { fixedNote },
+                            row.getString(5).takeUnless { it == "NONE" },
                         ),
                     )
                 }
             }
         return result
     }
+}
+
+private fun JSONObject.pagePoint(): Pair<Double, Double>? {
+    val x = optDouble("x")
+    val y = optDouble("y")
+    return if (x in 0.0..1.0 && y in 0.0..1.0) x to y else null
 }
 
 private fun JSONObject.annotationPage(format: String): Int? {

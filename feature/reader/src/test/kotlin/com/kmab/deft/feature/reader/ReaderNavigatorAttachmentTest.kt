@@ -76,7 +76,13 @@ class ReaderNavigatorAttachmentTest {
             val launcher = dependencies.second
             controller.get().viewModelStore.put("reader", model)
             if (fromBookmark) launcher.openAt(book, BOOKMARK) else launcher.open(book)
-            val intent = shadowOf(app).nextStartedActivity
+            val deadline = System.nanoTime() + OPEN_TIMEOUT_NANOS
+            while (shadowOf(app).peekNextStartedActivity() == null && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            val intent = requireNotNull(shadowOf(app).nextStartedActivity)
+            assertEquals(ReaderActivity::class.java.name, intent.component?.className)
             assertEquals(book, intent.getLongExtra(ReaderLauncher.BOOK_ID, -1))
             model.open(book, intent.getStringExtra(ReaderLauncher.LOCATOR))
             awaitOpened(model, if (withBookmark) 1 else 0)

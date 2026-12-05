@@ -6,8 +6,10 @@ import com.kmab.deft.core.common.TimeSource
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookmarkEntity
 import com.kmab.deft.core.database.model.BookDetails
+import com.kmab.deft.core.database.toJson
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookSort
+import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.core.model.ReadingPosition
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.withLock
@@ -99,6 +101,22 @@ class BookRepository
                 if (result != -1L) result else requireNotNull(db.bookmarkDao().findId(id, position.locatorJson))
             }
         }
+
+        suspend fun setFixedPreferences(
+            id: Long,
+            value: FixedPreferences,
+        ) = db.bookDao().saveReaderPreferences(id, value.toJson().toString())
+
+        suspend fun toggleBookmark(
+            id: Long,
+            position: ReadingPosition,
+            label: String,
+        ): Boolean =
+            db.withTransaction {
+                val existing = db.bookmarkDao().findId(id, position.locatorJson)
+                if (existing == null) addBookmark(id, position, label) else removeBookmark(existing)
+                existing == null
+            }
 
         suspend fun renameBookmark(
             id: Long,
