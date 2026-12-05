@@ -52,7 +52,10 @@ class PdfInputTest {
     @Test fun distinguishesWebDownloadsAndIncompletePdfFromAnUnexplainedDecoderFailure() {
         val staged = directory.newFile()
         staged.writeText("   <!DOCTYPE html>\n<html>")
-        assertEquals("This file contains a web page saved as a PDF.", pdfFailureDetail(staged))
+        assertEquals(
+            "This file contains HTML. Open it in a browser and choose Print → Save as PDF.",
+            pdfFailureDetail(staged),
+        )
         staged.writeText("%PDF-1.6\nstream\n")
         assertEquals("The PDF is damaged or incomplete. Try another copy.", pdfFailureDetail(staged))
         staged.writeBytes(pdf)

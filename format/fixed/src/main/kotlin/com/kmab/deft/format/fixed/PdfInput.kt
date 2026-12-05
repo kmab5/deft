@@ -62,7 +62,7 @@ internal fun pdfFailureDetail(file: File): String? =
         source.readFully(bytes)
         when {
             header.startsWith("<!doctype html", ignoreCase = true) || header.startsWith("<html", ignoreCase = true) ->
-                "This file contains a web page saved as a PDF."
+                "This file contains HTML. Open it in a browser and choose Print → Save as PDF."
             header.contains("%PDF-") && !bytes.toString(Charsets.ISO_8859_1).contains("%%EOF") ->
                 "The PDF is damaged or incomplete. Try another copy."
             else -> null
