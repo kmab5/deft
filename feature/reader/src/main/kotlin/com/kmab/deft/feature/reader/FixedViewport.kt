@@ -130,15 +130,11 @@ internal class FixedViewport(
 }
 
 internal fun FixedViewport.advanceAutomatically(distance: Float): Boolean {
-    if (prefs.continuous) {
-        val extent = extent(position.page)
-        val bottom = dims(position.page).crop.relativeY(position.centerY)
-        if (position.page == count - 1 && bottom >= limits(extent.height, height).endInclusive) return false
-        move(0f, distance)
-    } else {
-        if (position.page == count - 1) return false
-        set(target(position.page + 1))
+    if (position.page == count - 1) {
+        val center = dims(position.page).crop.relativeY(position.centerY)
+        if (!prefs.continuous || center >= limits(extent(position.page).height, height).endInclusive) return false
     }
+    if (prefs.continuous) move(0f, distance) else set(target(position.page + 1))
     return true
 }
 

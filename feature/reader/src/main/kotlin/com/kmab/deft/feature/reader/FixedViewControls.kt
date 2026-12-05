@@ -76,21 +76,20 @@ internal fun FixedInlineJump(
     var query by rememberSaveable { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
     var matches by remember { mutableStateOf<List<Int>?>(null) }
-    val submit = {
-        val term = query.trim()
-        val physical = term.toIntOrNull()?.takeIf { it in 1..source.pageCount }
-        if (physical != null) jump(physical - 1) else submitted = term
-    }
+    val submit = { submitted = query.trim() }
+    val physical = submitted.toIntOrNull()?.takeIf { it in 1..source.pageCount }?.minus(1)
     LaunchedEffect(source, submitted) {
-        if (submitted.isNotEmpty()) {
-            val result =
+        val term = submitted
+        if (term.isNotEmpty()) {
+            val labels =
                 withContext(Dispatchers.IO) {
                     (0 until source.pageCount).filter {
                         ensureActive()
-                        source.safeLabel(it)?.equals(submitted, ignoreCase = true) == true
+                        source.safeLabel(it)?.equals(term, ignoreCase = true) == true
                     }
                 }
-            if (result.size == 1) jump(result.first()) else matches = result
+            val destinations = (listOfNotNull(physical) + labels).distinct()
+            if (destinations.size == 1) jump(destinations.first()) else matches = destinations
         }
     }
     Row(
@@ -122,7 +121,9 @@ internal fun FixedInlineJump(
         matches?.isEmpty() == true -> Text("No matching pages.")
         else ->
             matches.orEmpty().forEach { page ->
-                TextButton(onClick = { jump(page) }) { Text("Page $submitted · file page ${page + 1}") }
+                TextButton(onClick = { jump(page) }) {
+                    Text(if (page == physical) "File page ${page + 1}" else "Page $submitted · file page ${page + 1}")
+                }
             }
     }
 }

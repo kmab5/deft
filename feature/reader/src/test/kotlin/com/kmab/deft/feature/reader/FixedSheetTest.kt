@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import com.kmab.deft.core.designsystem.DeftTheme
 import com.kmab.deft.core.model.ExtractedMetadata
@@ -87,7 +88,14 @@ class FixedSheetTest {
         assertEquals(1f / ACCESSIBLE_ZOOM_STEP, zoomFactor)
         compose.onNodeWithText("Go to page").performTextInput("8")
         compose.onNodeWithContentDescription("Go to page").performClick()
-        assertEquals(7, destination)
+        compose.waitUntil { destination == 7 }
+        compose.onNodeWithText("Go to page").performTextReplacement("2")
+        compose.onNodeWithContentDescription("Go to page").performClick()
+        val matching = compose.onAllNodesWithText("Page 2 · file page 4")
+        compose.waitUntil { matching.fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("File page 2").assertExists()
+        compose.onNodeWithText("Page 2 · file page 4").performClick()
+        assertEquals(3, destination)
     }
 
     @Test fun wholePageIsSelectedAndChooseSpotIsExplicit() {
