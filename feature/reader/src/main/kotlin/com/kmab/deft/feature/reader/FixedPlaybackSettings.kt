@@ -98,7 +98,7 @@ internal suspend fun FixedPageCanvas.playAtInterval(seconds: Int) {
                 advanceAutomatically(0f)
             } else {
                 val frame = withFrameNanos { it }
-                val fraction = (frame - previous).coerceIn(0L, MAX_FRAME_NANOS) / NANOS_PER_SECOND
+                val fraction = (frame - previous).coerceIn(0L, MAX_FRAME_NANOS) / NANOS_PER_SECOND.toDouble()
                 previous = frame
                 val distance = (camera.scrollSpan * fraction / seconds).toFloat()
                 val sweep = (width * fraction / camera.prefs.sweepSeconds).toFloat()
