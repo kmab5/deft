@@ -56,13 +56,19 @@ interface HighlightDao {
 
     @Update suspend fun update(highlight: HighlightEntity)
 
-    @Query("UPDATE highlights SET color = :color, updatedAt = MAX(updatedAt, :at) WHERE id = :id AND bookId = :bookId")
-    suspend fun recolor(
+    @Query(
+        """
+        UPDATE highlights SET color = :color, note = COALESCE(:note, note), updatedAt = MAX(updatedAt, :at)
+        WHERE id = :id AND bookId = :bookId
+        """,
+    )
+    suspend fun updatePin(
         bookId: Long,
         id: Long,
         color: HighlightColor,
         at: Instant,
-    )
+        note: String?,
+    ): Int
 
     @Query("DELETE FROM highlights WHERE id = :id")
     suspend fun remove(id: Long)

@@ -172,7 +172,7 @@ internal class FixedReaderActivity : ComponentActivity() {
                 onBack = ::finish,
                 onBookmark = model::toggleBookmark,
                 onAddNote = model::addNote,
-                onRecolorPin = model::recolorPin,
+                onUpdatePin = model::updatePin,
                 onChromeChanged = onChromeChanged,
                 onOverlayChanged = {
                     overlay = it

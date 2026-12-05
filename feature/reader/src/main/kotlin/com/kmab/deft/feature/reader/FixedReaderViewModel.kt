@@ -240,11 +240,12 @@ internal class FixedReaderViewModel
             }
         }
 
-        fun recolorPin(
+        fun updatePin(
             id: Long,
             color: HighlightColor,
+            note: String?,
         ) {
-            action { annotations.recolorPin(book, id, color) }
+            action { annotations.updatePin(book, id, color, note) }
         }
 
         fun addNote(

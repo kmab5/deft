@@ -45,13 +45,15 @@ class NotesRepository
             }
         }
 
-        suspend fun recolorPin(
+        suspend fun updatePin(
             bookId: Long,
             id: Long,
             color: HighlightColor,
+            note: String? = null,
         ) {
-            require(color != HighlightColor.NONE)
-            highlights.recolor(bookId, id, color, Instant.ofEpochMilli(System.currentTimeMillis()))
+            require(note == null || note.isNotBlank())
+            val changed = highlights.updatePin(bookId, id, color, Instant.ofEpochMilli(System.currentTimeMillis()), note)
+            check(changed == 1) { "This annotation was removed." }
         }
 
         suspend fun deleteHighlight(id: Long) = highlights.remove(id)

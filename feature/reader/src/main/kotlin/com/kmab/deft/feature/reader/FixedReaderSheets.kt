@@ -50,32 +50,13 @@ import kotlinx.coroutines.withContext
 private const val MAX_OUTLINE_INDENT = 5
 
 @Composable
-private fun FixedSheetHeader(
+internal fun FixedSheetHeader(
     title: String,
     close: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         IconButton(onClick = close) { Icon(DeftActionIcons.Close, "Close $title") }
-    }
-}
-
-@Composable
-internal fun FixedPinnedNotesSheet(
-    notes: List<FixedReaderEntry>,
-    recolor: (Long, HighlightColor) -> Unit,
-    close: () -> Unit,
-) {
-    DeftSheet(close) {
-        FixedSheetHeader(notes.firstOrNull()?.let { "Notes · file page ${it.page + 1}" } ?: "Notes", close)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(notes, key = { requireNotNull(it.noteId) }) { note ->
-                Column {
-                    Text(note.title)
-                    HighlightColorChoices(note.color, { recolor(requireNotNull(note.noteId), it) }, pin = true)
-                }
-            }
-        }
     }
 }
 

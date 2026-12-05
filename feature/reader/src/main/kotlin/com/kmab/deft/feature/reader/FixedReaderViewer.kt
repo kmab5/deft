@@ -58,7 +58,7 @@ internal fun FixedReaderViewer(
     onBack: () -> Unit,
     onBookmark: (Int) -> Unit,
     onAddNote: (Int, String, Float?, Float?, HighlightColor) -> Unit,
-    onRecolorPin: (Long, HighlightColor) -> Unit,
+    onUpdatePin: (Long, HighlightColor, String?) -> Unit,
     initialPin: FixedReaderEntry? = null,
     onChromeChanged: (Boolean) -> Unit = {},
     turns: Flow<Int>? = null,
@@ -93,7 +93,7 @@ internal fun FixedReaderViewer(
         }
         if (ui.failed && !ui.picking) FailedPage(Modifier.align(Alignment.Center), ui, source.pageCount)
     }
-    FixedPanels(source, format, entries, ui, onAddNote, onRecolorPin, change)
+    FixedPanels(source, format, entries, ui, onAddNote, onUpdatePin, change)
 }
 
 @Composable
@@ -301,7 +301,7 @@ private fun FixedPanels(
     entries: List<FixedReaderEntry>,
     ui: FixedReaderUi,
     onAddNote: (Int, String, Float?, Float?, HighlightColor) -> Unit,
-    onRecolorPin: (Long, HighlightColor) -> Unit,
+    onUpdatePin: (Long, HighlightColor, String?) -> Unit,
     change: (FixedPreferences, Boolean) -> Unit,
 ) {
     val go = { ui.sheet = FixedSheet.GO }
@@ -328,7 +328,7 @@ private fun FixedPanels(
         FixedSheet.PINS ->
             FixedPinnedNotesSheet(
                 entries.filter { it.noteId in ui.selectedNoteIds },
-                onRecolorPin,
+                onUpdatePin,
                 ui::dismiss,
             )
         FixedSheet.NOTE ->
