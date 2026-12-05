@@ -123,7 +123,10 @@ internal fun FixedInlineJump(
 private const val INLINE_PAGE_SIZE = 8
 
 @Composable
-private fun FixedJumpChoices(matches: List<FixedPageMatch>, jump: (Int) -> Unit) {
+private fun FixedJumpChoices(
+    matches: List<FixedPageMatch>,
+    jump: (Int) -> Unit,
+) {
     var first by remember(matches) { mutableIntStateOf(0) }
     matches.subList(first, minOf(first + INLINE_PAGE_SIZE, matches.size)).forEach { match ->
         TextButton(onClick = { jump(match.page) }) { Text(match.caption()) }
