@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
@@ -76,7 +77,11 @@ internal fun FixedInlineJump(
     var query by rememberSaveable { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
     var matches by remember { mutableStateOf<List<Int>?>(null) }
-    val submit = { submitted = query.trim() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val submit = {
+        keyboard?.hide()
+        submitted = query.trim()
+    }
     val physical = submitted.toIntOrNull()?.takeIf { it in 1..source.pageCount }?.minus(1)
     LaunchedEffect(source, submitted) {
         val term = submitted

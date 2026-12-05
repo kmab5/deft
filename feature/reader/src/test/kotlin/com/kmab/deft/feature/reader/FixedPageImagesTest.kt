@@ -148,7 +148,10 @@ class FixedPageImagesTest {
         }
     }
 
-    private fun assertDetailCoverage(pageArea: FixedVisiblePage, requests: List<FixedRequest>) {
+    private fun assertDetailCoverage(
+        pageArea: FixedVisiblePage,
+        requests: List<FixedRequest>,
+    ) {
         val (page, full, clip) = pageArea
         val parts = requests.filter { it.tile.page == page }
         var covered = 0f

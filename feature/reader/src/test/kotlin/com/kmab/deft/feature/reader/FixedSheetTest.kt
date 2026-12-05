@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -100,7 +101,7 @@ class FixedSheetTest {
         val matching = compose.onAllNodesWithText("Page 2 · file page 4")
         compose.waitUntil { matching.fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("File page 2").assertExists()
-        compose.onNodeWithText("Page 2 · file page 4").performClick()
+        compose.onNodeWithText("Page 2 · file page 4").performScrollTo().performClick()
         assertEquals(3, destination)
     }
 
