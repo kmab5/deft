@@ -114,7 +114,9 @@ internal fun FixedPlaybackControl(
     change: (FixedPreferences, Boolean) -> Unit,
 ) {
     val available = playbackAvailable(ui, settings)
-    ReaderPlaybackButton(available && (settings.global.autoScrollEnabled || ui.playbackSeconds != null), ui.chrome, ui.prefs.continuous, ui.playbackSeconds != null) {
+    val active = ui.playbackSeconds != null
+    val showControl = available && (settings.global.autoScrollEnabled || active)
+    ReaderPlaybackButton(showControl, ui.chrome, ui.prefs.continuous || ui.view?.camera?.canSweep() == true, active) {
         if (ui.playbackSeconds != null) ui.playbackSeconds = null else ui.choosingSpeed = true
     }
     if (ui.choosingSpeed) {
@@ -147,6 +149,7 @@ private fun FixedPlaybackSheet(
             PlaybackIntervalSlider(continuous, seconds) { seconds = it }
             SwitchRow("Sweep zoomed rows", sweep) { sweep = it }
             if (sweep) {
+                Text("Zoom until the page is wider than the screen to sweep each row.", style = MaterialTheme.typography.bodySmall)
                 Text("Horizontal sweep", style = MaterialTheme.typography.labelMedium)
                 PlaybackIntervalSlider(true, sweepSeconds) { sweepSeconds = it }
             }
