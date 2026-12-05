@@ -1,8 +1,6 @@
 package com.kmab.deft.feature.reader
 
-import android.graphics.PointF
 import android.graphics.RectF
-import com.kmab.deft.core.model.FixedPosition
 
 internal fun FixedViewport.addAdjacent(
     visible: MutableMap<Int, RectF>,
@@ -53,19 +51,4 @@ private fun FixedViewport.neighboringRect(
             else -> edge
         }
     return RectF(left, top, left + size.width, top + size.height)
-}
-
-/** Animate within this page or to its neighbor. Far jumps go straight to the requested locator. */
-internal fun FixedViewport.scrollOffsetTo(destination: FixedPosition): PointF? {
-    val step = destination.page - position.page
-    val animate = prefs.continuous && prefs.animateScroll
-    if (!animate || step !in -1..1 || position.zoom != destination.zoom) return null
-    val current = currentRect()
-    val before = (step < 0) != reversedStrip
-    val rect = if (step == 0) current else neighboringRect(destination.page, stripEdge(current, before), before)
-    val crop = dims(destination.page).crop
-    return PointF(
-        rect.left + crop.relativeX(destination.centerX) * rect.width() - width / 2f,
-        rect.top + crop.relativeY(destination.centerY) * rect.height() - height / 2f,
-    )
 }

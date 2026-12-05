@@ -5,7 +5,6 @@ import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,22 +30,17 @@ class FixedStripGeometryTest {
         }
     }
 
-    @Test fun nearbyScrollAnimationCanBeInterruptedAndItsPositionRestored() {
+    @Test fun horizontalDragCanResumeFromASavedPositionWithAnimationsDisabled() {
         val view = camera(true)
-        val target = FixedPosition(page = 1, centerX = .5f)
-        val movement = requireNotNull(view.scrollOffsetTo(target))
-        view.move(movement.x / 2f, movement.y / 2f)
-        val interrupted = view.position
+        view.move(-250f, 0f)
         val restored = camera(true)
-        restored.set(interrupted)
-        assertEquals(interrupted, restored.position)
-        val remaining = requireNotNull(restored.scrollOffsetTo(target))
-        restored.move(remaining.x, remaining.y)
-        assertEquals(target.page, restored.position.page)
-        assertEquals(target.centerX, restored.position.centerX, .001f)
-        assertNull(restored.scrollOffsetTo(target.copy(page = 4)))
         restored.prefs = restored.prefs.copy(animateScroll = false)
-        assertNull(restored.scrollOffsetTo(target.copy(page = 2)))
+        restored.set(view.position)
+        assertEquals(view.position, restored.position)
+        view.move(-250f, 0f)
+        restored.move(-250f, 0f)
+        assertEquals(1, restored.position.page)
+        assertEquals(view.position, restored.position)
     }
 
     private fun camera(rtl: Boolean) =

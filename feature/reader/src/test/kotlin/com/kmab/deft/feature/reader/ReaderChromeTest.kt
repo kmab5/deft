@@ -59,9 +59,10 @@ class ReaderChromeTest {
         val updates = mutableListOf<Boolean>()
         lateinit var toolbarChanged: (Boolean) -> Unit
         compose.setContent {
-            toolbarChanged = rememberFixedReaderChrome(fullScreen = true, dark = false) { chrome, _, _ ->
-                updates += chrome
-            }
+            toolbarChanged =
+                rememberFixedReaderChrome(fullScreen = true, dark = false) { chrome, _, _ ->
+                    updates += chrome
+                }
         }
         compose.runOnIdle {
             assertEquals(true, updates.last())

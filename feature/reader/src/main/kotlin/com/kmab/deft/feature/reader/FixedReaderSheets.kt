@@ -92,7 +92,8 @@ private fun FixedModeRow(
             FilterChip(!prefs.horizontal, { change(prefs.copy(horizontal = false), false) }, { Text("Vertical") })
             FilterChip(prefs.horizontal, { change(prefs.copy(horizontal = true), false) }, { Text("Horizontal") })
         }
-        SwitchRow("Scroll animations", prefs.animateScroll) { change(prefs.copy(animateScroll = it), false) }
+    } else {
+        SwitchRow("Page turn animations", prefs.animateScroll) { change(prefs.copy(animateScroll = it), false) }
     }
 }
 

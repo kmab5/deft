@@ -125,6 +125,27 @@ class FixedSheetTest {
         assertTrue(choose)
     }
 
+    @Test fun disablingPagedAnimationsCommitsSwipesAndTimedTurnsImmediately() {
+        val canvas =
+            FixedPageCanvas(
+                ApplicationProvider.getApplicationContext(),
+                labelSource(),
+                FixedPosition(),
+                FixedPreferences(continuous = false, fit = FixedFit.WIDTH, animateScroll = false),
+            )
+        try {
+            canvas.layout(0, 0, 600, 800)
+            canvas.trackDrag(-350f)
+            canvas.releaseDrag(0f, cancelled = false)
+            assertEquals(1, canvas.camera.position.page)
+            assertTrue(canvas.advanceAutomatically(0f))
+            assertEquals(2, canvas.camera.position.page)
+            assertTrue(!canvas.manualMotionInProgress)
+        } finally {
+            canvas.release()
+        }
+    }
+
     @Test fun restartingPlaybackLeavesAnInFlightManualFlingInControl() =
         runBlocking {
             val canvas =
@@ -132,7 +153,7 @@ class FixedSheetTest {
                     ApplicationProvider.getApplicationContext(),
                     labelSource(),
                     FixedPosition(),
-                    FixedPreferences(continuous = true, fit = FixedFit.WIDTH),
+                    FixedPreferences(continuous = true, fit = FixedFit.WIDTH, animateScroll = false),
                 )
             canvas.layout(0, 0, 600, 800)
             canvas.startFling(3000)

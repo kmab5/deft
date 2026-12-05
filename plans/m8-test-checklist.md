@@ -1,17 +1,28 @@
-# M8 device checklist · Deft 0.8.3
+# M8 device checklist · Deft 0.8.4
 
 Use the signed release APK as an update to your current Deft install. Record the Android version, device, file and physical page with any failure. A screenshot of the open View sheet helps reproduce rendering issues.
 
 For the generated 512-page PDF and RTL comic with a damaged page, run `python scripts/m8-fixtures.py /path/to/output` and copy the two files to a library folder. The PDFium [encrypted PDF fixture](https://raw.githubusercontent.com/ramit9d/pdfium-cmake/72a16918433dbcea43271c8023a463593f31b1d1/testing/resources/encrypted_hello_world_r6.pdf) opens with `hôtel`. The DjVu smoke fixture is `doc/lizard2002.djvu` in the pinned DjVuLibre source archive.
 
+## 0.8.4 device retest
+
+- [ ] In fullscreen on the Galaxy S25 FE, tap the middle of a page twice. The Android clock and notifications should appear above the title, then hide with it. Repeat after closing View, after returning from another app and after the toolbar times out.
+- [ ] Tap a colored note marker and choose Edit. Change its text and color, save, then reopen the marker. With two notes at the same spot, edit just one. Cancel a second edit and confirm that both notes retain the expected text, color and position.
+- [ ] Disable the reader-wide playback shortcut. Start playback from View, pause using the corner button, then tap the same button to resume at the chosen speed. Repeat with the shortcut enabled.
+- [ ] In Paged mode, toggle **Page turn animations** and compare swipes, edge taps and timed turns. Try a right-to-left comic and reopen the book to check persistence. In either Continuous direction, confirm the switch disappears and dragging and flinging still work with either saved setting.
+
 ## 0.8.3 device retest
 
-- [ ] In *Algorithms in a Nutshell*, enter **Side Story** in View, then try it from Navigate → Go to page. Both should lead to file page 19 of 344. Try **Page 16** (the PDF’s embedded label), **file page 19**, a partial contents title and an unknown name. Confirm repeated labels offer distinct destinations and Back to previous position works.
-- [ ] With fullscreen enabled, tap the center of a fixed-layout page. Check that the Android clock and notifications appear with the title and hide together on the next tap or after timeout. Repeat after closing View, dismissing the keyboard and returning from another app. With fullscreen disabled, check the system bars remain available.
-- [ ] Add spot notes in different EPUB highlight colors. Check their dots, tap each, change a color, rotate and reopen. Check an existing note, dark theme, inverted pages, Notes and a backup round trip.
-- [ ] In View, find auto-scroll, change speed, start, pause and resume. On a zoomed text page, try horizontal line-by-line playback in each reading direction. Check the horizontal sweep speed and vertical advance. At normal zoom check normal playback still works.
-- [ ] Choose horizontal continuous reading in a multi-page comic. Scroll across a boundary in both reading directions, jump to a page, reopen and compare position. Switch between horizontal, vertical and paged modes.
-- [ ] Enable and disable scroll animations in View. Compare page changes, confirm direct dragging follows your finger, and check the saved setting after reopening.
+- [X] In *Algorithms in a Nutshell*, enter **Side Story** in View, then try it from Navigate → Go to page. Both should lead to file page 19 of 344. Try **Page 16** (the PDF’s embedded label), **file page 19**, a partial contents title and an unknown name. Confirm repeated labels offer distinct destinations and Back to previous position works.
+- [\] With fullscreen enabled, tap the center of a fixed-layout page. Check that the Android clock and notifications appear with the title and hide together on the next tap or after timeout. Repeat after closing View, dismissing the keyboard and returning from another app. With fullscreen disabled, check the system bars remain available.
+-- not working, i tap, the title bar appears, the notification doesnt.
+- [X] Add spot notes in different EPUB highlight colors. Check their dots, tap each, change a color, rotate and reopen. Check an existing note, dark theme, inverted pages, Notes and a backup round trip.
+-- add an edit button when displaying notes from the points on the page
+- [/] In View, find auto-scroll, change speed, start, pause and resume. On a zoomed text page, try horizontal line-by-line playback in each reading direction. Check the horizontal sweep speed and vertical advance. At normal zoom check normal playback still works.
+-- pause button disappears entirely when pausing, it should stay there
+- [X] Choose horizontal continuous reading in a multi-page comic. Scroll across a boundary in both reading directions, jump to a page, reopen and compare position. Switch between horizontal, vertical and paged modes.
+- [/] Enable and disable scroll animations in View. Compare page changes, confirm direct dragging follows your finger, and check the saved setting after reopening.
+-- scroll animations appear on continuous page display? doesnt make sense, there are no animations on continuous displays, only on paged views
 
 ## 0.8.2 device retest
 

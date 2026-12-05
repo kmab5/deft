@@ -90,7 +90,7 @@ The author also wanted the app name in screenshot filenames, as seen with Lithiu
 - A spot note has a small, tappable marker anchored to the page content through zoom, crop and rotation. Whole-page notes stay in Notes. [M8 notes review](m8-test-checklist.md#notes-tracking-and-recovery)
 - Use the EPUB reader’s lower-right playback control across formats. Fixed-layout playback takes its speed from a slider. Show the interval in seconds per screen or per page according to reading mode. [M8 playback review](m8-test-checklist.md#review-notes)
 
-- Keep playback accessible from in-book View. Offer horizontal continuous reading for comics and let readers turn scroll animation off. A zoomed-page sweep follows reading direction. Use the EPUB highlight palette for spot notes, and keep the status bar in step with the reader title when fullscreen is enabled. [0.8.3 device checks](m8-test-checklist.md#083-device-retest)
+- Keep playback accessible from in-book View. After pausing, keep a one-tap resume control at the chosen speed. Offer horizontal continuous reading for comics and optional page turn animation in Paged mode. Continuous reading keeps native drag and fling. A zoomed-page sweep follows reading direction. Use the EPUB highlight palette for spot notes and offer Edit on each tapped note. In fullscreen, the Android status bar and reader title appear and hide together. [0.8.4 device checks](m8-test-checklist.md#084-device-retest)
 
 ## Review a new screen before handover
 

@@ -9,6 +9,7 @@ internal fun FixedViewport.canSweep() =
 internal fun FixedViewport.advanceSweep(
     distance: Float,
     verticalSeconds: Int,
+    enterPage: (FixedPosition) -> Unit = ::set,
 ): Boolean {
     val p = position
     val crop = dims(p.page).crop
@@ -51,7 +52,7 @@ internal fun FixedViewport.advanceSweep(
             }
             else -> return false
         }
-    set(next)
+    if (next.page != p.page) enterPage(next) else set(next)
     return true
 }
 

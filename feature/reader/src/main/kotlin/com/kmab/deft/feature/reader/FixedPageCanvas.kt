@@ -103,7 +103,8 @@ internal class FixedPageCanvas(
         val page = camera.position.page
         if (images.dimensions(page) != null) camera.constrain()
         val rect = camera.currentRect()
-        rect.offset(drag, 0f)
+        val shift = if (camera.prefs.animateScroll) drag else 0f
+        rect.offset(shift, 0f)
         visible = linkedMapOf()
         drawnPins.clear()
 
@@ -111,12 +112,12 @@ internal class FixedPageCanvas(
         if (camera.prefs.continuous) {
             camera.addAdjacent(visible, rect, -1)
             camera.addAdjacent(visible, rect, 1)
-        } else if (drag != 0f) {
-            val dir = if (drag < 0) 1 else -1
+        } else if (shift != 0f) {
+            val dir = if (shift < 0) 1 else -1
             val next = page + readingDirection(dir)
             if (next in 0 until camera.count) {
                 val e = camera.extent(next)
-                val offset = width * dir + drag
+                val offset = width * dir + shift
                 val left =
                     if (e.width <=
                         width
@@ -193,29 +194,9 @@ internal class FixedPageCanvas(
         reason: FixedMotion,
     ) {
         stopMotion()
-        val offset = camera.scrollOffsetTo(position)
-        if (offset == null || !ValueAnimator.areAnimatorsEnabled()) {
-            camera.set(position)
-            motion = reason
-            invalidate()
-            return
-        }
-        val start = camera.position
-        settle =
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = TURN_DURATION_MS
-                interpolator = DecelerateInterpolator()
-                addUpdateListener {
-                    val fraction = it.animatedValue as Float
-                    val previous = camera.position.page
-                    camera.set(start)
-                    camera.move(offset.x * fraction, offset.y * fraction)
-                    if (fraction >= 1f) camera.set(position)
-                    if (previous != camera.position.page || reason != FixedMotion.TURN) motion = reason
-                    invalidate()
-                }
-                start()
-            }
+        camera.set(position)
+        motion = reason
+        invalidate()
     }
 
     fun advanceAutomatically(
@@ -223,12 +204,18 @@ internal class FixedPageCanvas(
         sweep: Float = 0f,
         seconds: Int = 1,
     ): Boolean {
+        if (settle?.isStarted == true) return true
         val advanced =
             if (camera.canSweep()) {
-                camera.advanceSweep(
-                    sweep,
-                    seconds,
-                )
+                camera.advanceSweep(sweep, seconds) { next ->
+                    if (camera.prefs.continuous) {
+                        camera.set(next)
+                    } else {
+                        settlePage(-width.toFloat() * readingDirection(1), next, FixedMotion.AUTO)
+                    }
+                }
+            } else if (!camera.prefs.continuous) {
+                turn(1, FixedMotion.AUTO)
             } else {
                 camera.advanceAutomatically(distance)
             }
@@ -239,9 +226,22 @@ internal class FixedPageCanvas(
         return advanced
     }
 
-    fun turn(step: Int) {
+    fun turn(step: Int): Boolean = turn(step, FixedMotion.TURN)
+
+    private fun turn(
+        step: Int,
+        reason: FixedMotion,
+    ): Boolean {
+        settle?.takeIf { it.isStarted }?.end()
         val target = camera.position.page + step
-        if (target in 0 until camera.count) jump(camera.target(target), FixedMotion.TURN)
+        if (target !in 0 until camera.count) return false
+        val destination = camera.target(target)
+        if (camera.prefs.continuous || abs(step) != 1) {
+            jump(destination, reason)
+        } else {
+            settlePage(-width.toFloat() * readingDirection(step), destination, reason)
+        }
+        return true
     }
 
     fun pan(
@@ -280,20 +280,34 @@ internal class FixedPageCanvas(
         val flick = velocity * dir < -COMMIT_VELOCITY_DP * resources.displayMetrics.density
         val commit = !cancelled && (abs(drag) >= width / 2f || flick)
         val target = if (commit) -width.toFloat() * dir else 0f
+        val destination = if (commit) camera.target(camera.position.page + readingDirection(dir)) else null
+        settlePage(target, destination, FixedMotion.TURN)
+    }
+
+    private fun settlePage(
+        target: Float,
+        destination: FixedPosition?,
+        reason: FixedMotion,
+    ) {
+        fun finish() {
+            drag = 0f
+            if (destination != null) {
+                camera.set(destination)
+                motion = reason
+            }
+            invalidate()
+        }
+        if (!camera.prefs.animateScroll || width == 0 || !ValueAnimator.areAnimatorsEnabled()) {
+            finish()
+            return
+        }
         settle =
             ValueAnimator.ofFloat(drag, target).apply {
                 duration = TURN_DURATION_MS
                 interpolator = DecelerateInterpolator()
                 addUpdateListener {
                     drag = it.animatedValue as Float
-                    if (it.animatedFraction >= 1f) {
-                        drag = 0f
-                        if (commit) {
-                            camera.set(camera.target(camera.position.page + readingDirection(dir)))
-                            motion = FixedMotion.TURN
-                        }
-                    }
-                    invalidate()
+                    if (it.animatedFraction >= 1f) finish() else invalidate()
                 }
                 start()
             }
@@ -347,10 +361,10 @@ internal class FixedPageCanvas(
         fling.forceFinished(true)
         settle?.cancel()
         drag = 0f
+        invalidate()
     }
 
     fun startFling(velocity: Int) {
-        if (!camera.prefs.animateScroll) return
         lastFling = 0
         fling.fling(0, 0, 0, velocity, 0, 0, -MAX_FLING_PX, MAX_FLING_PX)
         postInvalidateOnAnimation()
