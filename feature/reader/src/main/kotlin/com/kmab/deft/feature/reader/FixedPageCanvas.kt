@@ -200,6 +200,14 @@ internal class FixedPageCanvas(
 
     fun jump(
         position: FixedPosition,
+        reason: FixedMotion,
+    ) {
+        stopMotion()
+        camera.set(position)
+        motion = reason
+        invalidate()
+    }
+
     fun advanceAutomatically(distance: Float): Boolean {
         val advanced = camera.advanceAutomatically(distance)
         if (advanced) {
@@ -207,14 +215,6 @@ internal class FixedPageCanvas(
             invalidate()
         }
         return advanced
-    }
-
-        reason: FixedMotion,
-    ) {
-        stopMotion()
-        camera.set(position)
-        motion = reason
-        invalidate()
     }
 
     fun turn(step: Int) {
