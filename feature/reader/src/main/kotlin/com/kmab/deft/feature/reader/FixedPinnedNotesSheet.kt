@@ -31,11 +31,13 @@ internal fun FixedPinnedNotesSheet(
     close: () -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var text by rememberSaveable { mutableStateOf("") }
+    var color by rememberSaveable { mutableStateOf(HighlightColor.PURPLE) }
     val selected = notes.firstOrNull { it.noteId == editing }
     DeftSheet(close) {
         if (selected != null) {
             FixedSheetHeader("Edit page note", close)
-            PinEditor(selected, cancel = { editing = null }) { color, text ->
+            PinEditor(text, { text = it }, color, { color = it }, cancel = { editing = null }) {
                 update(requireNotNull(selected.noteId), color, text)
                 editing = null
             }
@@ -47,7 +49,11 @@ internal fun FixedPinnedNotesSheet(
                     Column {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(note.title, Modifier.weight(1f))
-                            TextButton(onClick = { editing = id }) { Text("Edit") }
+                            TextButton(onClick = {
+                                text = note.title
+                                color = note.color
+                                editing = id
+                            }) { Text("Edit") }
                         }
                         HighlightColorChoices(note.color, { update(id, it, null) }, pin = true)
                     }
@@ -59,25 +65,26 @@ internal fun FixedPinnedNotesSheet(
 
 @Composable
 private fun PinEditor(
-    selected: FixedReaderEntry,
+    text: String,
+    changeText: (String) -> Unit,
+    color: HighlightColor,
+    changeColor: (HighlightColor) -> Unit,
     cancel: () -> Unit,
-    save: (HighlightColor, String) -> Unit,
+    save: () -> Unit,
 ) {
-    var text by rememberSaveable(selected.noteId) { mutableStateOf(selected.title) }
-    var color by rememberSaveable(selected.noteId) { mutableStateOf(selected.color) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             text,
-            { text = it },
+            changeText,
             Modifier.fillMaxWidth(),
             label = { Text("Note") },
             minLines = 2,
             maxLines = 5,
         )
-        HighlightColorChoices(color, { color = it }, pin = true)
+        HighlightColorChoices(color, changeColor, pin = true)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = cancel) { Text("Cancel") }
-            FilledTonalButton(onClick = { save(color, text) }, enabled = text.isNotBlank()) { Text("Save note") }
+            FilledTonalButton(onClick = save, enabled = text.isNotBlank()) { Text("Save note") }
         }
     }
 }
