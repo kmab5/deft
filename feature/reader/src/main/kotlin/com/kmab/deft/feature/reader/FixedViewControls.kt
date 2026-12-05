@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -115,9 +116,25 @@ internal fun FixedInlineJump(
     when {
         submitted.isNotEmpty() && matches == null -> Text("Finding page…")
         matches?.isEmpty() == true -> Text("No matching pages.")
-        else ->
-            matches.orEmpty().forEach { match ->
-                TextButton(onClick = { jump(match.page) }) { Text(match.caption()) }
+        else -> FixedJumpChoices(matches.orEmpty(), jump)
+    }
+}
+
+private const val INLINE_PAGE_SIZE = 8
+
+@Composable
+private fun FixedJumpChoices(matches: List<FixedPageMatch>, jump: (Int) -> Unit) {
+    var first by remember(matches) { mutableIntStateOf(0) }
+    matches.subList(first, minOf(first + INLINE_PAGE_SIZE, matches.size)).forEach { match ->
+        TextButton(onClick = { jump(match.page) }) { Text(match.caption()) }
+    }
+    if (matches.size > INLINE_PAGE_SIZE) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { first -= INLINE_PAGE_SIZE }, enabled = first > 0) { Text("Previous") }
+            Text("${first + 1}–${minOf(first + INLINE_PAGE_SIZE, matches.size)} of ${matches.size}")
+            TextButton(onClick = { first += INLINE_PAGE_SIZE }, enabled = first + INLINE_PAGE_SIZE < matches.size) {
+                Text("Next")
             }
+        }
     }
 }

@@ -116,11 +116,6 @@ class ReaderActivity : FragmentActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && ::readerWindow.isInitialized) readerWindow.restoreBars()
-    }
-
     override fun onDestroy() {
         readerWindow.release()
         unregisterReceiver(screenReceiver)

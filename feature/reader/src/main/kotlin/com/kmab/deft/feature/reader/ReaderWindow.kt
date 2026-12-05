@@ -1,6 +1,7 @@
 package com.kmab.deft.feature.reader
 
 import android.view.KeyEvent
+import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
@@ -22,11 +23,18 @@ internal class ReaderWindow(
             restoreBars(types and barTypes)
         }
 
+    private val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (focused) restoreBars() }
+
     init {
+        window.decorView.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
         bars.addOnControllableInsetsChangedListener(controlListener)
     }
 
-    fun showChrome(chrome: Boolean, fullScreen: Boolean, dark: Boolean) {
+    fun showChrome(
+        chrome: Boolean,
+        fullScreen: Boolean,
+        dark: Boolean,
+    ) {
         bars.isAppearanceLightStatusBars = !dark
         bars.isAppearanceLightNavigationBars = !dark
         val visible = chrome || !fullScreen
@@ -38,14 +46,17 @@ internal class ReaderWindow(
     }
 
     // A sheet, IME or focus change can temporarily take control of the status bar away from the activity.
-    fun restoreBars(types: Int = barTypes) {
+    private fun restoreBars(types: Int = barTypes) {
         val visible = barsVisible ?: return
         if (types != 0) {
             if (visible) bars.show(types) else bars.hide(types)
         }
     }
 
-    fun release() = bars.removeOnControllableInsetsChangedListener(controlListener)
+    fun release() {
+        bars.removeOnControllableInsetsChangedListener(controlListener)
+        window.decorView.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
+    }
 
     fun apply(preferences: ReaderPreferences) {
         window.attributes =

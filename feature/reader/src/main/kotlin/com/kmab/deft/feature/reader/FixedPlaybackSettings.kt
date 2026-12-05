@@ -1,11 +1,11 @@
 package com.kmab.deft.feature.reader
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -120,7 +120,11 @@ internal fun FixedPlaybackControl(
         if (ui.playbackSeconds != null) ui.playbackSeconds = null else ui.choosingSpeed = true
     }
     if (ui.choosingSpeed) {
-        FixedPlaybackSheet(settings.global.autoScrollSeconds, ui.prefs, { ui.choosingSpeed = false }) { seconds, prefs ->
+        FixedPlaybackSheet(
+            settings.global.autoScrollSeconds,
+            ui.prefs,
+            { ui.choosingSpeed = false },
+        ) { seconds, prefs ->
             change(prefs, false)
             settings.saveSeconds(seconds)
             ui.playbackSeconds = seconds
@@ -142,18 +146,26 @@ private fun FixedPlaybackSheet(
     var sweep by rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.lineSweep) }
     val continuous = prefs.continuous || sweep
     DeftSheet(close) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             val title = if (continuous) "Auto-scroll" else "Automatic page turns"
             Text(title, style = MaterialTheme.typography.headlineSmall)
             if (sweep) Text("Vertical advance", style = MaterialTheme.typography.labelMedium)
             PlaybackIntervalSlider(continuous, seconds) { seconds = it }
             SwitchRow("Sweep zoomed rows", sweep) { sweep = it }
             if (sweep) {
-                Text("Zoom until the page is wider than the screen to sweep each row.", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Zoom until the page is wider than the screen to sweep each row.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Text("Horizontal sweep", style = MaterialTheme.typography.labelMedium)
                 PlaybackIntervalSlider(true, sweepSeconds) { sweepSeconds = it }
             }
-            Button(onClick = { start(seconds, prefs.copy(lineSweep = sweep, sweepSeconds = sweepSeconds)) }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = {
+                start(seconds, prefs.copy(lineSweep = sweep, sweepSeconds = sweepSeconds))
+            }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (continuous) "Start scrolling" else "Start turning pages")
             }
         }

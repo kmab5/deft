@@ -23,7 +23,10 @@ private inline fun <T> readOptional(read: () -> T): T? =
         null
     }
 
-internal data class FixedPageMatch(val page: Int, val name: String? = null) {
+internal data class FixedPageMatch(
+    val page: Int,
+    val name: String? = null,
+) {
     fun caption(count: Int? = null): String {
         val prefix = name?.let { "$it · file page" } ?: "File page"
         return "$prefix ${page + 1}" + (count?.let { " of $it" } ?: "")
@@ -34,14 +37,26 @@ private val querySpaces = Regex("\\s+")
 
 internal suspend fun PageSource.findPages(query: String): List<FixedPageMatch> {
     val term = query.trim().replace(querySpaces, " ")
-    if (term.isEmpty()) return emptyList()
-    val file = term.removePrefixIgnoringCase("file page ").toIntOrNull()?.takeIf { it in 1..pageCount }
+    val explicit = explicitFilePage.matchEntire(term)
+    if (explicit != null) return listOfNotNull(physicalMatch(explicit.groupValues[1]))
+    return if (term.isEmpty()) emptyList() else findDocumentDestinations(term)
+}
+
+private val explicitFilePage = Regex("""(?:file page |p\. ?)([0-9]+)""", RegexOption.IGNORE_CASE)
+
+private fun PageSource.physicalMatch(number: String): FixedPageMatch? =
+    number.toIntOrNull()?.takeIf { it in 1..pageCount }?.let { FixedPageMatch(it - 1) }
+
+private suspend fun PageSource.findDocumentDestinations(term: String): List<FixedPageMatch> {
     val labelQuery = term.removePrefixIgnoringCase("page ")
-    val matches = mutableListOf<FixedPageMatch>()
-    if (file != null) matches += FixedPageMatch(file - 1)
+    val matches = listOfNotNull(physicalMatch(term)).toMutableList()
     for (entry in safeOutline().orEmpty()) {
         currentCoroutineContext().ensureActive()
-        if (entry.title.trim().replace(querySpaces, " ").contains(term, ignoreCase = true)) {
+        if (entry.title
+                .trim()
+                .replace(querySpaces, " ")
+                .contains(term, ignoreCase = true)
+        ) {
             matches += FixedPageMatch(entry.page, entry.title)
         }
     }

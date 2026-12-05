@@ -181,8 +181,8 @@ internal class FixedPageCanvas(
         preferences: FixedPreferences,
         resetZoom: Boolean,
     ) {
-        camera.prefs = preferences
         stopMotion()
+        camera.prefs = preferences
         camera.set(if (resetZoom) camera.position.copy(zoom = 1f) else camera.position)
         motion = FixedMotion.INSPECT
         invalidate()
@@ -218,8 +218,20 @@ internal class FixedPageCanvas(
             }
     }
 
-    fun advanceAutomatically(distance: Float, sweep: Float = 0f, seconds: Int = 1): Boolean {
-        val advanced = if (camera.canSweep()) camera.advanceSweep(sweep, seconds) else camera.advanceAutomatically(distance)
+    fun advanceAutomatically(
+        distance: Float,
+        sweep: Float = 0f,
+        seconds: Int = 1,
+    ): Boolean {
+        val advanced =
+            if (camera.canSweep()) {
+                camera.advanceSweep(
+                    sweep,
+                    seconds,
+                )
+            } else {
+                camera.advanceAutomatically(distance)
+            }
         if (advanced) {
             motion = FixedMotion.AUTO
             invalidate()

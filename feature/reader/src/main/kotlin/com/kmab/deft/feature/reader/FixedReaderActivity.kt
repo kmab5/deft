@@ -257,14 +257,9 @@ internal class FixedReaderActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        unregisterReceiver(screenOff)
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && ::readerWindow.isInitialized) readerWindow.restoreBars()
-    }
-
-        super.onDestroy()
         readerWindow.release()
+        unregisterReceiver(screenOff)
+        super.onDestroy()
     }
 }
 

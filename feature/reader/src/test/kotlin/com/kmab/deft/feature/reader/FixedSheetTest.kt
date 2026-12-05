@@ -72,12 +72,13 @@ class FixedSheetTest {
         assertEquals(7, destination)
     }
 
-    @Test fun resolvesContentsTitlesAndDisplayedPageLabels() = runBlocking {
-        val source = labelSource()
-        assertEquals(listOf(9), source.findPages(" side  story ").map { it.page })
-        assertEquals(listOf(3, 7), source.findPages("Page 2").map { it.page })
-        assertEquals(listOf(1), source.findPages("file page 2").map { it.page })
-    }
+    @Test fun resolvesContentsTitlesAndDisplayedPageLabels() =
+        runBlocking {
+            val source = labelSource()
+            assertEquals(listOf(9), source.findPages(" side  story ").map { it.page })
+            assertEquals(listOf(3, 7), source.findPages("Page 2").map { it.page })
+            assertEquals(listOf(1), source.findPages("file page 2").map { it.page })
+        }
 
     @Test fun viewSheetJumpsDirectlyAndShowsCurrentZoom() {
         var destination: Int? = null
@@ -153,7 +154,11 @@ class FixedSheetTest {
 
     private fun labelSource() =
         object : PageSource {
-            override val outline = listOf(com.kmab.deft.format.fixed.OutlineEntry("Side Story", 9))
+            override val outline =
+                listOf(
+                    com.kmab.deft.format.fixed
+                        .OutlineEntry("Side Story", 9),
+                )
             override val pageCount = 12
 
             override fun label(page: Int): String? =
