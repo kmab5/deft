@@ -1,6 +1,6 @@
 # Deft documentation index
 
-M1–M7 are complete. M8 fixed-layout readers is in development on its milestone branch. See the [M8 implementation plan](2026-12-03-m8-fixed-layout.md) and [M8 device checklist](m8-test-checklist.md). See the [implementation plan](2026-12-02-m7-data-exchange.md) and [M7 device checklist](m7-test-checklist.md). See the [M6 implementation plan](2026-11-30-m6-stats.md) and [accepted M6 checklist](m6-test-checklist.md).
+M1–M8 are complete. M8 fixed-layout readers was accepted at `v0.8.4-1`. M9 converters is next. See the [M8 implementation plan](2026-12-03-m8-fixed-layout.md) and [M8 device checklist](m8-test-checklist.md). See the [implementation plan](2026-12-02-m7-data-exchange.md) and [M7 device checklist](m7-test-checklist.md). See the [M6 implementation plan](2026-11-30-m6-stats.md) and [accepted M6 checklist](m6-test-checklist.md).
 
 See the [0.4.5 implementation record](2026-11-25-m4-045-category-picker.md) and
 [M4 device checks](m4-test-checklist.md#045--create-categories-from-selected-books).

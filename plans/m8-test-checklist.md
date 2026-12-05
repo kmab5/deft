@@ -6,10 +6,10 @@ For the generated 512-page PDF and RTL comic with a damaged page, run `python sc
 
 ## 0.8.4 device retest
 
-- [ ] In fullscreen on the Galaxy S25 FE, tap the middle of a page twice. The Android clock and notifications should appear above the title, then hide with it. Repeat after closing View, after returning from another app and after the toolbar times out.
-- [ ] Tap a colored note marker and choose Edit. Change its text and color, save, then reopen the marker. With two notes at the same spot, edit just one. Cancel a second edit and confirm that both notes retain the expected text, color and position.
-- [ ] Disable the reader-wide playback shortcut. Start playback from View, pause using the corner button, then tap the same button to resume at the chosen speed. Repeat with the shortcut enabled.
-- [ ] In Paged mode, toggle **Page turn animations** and compare swipes, edge taps and timed turns. Try a right-to-left comic and reopen the book to check persistence. In either Continuous direction, confirm the switch disappears and dragging and flinging still work with either saved setting.
+- [X] In fullscreen on the Galaxy S25 FE, tap the middle of a page twice. The Android clock and notifications should appear above the title, then hide with it. Repeat after closing View, after returning from another app and after the toolbar times out.
+- [X] Tap a colored note marker and choose Edit. Change its text and color, save, then reopen the marker. With two notes at the same spot, edit just one. Cancel a second edit and confirm that both notes retain the expected text, color and position.
+- [X] Disable the reader-wide playback shortcut. Start playback from View, pause using the corner button, then tap the same button to resume at the chosen speed. Repeat with the shortcut enabled.
+- [X] In Paged mode, toggle **Page turn animations** and compare swipes, edge taps and timed turns. Try a right-to-left comic and reopen the book to check persistence. In either Continuous direction, confirm the switch disappears and dragging and flinging still work with either saved setting.
 
 ## 0.8.3 device retest
 
