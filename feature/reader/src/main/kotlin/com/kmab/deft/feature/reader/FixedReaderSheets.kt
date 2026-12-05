@@ -61,6 +61,19 @@ private fun FixedSheetHeader(
 }
 
 @Composable
+internal fun FixedPinnedNotesSheet(
+    notes: List<FixedReaderEntry>,
+    close: () -> Unit,
+) {
+    DeftSheet(close) {
+        FixedSheetHeader(notes.firstOrNull()?.let { "Notes · file page ${it.page + 1}" } ?: "Notes", close)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(notes, key = { requireNotNull(it.noteId) }) { note -> Text(note.title) }
+        }
+    }
+}
+
+@Composable
 private fun SwitchRow(
     title: String,
     value: Boolean,

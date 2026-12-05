@@ -273,7 +273,7 @@ private fun FixedReaderState.entries(): List<FixedReaderEntry> =
         FixedLocator.position(bookmark.locator)?.let { FixedReaderEntry(bookmark.label, it.page, true) }
     } +
         notes.mapNotNull { note ->
-            noteEntry(note.note ?: note.text, note.locator)
+            noteEntry(note.note ?: note.text, note.locator)?.copy(noteId = note.id)
         }
 
 private fun noteEntry(

@@ -11,7 +11,7 @@ import com.kmab.deft.core.model.FixedMotion
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
 
-internal enum class FixedSheet { VIEW, CONTENTS, GO, NOTE }
+internal enum class FixedSheet { VIEW, CONTENTS, GO, NOTE, PINS }
 
 private const val MAX_JUMP_HISTORY = 64
 
@@ -35,6 +35,14 @@ internal class FixedReaderUi(
     var draft by mutableStateOf("")
     var activePin by mutableStateOf(initialPin)
     val history = mutableStateListOf<FixedPosition>()
+    var selectedNoteIds by mutableStateOf(emptyList<Long>())
+
+    fun readPins(ids: List<Long>) {
+        selectedNoteIds = ids
+        sheet = FixedSheet.PINS
+        activityTick++
+    }
+
     var activityTick by mutableIntStateOf(0)
     var scrubbing by mutableStateOf(false)
     val overlayOpen get() = sheet != null || picking
@@ -111,6 +119,7 @@ internal class FixedReaderUi(
                     putString("draft", state.draft)
                     putInt("page", state.notePage)
                     state.noteX?.let { putFloat("x", it) }
+                    putLongArray("pinIds", state.selectedNoteIds.toLongArray())
                     state.noteY?.let { putFloat("y", it) }
                     state.activePin?.let { putBundle("selectedPin", it.toBundle()) }
                     putParcelableArrayList("history", ArrayList(state.history.map { it.toBundle() }))
@@ -124,6 +133,7 @@ internal class FixedReaderUi(
                     draft = bundle.getString("draft").orEmpty()
                     notePage = bundle.getInt("page")
                     noteX = bundle.getFloat("x").takeIf { bundle.containsKey("x") }
+                    selectedNoteIds = bundle.getLongArray("pinIds")?.toList().orEmpty()
                     noteY = bundle.getFloat("y").takeIf { bundle.containsKey("y") }
                     @Suppress("DEPRECATION")
                     bundle.getParcelableArrayList<Bundle>("history")?.mapTo(history) { it.toPosition() }

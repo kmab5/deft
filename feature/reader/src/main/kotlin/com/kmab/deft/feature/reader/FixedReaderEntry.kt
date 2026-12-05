@@ -6,4 +6,5 @@ internal data class FixedReaderEntry(
     val bookmark: Boolean,
     val x: Float? = null,
     val y: Float? = null,
+    val noteId: Long? = null,
 )

@@ -20,6 +20,7 @@ private const val PAGE_GAP_DP = 3f
 private const val PAPER_SURROUND = 0xFF585858.toInt()
 private const val PIN_PURPLE = 0xFF674AA6.toInt()
 private const val PIN_RADIUS_DP = 7f
+private const val PIN_HIT_RADIUS_DP = 24f
 private const val PIN_CORE_FRACTION = .65f
 private const val COMMIT_VELOCITY_DP = 700
 private const val TURN_DURATION_MS = 160L
@@ -61,6 +62,15 @@ internal class FixedPageCanvas(
     private var pendingPage: Int? = null
     private var visible = linkedMapOf<Int, RectF>()
     private val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val drawnPins = mutableListOf<DrawnPagePin>()
+    var openPins: (List<Long>) -> Unit = {}
+    var pagePins: Map<Int, List<FixedReaderEntry>> = emptyMap()
+        set(value) {
+            if (field !== value) {
+                field = value
+                invalidate()
+            }
+        }
     var pin: FixedReaderEntry? = null
         set(value) {
             if (field != value) {
@@ -94,6 +104,7 @@ internal class FixedPageCanvas(
         rect.offset(drag, 0f)
         val requests = linkedMapOf<FixedTile, FixedRequest>()
         visible = linkedMapOf()
+        drawnPins.clear()
 
         fun draw(
             index: Int,
@@ -148,16 +159,18 @@ internal class FixedPageCanvas(
         page: Int,
         rect: RectF,
     ) {
-        val note = pin ?: return
-        if (note.page != page || note.x == null || note.y == null) return
+        if (images.preview(page) == null) return
         val crop = camera.dims(page).crop
-        val x = rect.left + crop.relativeX(note.x) * rect.width()
-        val y = rect.top + crop.relativeY(note.y) * rect.height()
         val radius = resources.displayMetrics.density * PIN_RADIUS_DP
-        pinPaint.color = Color.WHITE
-        canvas.drawCircle(x, y, radius, pinPaint)
-        pinPaint.color = PIN_PURPLE
-        canvas.drawCircle(x, y, radius * PIN_CORE_FRACTION, pinPaint)
+        for (note in pagePins[page].orEmpty()) {
+            val marker = note.projectPin(crop, rect) ?: continue
+            if (marker.x !in 0f..width.toFloat() || marker.y !in 0f..height.toFloat()) continue
+            drawnPins.add(marker)
+            pinPaint.color = Color.WHITE
+            canvas.drawCircle(marker.x, marker.y, radius, pinPaint)
+            pinPaint.color = PIN_PURPLE
+            canvas.drawCircle(marker.x, marker.y, radius * PIN_CORE_FRACTION, pinPaint)
+        }
     }
 
     private fun deliver() {
@@ -276,6 +289,11 @@ internal class FixedPageCanvas(
                 crop.originalX((x - entry.value.left) / entry.value.width()),
                 crop.originalY((y - entry.value.top) / entry.value.height()),
             )
+            return
+        }
+        val hits = hitPagePins(drawnPins, x, y, resources.displayMetrics.density * PIN_HIT_RADIUS_DP)
+        if (hits.isNotEmpty()) {
+            openPins(hits)
         } else if (!camera.prefs.continuous && edgeTaps && atEdge) {
             turn(readingDirection(if (x < width / 2f) -1 else 1))
         } else {

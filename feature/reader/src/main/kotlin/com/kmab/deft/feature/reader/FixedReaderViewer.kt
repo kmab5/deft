@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ internal fun FixedReaderViewer(
     }
     FixedViewerEffects(ui, turns, interact, onChromeChanged, onOverlayChanged)
     Box(Modifier.fillMaxSize()) {
-        FixedSurface(source, initialPosition, initialPreferences, ui, edgeTaps, interact, onPosition)
+        FixedSurface(source, initialPosition, initialPreferences, ui, entries, edgeTaps, interact, onPosition)
         if (ui.picking) {
             PickNoteSpot(Modifier.align(Alignment.TopCenter), ui)
         } else {
@@ -127,10 +128,12 @@ private fun FixedSurface(
     initial: FixedPosition,
     prefs: FixedPreferences,
     ui: FixedReaderUi,
+    entries: List<FixedReaderEntry>,
     edgeTaps: Boolean,
     interact: () -> Unit,
     onPosition: (FixedPosition, FixedMotion) -> Unit,
 ) {
+    val pins = remember(entries) { groupPagePins(entries) }
     AndroidView(
         factory = { context -> FixedPageCanvas(context, source, initial, prefs).also { ui.view = it } },
         modifier =
@@ -160,7 +163,12 @@ private fun FixedSurface(
                             ui.zoom(1f / ACCESSIBLE_ZOOM_STEP)
                             true
                         },
-                    )
+                    ) + pins[ui.page].orEmpty().map { note ->
+                        CustomAccessibilityAction("Read note: ${note.title}") {
+                            ui.readPins(listOf(requireNotNull(note.noteId)))
+                            true
+                        }
+                    }
             },
         onRelease = { it.release() },
         update = { canvas ->
@@ -173,6 +181,8 @@ private fun FixedSurface(
             }
             canvas.edgeTaps = edgeTaps
             canvas.pin = ui.activePin
+            canvas.pagePins = pins
+            canvas.openPins = ui::readPins
             canvas.toggleChrome = {
                 ui.chrome = !ui.chrome
                 interact()
@@ -296,6 +306,7 @@ private fun FixedPanels(
             )
         FixedSheet.CONTENTS -> FixedContentsSheet(source, entries, ui.page, ui::go, go, ui::beginNote, ui::dismiss)
         FixedSheet.GO -> FixedGoSheet(source, ui::go, ui::dismiss)
+        FixedSheet.PINS -> FixedPinnedNotesSheet(entries.filter { it.noteId in ui.selectedNoteIds }, ui::dismiss)
         FixedSheet.NOTE ->
             FixedNoteSheet(
                 ui.notePage,
