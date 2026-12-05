@@ -3,6 +3,7 @@ package com.kmab.deft.feature.reader
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.util.Size
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -13,12 +14,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
 import com.kmab.deft.core.designsystem.DeftTheme
 import com.kmab.deft.core.model.ExtractedMetadata
 import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.format.fixed.PageSource
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -109,6 +115,33 @@ class FixedSheetTest {
         compose.onNodeWithText("Choose a spot").performClick()
         assertTrue(choose)
     }
+
+    @Test fun restartingPlaybackLeavesAnInFlightManualFlingInControl() =
+        runBlocking {
+            val canvas =
+                FixedPageCanvas(
+                    ApplicationProvider.getApplicationContext(),
+                    labelSource(),
+                    FixedPosition(),
+                    FixedPreferences(continuous = true, fit = FixedFit.WIDTH),
+                )
+            canvas.layout(0, 0, 600, 800)
+            canvas.startFling(3000)
+            val position = canvas.camera.position
+            val frames = BroadcastFrameClock()
+            val job = launch(frames, start = CoroutineStart.UNDISPATCHED) { canvas.playAtInterval(1) }
+            try {
+                assertTrue(canvas.manualMotionInProgress)
+                frames.sendFrame(0L)
+                yield()
+                frames.sendFrame(16_000_000L)
+                yield()
+                assertEquals(position, canvas.camera.position)
+            } finally {
+                job.cancel()
+                canvas.release()
+            }
+        }
 
     private fun labelSource() =
         object : PageSource {

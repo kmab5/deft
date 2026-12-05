@@ -319,6 +319,8 @@ internal class FixedPageCanvas(
         return gestures.touch(event)
     }
 
+    val manualMotionInProgress: Boolean get() = !fling.isFinished || settle?.isStarted == true || drag != 0f
+
     fun stopMotion() {
         fling.forceFinished(true)
         settle?.cancel()

@@ -46,7 +46,7 @@ internal fun FixedPlaybackEffects(
     val canvas = ui.view
     val seconds = ui.playbackSeconds
     val reading = playbackAvailable(ui, settings) && !ui.chrome && !ui.touching
-    LaunchedEffect(canvas, reading, seconds, ui.prefs.continuous) {
+    LaunchedEffect(canvas, reading, seconds, ui.prefs.continuous, ui.activityTick) {
         if (reading && seconds != null && canvas != null) {
             canvas.playAtInterval(seconds)
             ui.playbackSeconds = null
@@ -83,8 +83,9 @@ private fun playbackAvailable(
     return active && foreground && !ui.overlayOpen
 }
 
-private suspend fun FixedPageCanvas.playAtInterval(seconds: Int) {
-    stopMotion()
+internal suspend fun FixedPageCanvas.playAtInterval(seconds: Int) {
+    // A finger-up may have launched a fling or a committed page turn. Let it settle first.
+    while (manualMotionInProgress) withFrameNanos { }
     if (!camera.prefs.continuous) {
         do {
             delay(seconds * MILLIS_PER_SECOND)
