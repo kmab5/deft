@@ -164,8 +164,8 @@ internal class FixedPageCanvas(
         val crop = camera.dims(page).crop
         val radius = resources.displayMetrics.density * PIN_RADIUS_DP
         for (note in pagePins[page].orEmpty()) {
-            val marker = note.projectPin(crop, rect) ?: continue
-            if (marker.x !in 0f..width.toFloat() || marker.y !in 0f..height.toFloat()) continue
+            val marker = note.projectPin(crop, rect)
+            if (marker == null || marker.x !in 0f..width.toFloat() || marker.y !in 0f..height.toFloat()) continue
             drawnPins.add(marker)
             pinPaint.color = Color.WHITE
             canvas.drawCircle(marker.x, marker.y, radius, pinPaint)
