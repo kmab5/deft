@@ -24,6 +24,10 @@ Deft is an offline, accountless Android ebook reader with a built-in reading tra
 7. **Merge only after the author says the checklist passed:** `git merge --no-ff` into `main`, then tag and push the tag (see Versioning).
 8. When a decision changes, or the spec is silent and you make a call, add a row to the spec's **Decision log** (§20) in the same commit.
 
+### GitHub Actions between reviews
+
+At the start of the next work request, check the previous push’s GitHub Actions result. If it failed, fix and push that failure first, then start the requested work immediately. At handover, check the repair run once and report its status. A queued or running workflow can finish after handover. Wait for GitHub only when the author explicitly requests monitoring through completion. Keep local release verification and signing in the handover.
+
 ### Reviews of earlier milestones
 
 When the author explicitly says an older checklist has new comments, address those
