@@ -40,7 +40,13 @@ class NotesRepositoryTest {
             val pin = """{"href":"page/1","locations":{"page":1,"x":0.4,"y":0.5},"noteId":"pin"}"""
             val oldPin = HighlightDraft(book, pin, "Page 1", note = "diagram")
             val id = requireNotNull(repository.saveHighlight(oldPin))
-            assertTrue(repository.observe().first().single().hasPin)
+            assertTrue(
+                repository
+                    .observe()
+                    .first()
+                    .single()
+                    .hasPin,
+            )
             repository.recolorPin(book, id, HighlightColor.GREEN)
             val filter = NoteFilter(book, HighlightColor.GREEN, NoteType.NOTE)
             val entry = repository.observe(filter).first().single()
