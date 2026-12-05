@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -52,29 +53,7 @@ class FixedSheetTest {
 
     @Test fun goToOffersBothRepeatedLabelsAndExplicitPhysicalIndex() {
         var destination: Int? = null
-        val source =
-            object : PageSource {
-                override val pageCount = 12
-
-                override fun label(page: Int): String? =
-                    when (page) {
-                        0 -> throw java.io.IOException("Unreadable page label")
-                        3, 7 -> "2"
-                        else -> null
-                    }
-
-                override fun size(page: Int) = Size(2, 2)
-
-                override fun render(
-                    page: Int,
-                    target: Bitmap,
-                    region: RectF,
-                ) = Unit
-
-                override fun metadata() = ExtractedMetadata.EMPTY
-
-                override fun close() = Unit
-            }
+        val source = labelSource()
         compose.setContent { DeftTheme(darkTheme = false) { FixedGoSheet(source, { destination = it }, {}) } }
         compose.onNodeWithText("Page label or file page").performTextInput("2")
         val matchingLabel = compose.onAllNodesWithText("Page 2 · file page 8 of 12")
@@ -82,6 +61,32 @@ class FixedSheetTest {
         compose.onNodeWithText("File page 2 of 12").assertExists()
         compose.onNodeWithText("Page 2 · file page 4 of 12").assertExists()
         compose.onNodeWithText("Page 2 · file page 8 of 12").performClick()
+        assertEquals(7, destination)
+    }
+
+    @Test fun viewSheetJumpsDirectlyAndShowsCurrentZoom() {
+        var destination: Int? = null
+        var zoomFactor: Float? = null
+        val source = labelSource()
+        compose.setContent {
+            DeftTheme(darkTheme = false) {
+                FixedViewSheet(
+                    FixedPreferences(true, FixedFit.WIDTH),
+                    com.kmab.deft.core.model.BookFormat.PDF,
+                    { _, _ -> },
+                    source,
+                    { destination = it },
+                    150,
+                    { zoomFactor = it },
+                    {},
+                )
+            }
+        }
+        compose.onNodeWithText("150%").assertExists()
+        compose.onNodeWithContentDescription("Zoom out").performClick()
+        assertEquals(1f / ACCESSIBLE_ZOOM_STEP, zoomFactor)
+        compose.onNodeWithText("Go to page").performTextInput("8")
+        compose.onNodeWithContentDescription("Go to page").performClick()
         assertEquals(7, destination)
     }
 
@@ -96,4 +101,28 @@ class FixedSheetTest {
         compose.onNodeWithText("Choose a spot").performClick()
         assertTrue(choose)
     }
+
+    private fun labelSource() =
+        object : PageSource {
+            override val pageCount = 12
+
+            override fun label(page: Int): String? =
+                when (page) {
+                    0 -> throw java.io.IOException("Unreadable page label")
+                    3, 7 -> "2"
+                    else -> null
+                }
+
+            override fun size(page: Int) = Size(2, 2)
+
+            override fun render(
+                page: Int,
+                target: Bitmap,
+                region: RectF,
+            ) = Unit
+
+            override fun metadata() = ExtractedMetadata.EMPTY
+
+            override fun close() = Unit
+        }
 }

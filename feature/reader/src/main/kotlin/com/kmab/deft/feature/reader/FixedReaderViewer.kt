@@ -167,7 +167,8 @@ private fun FixedSurface(
                             ui.zoom(1f / ACCESSIBLE_ZOOM_STEP)
                             true
                         },
-                    ) + listOfNotNull(
+                    ) +
+                    listOfNotNull(
                         pins[ui.page]?.let { notes ->
                             CustomAccessibilityAction("Read pinned notes on this page") {
                                 ui.readPins(notes.mapNotNull { it.noteId })
@@ -179,8 +180,8 @@ private fun FixedSurface(
         onRelease = { it.release() },
         update = { canvas ->
             canvas.interaction = interact
-            canvas.loading = { page ->
             canvas.playbackTouch = { ui.touching = it }
+            canvas.loading = { page ->
                 ui.page = page
                 ui.ready = false
                 ui.failed = false
@@ -195,6 +196,7 @@ private fun FixedSurface(
                 interact()
             }
             canvas.changed = { next, reason, bad, shownLabel ->
+                ui.zoomPercent = (next.zoom * FIT_ZOOM_PERCENT).roundToInt()
                 ui.page = next.page
                 ui.label = shownLabel
                 ui.failed = bad
@@ -216,9 +218,9 @@ private fun FixedChrome(
     onBookmark: (Int) -> Unit,
     interact: () -> Unit,
     change: (FixedPreferences, Boolean) -> Unit,
+    playbackControl: @Composable () -> Unit,
 ) {
     ReaderChrome(
-    playbackControl: @Composable () -> Unit,
         visible = ui.chrome,
         state =
             ReaderChromeState(
@@ -247,9 +249,9 @@ private fun FixedChrome(
             }
         },
         settingsLabel = "View",
+        playbackControl = playbackControl,
         formatProgress = { fraction -> "${(fraction * (count - 1)).roundToInt() + 1} of $count" },
     )
-        playbackControl = playbackControl,
 }
 
 @Composable
@@ -306,11 +308,10 @@ private fun FixedPanels(
                 ui.prefs,
                 format,
                 change,
-                go,
-                zoom = { factor ->
-                    ui.zoom(factor)
-                    ui.sheet = null
-                },
+                source,
+                jump = ui::go,
+                zoomPercent = ui.zoomPercent,
+                zoom = ui::zoom,
                 close = ui::dismiss,
             )
         FixedSheet.CONTENTS -> FixedContentsSheet(source, entries, ui.page, ui::go, go, ui::beginNote, ui::dismiss)

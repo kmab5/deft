@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DoNotDisturb
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Fullscreen
@@ -45,16 +46,25 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
 
 /** Established Material outlined vectors; directional actions mirror in RTL layouts. */
 object DeftActionIcons {
     val Match get() = Icons.Outlined.ManageSearch
     val Backup get() = Icons.Outlined.Backup
     val Compact get() = Icons.Outlined.FullscreenExit
+    val FitPage get() = Icons.Outlined.FitScreen
+    val FitWidth get() = Icons.Outlined.SwapHoriz
+    val FitHeight get() = Icons.Outlined.SwapVert
+    val ZoomIn get() = Icons.Outlined.ZoomIn
+    val ZoomOut get() = Icons.Outlined.ZoomOut
     val Expand get() = Icons.Outlined.Fullscreen
     val Source get() = Icons.Outlined.Code
     val License get() = Icons.Outlined.Description

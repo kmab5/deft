@@ -10,9 +10,11 @@ import androidx.compose.runtime.setValue
 import com.kmab.deft.core.model.FixedMotion
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
+import kotlin.math.roundToInt
 
 internal enum class FixedSheet { VIEW, CONTENTS, GO, NOTE, PINS }
 
+internal const val FIT_ZOOM_PERCENT = 100
 private const val MAX_JUMP_HISTORY = 64
 
 internal class FixedReaderUi(
@@ -22,6 +24,7 @@ internal class FixedReaderUi(
 ) {
     var view by mutableStateOf<FixedPageCanvas?>(null)
     var prefs by mutableStateOf(preferences)
+    var zoomPercent by mutableIntStateOf((initial.zoom * FIT_ZOOM_PERCENT).roundToInt())
     var page by mutableIntStateOf(initial.page)
     var label by mutableStateOf<String?>(null)
     var ready by mutableStateOf(false)
@@ -33,8 +36,6 @@ internal class FixedReaderUi(
     var noteX by mutableStateOf<Float?>(null)
     var noteY by mutableStateOf<Float?>(null)
     var draft by mutableStateOf("")
-    var activePin by mutableStateOf(initialPin)
-    val history = mutableStateListOf<FixedPosition>()
     var selectedNoteIds by mutableStateOf(emptyList<Long>())
 
     fun readPins(ids: List<Long>) {
@@ -43,6 +44,8 @@ internal class FixedReaderUi(
         activityTick++
     }
 
+    var activePin by mutableStateOf(initialPin)
+    val history = mutableStateListOf<FixedPosition>()
     var activityTick by mutableIntStateOf(0)
     var scrubbing by mutableStateOf(false)
     var choosingSpeed by mutableStateOf(false)
@@ -120,9 +123,9 @@ internal class FixedReaderUi(
                     putString("sheet", state.sheet?.name)
                     putBoolean("picking", state.picking)
                     putString("draft", state.draft)
+                    putLongArray("pinIds", state.selectedNoteIds.toLongArray())
                     putInt("page", state.notePage)
                     state.noteX?.let { putFloat("x", it) }
-                    putLongArray("pinIds", state.selectedNoteIds.toLongArray())
                     state.noteY?.let { putFloat("y", it) }
                     state.activePin?.let { putBundle("selectedPin", it.toBundle()) }
                     putParcelableArrayList("history", ArrayList(state.history.map { it.toBundle() }))
@@ -134,9 +137,9 @@ internal class FixedReaderUi(
                     sheet = bundle.getString("sheet")?.let(FixedSheet::valueOf)
                     picking = bundle.getBoolean("picking")
                     draft = bundle.getString("draft").orEmpty()
+                    selectedNoteIds = bundle.getLongArray("pinIds")?.toList().orEmpty()
                     notePage = bundle.getInt("page")
                     noteX = bundle.getFloat("x").takeIf { bundle.containsKey("x") }
-                    selectedNoteIds = bundle.getLongArray("pinIds")?.toList().orEmpty()
                     noteY = bundle.getFloat("y").takeIf { bundle.containsKey("y") }
                     @Suppress("DEPRECATION")
                     bundle.getParcelableArrayList<Bundle>("history")?.mapTo(history) { it.toPosition() }

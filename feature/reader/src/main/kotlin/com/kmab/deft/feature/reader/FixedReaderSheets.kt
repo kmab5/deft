@@ -39,7 +39,6 @@ import com.kmab.deft.core.designsystem.DeftSheet
 import com.kmab.deft.core.designsystem.DeftSwitch
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.model.BookFormat
-import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.format.fixed.OutlineEntry
 import com.kmab.deft.format.fixed.PageSource
@@ -94,7 +93,9 @@ internal fun FixedViewSheet(
     prefs: FixedPreferences,
     format: BookFormat,
     change: (FixedPreferences, Boolean) -> Unit,
-    go: () -> Unit,
+    source: PageSource,
+    jump: (Int) -> Unit,
+    zoomPercent: Int,
     zoom: (Float) -> Unit,
     close: () -> Unit,
 ) {
@@ -106,18 +107,7 @@ internal fun FixedViewSheet(
                 FilterChip(!prefs.continuous, { change(prefs.copy(continuous = false), false) }, { Text("Paged") })
                 FilterChip(prefs.continuous, { change(prefs.copy(continuous = true), false) }, { Text("Continuous") })
             }
-            Text("Fit", style = MaterialTheme.typography.labelMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FixedFit.entries.forEach { fit ->
-                    FilterChip(prefs.fit == fit, {
-                        change(prefs.copy(fit = fit), true)
-                    }, { Text(fit.name.lowercase().replaceFirstChar { it.uppercase() }) })
-                }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { zoom(1f / ACCESSIBLE_ZOOM_STEP) }) { Text("Zoom out") }
-                TextButton(onClick = { zoom(ACCESSIBLE_ZOOM_STEP) }) { Text("Zoom in") }
-            }
+            FixedFitControls(prefs.fit, zoomPercent, { change(prefs.copy(fit = it), true) }, zoom)
             HorizontalDivider()
             SwitchRow("Invert page colors", prefs.inverted) { change(prefs.copy(inverted = it), false) }
             if (format == BookFormat.CBZ) {
@@ -125,7 +115,7 @@ internal fun FixedViewSheet(
             } else {
                 SwitchRow("Crop page margins", prefs.crop) { change(prefs.copy(crop = it), false) }
             }
-            TextButton(onClick = go) { Text("Go to page") }
+            FixedInlineJump(source, jump)
         }
     }
 }
