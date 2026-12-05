@@ -94,6 +94,27 @@ internal fun FixedViewSheet(
     prefs: FixedPreferences,
     format: BookFormat,
     change: (FixedPreferences, Boolean) -> Unit,
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FixedModeRow(
+    prefs: FixedPreferences,
+    change: (FixedPreferences, Boolean) -> Unit,
+) {
+    Text("Reading mode", style = MaterialTheme.typography.labelMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!prefs.continuous, { change(prefs.copy(continuous = false), false) }, { Text("Paged") })
+        FilterChip(prefs.continuous, { change(prefs.copy(continuous = true), false) }, { Text("Continuous") })
+    }
+    if (prefs.continuous) {
+        Text("Scroll direction", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!prefs.horizontal, { change(prefs.copy(horizontal = false), false) }, { Text("Vertical") })
+            FilterChip(prefs.horizontal, { change(prefs.copy(horizontal = true), false) }, { Text("Horizontal") })
+        }
+        SwitchRow("Scroll animations", prefs.animateScroll) { change(prefs.copy(animateScroll = it), false) }
+    }
+}
+
     source: PageSource,
     jump: (Int) -> Unit,
     zoomPercent: Int,
@@ -104,11 +125,7 @@ internal fun FixedViewSheet(
     DeftSheet(close) {
         FixedSheetHeader("View", close)
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Reading mode", style = MaterialTheme.typography.labelMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!prefs.continuous, { change(prefs.copy(continuous = false), false) }, { Text("Paged") })
-                FilterChip(prefs.continuous, { change(prefs.copy(continuous = true), false) }, { Text("Continuous") })
-            }
+            FixedModeRow(prefs, change)
             FixedFitControls(prefs.fit, zoomPercent, { change(prefs.copy(fit = it), true) }, zoom)
             HorizontalDivider()
             SwitchRow("Invert page colors", prefs.inverted) { change(prefs.copy(inverted = it), false) }

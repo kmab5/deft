@@ -82,8 +82,9 @@ internal class FixedPageGestures(
                 ): Boolean {
                     if (!pinched && view.pickPoint == null) {
                         velocity = velocityX
-                        if (view.camera.prefs.continuous && abs(velocityY) > abs(velocityX)) {
-                            view.startFling(-velocityY.toInt())
+                        val horizontal = abs(velocityX) > abs(velocityY)
+                        if (view.camera.prefs.continuous && horizontal == view.camera.stripHorizontal) {
+                            view.startFling(-(if (horizontal) velocityX else velocityY).toInt())
                         }
                     }
                     return true

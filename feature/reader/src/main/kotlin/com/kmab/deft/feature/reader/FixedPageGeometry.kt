@@ -49,7 +49,7 @@ internal data class FixedDimensions(
     }
 }
 
-/** Offset is the distance from this page's top to the horizontal center line. */
+/** Offset is the distance from this page's leading edge to the viewport center along the reading direction. */
 internal data class PageAxis(
     val page: Int,
     val offset: Float,

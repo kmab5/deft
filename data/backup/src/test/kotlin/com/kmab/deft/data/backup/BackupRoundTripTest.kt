@@ -147,7 +147,9 @@ class BackupRoundTripTest {
         db: AppDatabase,
         bookId: Long,
     ): Pair<String, String> {
-        val view = """{"continuous":false,"fit":"PAGE","inverted":true,"crop":false,"rtl":true}"""
+        val view =
+            """{"continuous":true,"fit":"PAGE","inverted":true,"crop":false,"rtl":true,"horizontal":true,""" +
+                """"animateScroll":false,"lineSweep":true,"sweepSeconds":9}"""
         db.bookDao().saveReaderPreferences(bookId, view)
         val pageNote = """{"href":"page/23","locations":{"page":23,"x":0.2,"y":0.8},"noteId":"first"}"""
         db.openHelper.writableDatabase.execSQL(

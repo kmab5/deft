@@ -53,6 +53,42 @@ class FixedViewportTest {
         assertEquals(0, view.position.page)
     }
 
+    @Test fun horizontalStripSelectsTheNextPageWhenItsLeadingEdgePassesTheCenter() {
+        val view = camera(true)
+        view.prefs = view.prefs.copy(horizontal = true)
+        view.move(303f, 0f)
+        assertEquals(0, view.position.page)
+        view.move(1f, 0f)
+        assertEquals(1, view.position.page)
+        assertEquals(0f, view.position.centerX, .0001f)
+        view.move(-1f, 0f)
+        assertEquals(0, view.position.page)
+    }
+
+    @Test fun horizontalRtlUsesTheRightEdgeAndRestoresThePhysicalPageCenter() {
+        val view = camera(true, rtl = true)
+        view.prefs = view.prefs.copy(horizontal = true, crop = true)
+        view.move(-304f, 0f)
+        assertEquals(1, view.position.page)
+        assertEquals(.9f, view.position.centerX, .0001f)
+        val restore = camera(true, rtl = true)
+        restore.prefs = view.prefs
+        restore.set(view.position)
+        assertEquals(view.position, restore.position)
+        restore.move(1f, 0f)
+        assertEquals(0, restore.position.page)
+    }
+
+    @Test fun horizontalPlaybackFollowsTheRtlAxisAndEndsAtTheLastPage() {
+        val view = camera(true, rtl = true)
+        view.prefs = view.prefs.copy(horizontal = true)
+        view.set(FixedPosition(510, centerX = 0f))
+        assertTrue(view.advanceAutomatically(4f))
+        assertEquals(511, view.position.page)
+        assertTrue(view.advanceAutomatically(600f))
+        assertFalse(view.advanceAutomatically(1f))
+    }
+
     @Test fun pagedPanCannotChangeTheCurrentPhysicalPageEvenWhenItReachesTheEdge() {
         val view = camera(false)
         view.zoom(2f, 300f, 400f)

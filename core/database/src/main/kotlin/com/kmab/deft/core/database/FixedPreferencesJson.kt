@@ -12,6 +12,10 @@ fun FixedPreferences.toJson(): JSONObject =
         .put("inverted", inverted)
         .put("crop", crop)
         .put("rtl", rtl)
+        .put("horizontal", horizontal)
+        .put("animateScroll", animateScroll)
+        .put("lineSweep", lineSweep)
+        .put("sweepSeconds", sweepSeconds)
 
 fun fixedPreferences(json: String?): FixedPreferences? {
     if (json == null) return null
@@ -23,6 +27,15 @@ fun fixedPreferences(json: String?): FixedPreferences? {
             value.getBoolean("inverted"),
             value.getBoolean("crop"),
             value.getBoolean("rtl"),
+            horizontal = value.optionalBoolean("horizontal", false),
+            animateScroll = value.optionalBoolean("animateScroll", true),
+            lineSweep = value.optionalBoolean("lineSweep", false),
+            sweepSeconds =
+                if (value.has("sweepSeconds")) {
+                    value.getInt("sweepSeconds").also { require(it in FixedPreferences.SWEEP_SECONDS_RANGE) }
+                } else {
+                    FixedPreferences.DEFAULT_SWEEP_SECONDS
+                },
         )
     } catch (_: JSONException) {
         null
@@ -30,3 +43,8 @@ fun fixedPreferences(json: String?): FixedPreferences? {
         null
     }
 }
+
+private fun JSONObject.optionalBoolean(
+    key: String,
+    fallback: Boolean,
+) = if (has(key)) getBoolean(key) else fallback

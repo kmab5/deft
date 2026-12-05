@@ -38,8 +38,15 @@ data class FixedPreferences(
     val inverted: Boolean = false,
     val crop: Boolean = false,
     val rtl: Boolean = false,
+    val horizontal: Boolean = false,
+    val animateScroll: Boolean = true,
+    val lineSweep: Boolean = false,
+    val sweepSeconds: Int = DEFAULT_SWEEP_SECONDS,
 ) {
     companion object {
+        const val DEFAULT_SWEEP_SECONDS = 12
+        val SWEEP_SECONDS_RANGE = 1..3600
+
         fun defaults(
             format: BookFormat,
             comicRtl: Boolean,

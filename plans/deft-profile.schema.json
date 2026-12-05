@@ -188,6 +188,20 @@
             },
             "rtl": {
               "type": "boolean"
+            },
+            "horizontal": {
+              "type": "boolean"
+            },
+            "animateScroll": {
+              "type": "boolean"
+            },
+            "lineSweep": {
+              "type": "boolean"
+            },
+            "sweepSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600
             }
           }
         }

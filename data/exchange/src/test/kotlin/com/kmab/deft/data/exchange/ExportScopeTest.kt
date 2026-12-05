@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,7 +113,10 @@ class ExportScopeTest {
             assertFalse(quotesOnly.contains("my words"))
             assertFalse(quotesOnly.contains("point"))
             val result = exporter.model(ExportPrivacy(notes = true), "test", now).getJSONArray("books").getJSONObject(0)
-            assertEquals("WIDTH", result.getJSONObject("fixedLayout").getString("fit"))
+            val fixedLayout = result.getJSONObject("fixedLayout")
+            assertEquals("WIDTH", fixedLayout.getString("fit"))
+            assertFalse(fixedLayout.getBoolean("horizontal"))
+            assertTrue(fixedLayout.getBoolean("animateScroll"))
             val mark = result.getJSONArray("annotations").getJSONObject(0)
             assertEquals(3, mark.getInt("page"))
             assertEquals(0.875, mark.getJSONObject("point").getDouble("y"), 0.0)
