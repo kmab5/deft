@@ -1,20 +1,36 @@
-# M8 device checklist · Deft 0.8.2
+# M8 device checklist · Deft 0.8.3
 
 Use the signed release APK as an update to your current Deft install. Record the Android version, device, file and physical page with any failure. A screenshot of the open View sheet helps reproduce rendering issues.
 
 For the generated 512-page PDF and RTL comic with a damaged page, run `python scripts/m8-fixtures.py /path/to/output` and copy the two files to a library folder. The PDFium [encrypted PDF fixture](https://raw.githubusercontent.com/ramit9d/pdfium-cmake/72a16918433dbcea43271c8023a463593f31b1d1/testing/resources/encrypted_hello_world_r6.pdf) opens with `hôtel`. The DjVu smoke fixture is `doc/lizard2002.djvu` in the pinned DjVuLibre source archive.
 
+## 0.8.3 device retest
+
+- [ ] In *Algorithms in a Nutshell*, enter **Side Story** in View, then try it from Navigate → Go to page. Both should lead to file page 19 of 344. Try **Page 16** (the PDF’s embedded label), **file page 19**, a partial contents title and an unknown name. Confirm repeated labels offer distinct destinations and Back to previous position works.
+- [ ] With fullscreen enabled, tap the center of a fixed-layout page. Check that the Android clock and notifications appear with the title and hide together on the next tap or after timeout. Repeat after closing View, dismissing the keyboard and returning from another app. With fullscreen disabled, check the system bars remain available.
+- [ ] Add spot notes in different EPUB highlight colors. Check their dots, tap each, change a color, rotate and reopen. Check an existing note, dark theme, inverted pages, Notes and a backup round trip.
+- [ ] In View, find auto-scroll, change speed, start, pause and resume. On a zoomed text page, try horizontal line-by-line playback in each reading direction. Check the horizontal sweep speed and vertical advance. At normal zoom check normal playback still works.
+- [ ] Choose horizontal continuous reading in a multi-page comic. Scroll across a boundary in both reading directions, jump to a page, reopen and compare position. Switch between horizontal, vertical and paged modes.
+- [ ] Enable and disable scroll animations in View. Compare page changes, confirm direct dragging follows your finger, and check the saved setting after reopening.
+
 ## 0.8.2 device retest
 
 Install over 0.8.1 with the same folder grant. The completed checks below retain the results from the Galaxy S25 FE.
 
-- [ ] Return to the PDF around chapter 44 from the recording. Scroll slowly until two pages share the screen. Stop at several offsets and check text sharpens across the entire visible area. Repeat after a pinch zoom, after inversion and in a CBZ.
-- [ ] Open *Classical Mechanics* and visit file pages 2, 4 and 14, then the final page. Compare each result with the previous error screens. In the damaged CBZ fixture, check that a genuinely damaged page still offers Retry and Next.
-- [ ] In View, switch among fit page, width and height. Tap zoom in and out several times. Check the percentage updates while View stays open. Check the controls on a narrow screen and at 150% font size.
-- [ ] Type a physical page in the View field and tap the arrow or keyboard Go. Try a printed page label, a repeated label and an invalid entry. Confirm the destination and the return-to-previous-position action.
-- [ ] Put two notes at distinct points on a PDF, including near a margin. Reopen without selecting a note. Tap each marker, zoom and rotate, and toggle cropping. Check that notes stay with the same content and a whole-page note adds no marker. Try two notes at the same spot and open them with TalkBack.
-- [ ] Enable auto-scroll in Reader settings. In a PDF, CBZ and DjVu, use the lower-right play control, select a speed with the slider, and start. Compare slow and fast, pause, try manual navigation, and background the app. Check continuous and paged modes, and that an automatic turn adds no manual pace sample. Check the EPUB speed slider too.
-- [ ] Open one of the HTML downloads with a PDF extension. Compare the explanation with a copy exported using a browser’s Print → Save as PDF command.
+- [X] Return to the PDF around chapter 44 from the recording. Scroll slowly until two pages share the screen. Stop at several offsets and check text sharpens across the entire visible area. Repeat after a pinch zoom, after inversion and in a CBZ.
+- [X] Open *Classical Mechanics* and visit file pages 2, 4 and 14, then the final page. Compare each result with the previous error screens. In the damaged CBZ fixture, check that a genuinely damaged page still offers Retry and Next.
+- [X] In View, switch among fit page, width and height. Tap zoom in and out several times. Check the percentage updates while View stays open. Check the controls on a narrow screen and at 150% font size.
+- [/] Type a physical page in the View field and tap the arrow or keyboard Go. Try a printed page label, a repeated label and an invalid entry. Confirm the destination and the return-to-previous-position action.
+-- the printed labels and the contents labels arent working but the numbers work (check screenshots), unless i misunderstood what you intended
+- [X] Put two notes at distinct points on a PDF, including near a margin. Reopen without selecting a note. Tap each marker, zoom and rotate, and toggle cropping. Check that notes stay with the same content and a whole-page note adds no marker. Try two notes at the same spot and open them with TalkBack.
+-- allow putting colors on the notes dots, same as the epub highlighting
+- [X] Enable auto-scroll in Reader settings. In a PDF, CBZ and DjVu, use the lower-right play control, select a speed with the slider, and start. Compare slow and fast, pause, try manual navigation, and background the app. Check continuous and paged modes, and that an automatic turn adds no manual pace sample. Check the EPUB speed slider too.
+-- put the autoscroll controls in the in-book settings as well
+-- im not sure about the concept but for zoomed in books, allow in line scroll? like it scrolls horizontally with its own speed and after it finishes the scroll, it goes down one "line" whose size is determined by the vertical scroll speed? if this is viable and useful (i will trust your judgement), implement it.
+-- for continuous form of reading, allow horizontal continuous form (this is esp good for comics)
+-- add scroll animations (obviously can be turned off in in-book settings) for scrolled reading
+- [X] Open one of the HTML downloads with a PDF extension. Compare the explanation with a copy exported using a browser’s Print → Save as PDF command.
+-- tapping the center of the screen to show the title doesnt show the notification bar of the phone, make it do so, when tapping, the title and the notification bar of android should be shown and hidden
 
 ## 0.8.1 opening retest
 
