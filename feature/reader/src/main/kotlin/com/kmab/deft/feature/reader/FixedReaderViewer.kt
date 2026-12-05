@@ -86,7 +86,7 @@ internal fun FixedReaderViewer(
             PickNoteSpot(Modifier.align(Alignment.TopCenter), ui)
         } else {
             FixedChrome(ui, source.pageCount, title, entries, onBack, onBookmark, interact, change) {
-                FixedPlaybackControl(ui, playback)
+                FixedPlaybackControl(ui, playback, change)
             }
         }
         if (ui.failed && !ui.picking) FailedPage(Modifier.align(Alignment.Center), ui, source.pageCount)
@@ -312,6 +312,12 @@ private fun FixedPanels(
                 jump = ui::go,
                 zoomPercent = ui.zoomPercent,
                 zoom = ui::zoom,
+                playback = {
+                    TextButton(onClick = {
+                        ui.sheet = null
+                        if (ui.playbackSeconds != null) ui.playbackSeconds = null else ui.choosingSpeed = true
+                    }) { Text(if (ui.playbackSeconds == null) "Auto-scroll settings" else "Pause auto-scroll") }
+                },
                 close = ui::dismiss,
             )
         FixedSheet.CONTENTS -> FixedContentsSheet(source, entries, ui.page, ui::go, go, ui::beginNote, ui::dismiss)

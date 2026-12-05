@@ -208,8 +208,8 @@ internal class FixedPageCanvas(
         invalidate()
     }
 
-    fun advanceAutomatically(distance: Float): Boolean {
-        val advanced = camera.advanceAutomatically(distance)
+    fun advanceAutomatically(distance: Float, sweep: Float = 0f, seconds: Int = 1): Boolean {
+        val advanced = if (camera.canSweep()) camera.advanceSweep(sweep, seconds) else camera.advanceAutomatically(distance)
         if (advanced) {
             motion = FixedMotion.AUTO
             invalidate()

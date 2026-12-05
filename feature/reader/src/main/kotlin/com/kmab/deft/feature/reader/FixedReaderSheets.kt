@@ -73,7 +73,7 @@ internal fun FixedPinnedNotesSheet(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     value: Boolean,
     change: (Boolean) -> Unit,
@@ -98,6 +98,7 @@ internal fun FixedViewSheet(
     zoomPercent: Int,
     zoom: (Float) -> Unit,
     close: () -> Unit,
+    playback: @Composable () -> Unit = {},
 ) {
     DeftSheet(close) {
         FixedSheetHeader("View", close)
@@ -115,6 +116,7 @@ internal fun FixedViewSheet(
             } else {
                 SwitchRow("Crop page margins", prefs.crop) { change(prefs.copy(crop = it), false) }
             }
+            playback()
             FixedInlineJump(source, jump)
         }
     }

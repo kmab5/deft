@@ -1,5 +1,7 @@
 package com.kmab.deft.feature.reader
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kmab.deft.core.designsystem.DeftSheet
+import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.core.model.ReaderPreferences
 import kotlinx.coroutines.delay
 
@@ -31,7 +34,7 @@ internal data class FixedPlaybackSettings(
     val tracking: ReaderTrackingState = ReaderTrackingState(),
     val saveSeconds: (Int) -> Unit = {},
 ) {
-    val allowed: Boolean get() = global.autoScrollEnabled && !tracking.idle && !(tracking.active && !tracking.keepAwake)
+    val allowed: Boolean get() = !tracking.idle && !(tracking.active && !tracking.keepAwake)
 }
 
 @Composable
@@ -86,35 +89,39 @@ private fun playbackAvailable(
 internal suspend fun FixedPageCanvas.playAtInterval(seconds: Int) {
     // A finger-up may have launched a fling or a committed page turn. Let it settle first.
     while (manualMotionInProgress) withFrameNanos { }
-    if (!camera.prefs.continuous) {
-        do {
-            delay(seconds * MILLIS_PER_SECOND)
-        } while (advanceAutomatically(0f))
-        return
-    }
     var previous = withFrameNanos { it }
     do {
-        val elapsed =
-            withFrameNanos { frame ->
-                (frame - previous).coerceIn(0L, MAX_FRAME_NANOS).also { previous = frame }
+        val advanced =
+            if (!camera.prefs.continuous && !camera.canSweep()) {
+                delay(seconds * MILLIS_PER_SECOND)
+                previous = withFrameNanos { it }
+                advanceAutomatically(0f)
+            } else {
+                val frame = withFrameNanos { it }
+                val fraction = (frame - previous).coerceIn(0L, MAX_FRAME_NANOS) / NANOS_PER_SECOND
+                previous = frame
+                val distance = (camera.scrollSpan * fraction / seconds).toFloat()
+                val sweep = (width * fraction / camera.prefs.sweepSeconds).toFloat()
+                advanceAutomatically(distance, sweep, seconds)
             }
-        val distance = (height * (elapsed.toDouble() / NANOS_PER_SECOND) / seconds).toFloat()
-    } while (advanceAutomatically(distance))
+    } while (advanced)
 }
 
 @Composable
 internal fun FixedPlaybackControl(
     ui: FixedReaderUi,
     settings: FixedPlaybackSettings,
+    change: (FixedPreferences, Boolean) -> Unit,
 ) {
     val available = playbackAvailable(ui, settings)
-    ReaderPlaybackButton(available, ui.chrome, ui.prefs.continuous, ui.playbackSeconds != null) {
+    ReaderPlaybackButton(available && (settings.global.autoScrollEnabled || ui.playbackSeconds != null), ui.chrome, ui.prefs.continuous, ui.playbackSeconds != null) {
         if (ui.playbackSeconds != null) ui.playbackSeconds = null else ui.choosingSpeed = true
     }
     if (ui.choosingSpeed) {
-        FixedPlaybackSheet(settings.global.autoScrollSeconds, ui.prefs.continuous, { ui.choosingSpeed = false }) {
-            settings.saveSeconds(it)
-            ui.playbackSeconds = it
+        FixedPlaybackSheet(settings.global.autoScrollSeconds, ui.prefs, { ui.choosingSpeed = false }) { seconds, prefs ->
+            change(prefs, false)
+            settings.saveSeconds(seconds)
+            ui.playbackSeconds = seconds
             ui.choosingSpeed = false
             ui.chrome = false
         }
@@ -124,17 +131,26 @@ internal fun FixedPlaybackControl(
 @Composable
 private fun FixedPlaybackSheet(
     initialSeconds: Int,
-    continuous: Boolean,
+    prefs: FixedPreferences,
     close: () -> Unit,
-    start: (Int) -> Unit,
+    start: (Int, FixedPreferences) -> Unit,
 ) {
     var seconds by rememberSaveable { mutableIntStateOf(initialSeconds) }
+    var sweepSeconds by rememberSaveable { mutableIntStateOf(prefs.sweepSeconds) }
+    var sweep by rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.lineSweep) }
+    val continuous = prefs.continuous || sweep
     DeftSheet(close) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val title = if (continuous) "Auto-scroll" else "Automatic page turns"
             Text(title, style = MaterialTheme.typography.headlineSmall)
+            if (sweep) Text("Vertical advance", style = MaterialTheme.typography.labelMedium)
             PlaybackIntervalSlider(continuous, seconds) { seconds = it }
-            Button(onClick = { start(seconds) }, modifier = Modifier.fillMaxWidth()) {
+            SwitchRow("Sweep zoomed rows", sweep) { sweep = it }
+            if (sweep) {
+                Text("Horizontal sweep", style = MaterialTheme.typography.labelMedium)
+                PlaybackIntervalSlider(true, sweepSeconds) { sweepSeconds = it }
+            }
+            Button(onClick = { start(seconds, prefs.copy(lineSweep = sweep, sweepSeconds = sweepSeconds)) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (continuous) "Start scrolling" else "Start turning pages")
             }
         }
