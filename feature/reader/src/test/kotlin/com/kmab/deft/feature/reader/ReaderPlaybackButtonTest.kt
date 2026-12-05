@@ -2,14 +2,23 @@ package com.kmab.deft.feature.reader
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.kmab.deft.core.model.FixedFit
+import com.kmab.deft.core.model.FixedPosition
+import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.core.model.ReaderThemes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +65,42 @@ class ReaderPlaybackButtonTest {
         compose.runOnIdle { chrome.value = false }
         compose.mainClock.advanceTimeBy(6_000)
         compose.onNodeWithContentDescription("Start auto-scroll").assertIsDisplayed()
+    }
+
+    @Test fun fixedReaderKeepsPlayAfterPausingWithTheGlobalShortcutDisabled() {
+        val origin = FixedPosition()
+        val prefs = FixedPreferences(true, FixedFit.WIDTH)
+        val settings = FixedPlaybackSettings()
+        val restoration = StateRestorationTester(compose)
+        lateinit var ui: FixedReaderUi
+        restoration.setContent {
+            val window = LocalWindowInfo.current
+            val focusedWindow =
+                object : WindowInfo by window {
+                    override val isWindowFocused = true
+                }
+            ui = rememberSaveable(saver = FixedReaderUi.saver(origin, prefs)) { FixedReaderUi(origin, prefs, null) }
+            CompositionLocalProvider(LocalWindowInfo provides focusedWindow) {
+                FixedPlaybackControl(ui, settings) { _, _ -> }
+            }
+        }
+        val play = compose.onNodeWithContentDescription("Start auto-scroll")
+        val pause = compose.onNodeWithContentDescription("Pause auto-scroll")
+        compose.runOnIdle { ui.ready = true }
+        play.assertDoesNotExist()
+        compose.runOnIdle { ui.choosingSpeed = true }
+        compose.onNodeWithText("Start scrolling").performClick()
+        pause.performClick()
+        compose.mainClock.advanceTimeBy(6_000)
+        play.assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(settings.global.autoScrollSeconds, ui.playbackSeconds) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.runOnIdle {
+            assertNull(ui.playbackSeconds)
+            ui.ready = true
+        }
+        play.assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(settings.global.autoScrollSeconds, ui.playbackSeconds) }
     }
 
     @Test fun pauseRespectsExtendedAccessibilityControlTimeout() {

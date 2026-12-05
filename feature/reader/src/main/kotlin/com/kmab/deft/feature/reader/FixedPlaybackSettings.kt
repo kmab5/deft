@@ -115,9 +115,17 @@ internal fun FixedPlaybackControl(
 ) {
     val available = playbackAvailable(ui, settings)
     val active = ui.playbackSeconds != null
-    val showControl = available && (settings.global.autoScrollEnabled || active)
+    val previousSeconds = ui.lastPlaybackSeconds
+    val showControl = available && (settings.global.autoScrollEnabled || previousSeconds != null)
     ReaderPlaybackButton(showControl, ui.chrome, ui.prefs.continuous || ui.view?.camera?.canSweep() == true, active) {
-        if (ui.playbackSeconds != null) ui.playbackSeconds = null else ui.choosingSpeed = true
+        when {
+            active -> ui.playbackSeconds = null
+            previousSeconds != null -> {
+                ui.playbackSeconds = previousSeconds
+                ui.chrome = false
+            }
+            else -> ui.choosingSpeed = true
+        }
     }
     if (ui.choosingSpeed) {
         FixedPlaybackSheet(
@@ -127,6 +135,7 @@ internal fun FixedPlaybackControl(
         ) { seconds, prefs ->
             change(prefs, false)
             settings.saveSeconds(seconds)
+            ui.lastPlaybackSeconds = seconds
             ui.playbackSeconds = seconds
             ui.choosingSpeed = false
             ui.chrome = false

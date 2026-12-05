@@ -51,6 +51,7 @@ internal class FixedReaderUi(
     var activityTick by mutableIntStateOf(0)
     var scrubbing by mutableStateOf(false)
     var choosingSpeed by mutableStateOf(false)
+    var lastPlaybackSeconds by mutableStateOf<Int?>(null)
     var playbackSeconds by mutableStateOf<Int?>(null)
     var touching by mutableStateOf(false)
     val overlayOpen get() = sheet != null || picking || choosingSpeed
@@ -122,6 +123,7 @@ internal class FixedReaderUi(
         ) = Saver<FixedReaderUi, Bundle>(
             save = { state ->
                 Bundle().apply {
+                    state.lastPlaybackSeconds?.let { putInt("playbackInterval", it) }
                     putBoolean("chrome", state.chrome)
                     putString("sheet", state.sheet?.name)
                     putBoolean("picking", state.picking)
@@ -137,6 +139,7 @@ internal class FixedReaderUi(
             },
             restore = { bundle ->
                 FixedReaderUi(initial, prefs, bundle.getBundle("selectedPin")?.toPin()).apply {
+                    lastPlaybackSeconds = bundle.getInt("playbackInterval").takeIf { it > 0 }
                     chrome = bundle.getBoolean("chrome")
                     sheet = bundle.getString("sheet")?.let(FixedSheet::valueOf)
                     picking = bundle.getBoolean("picking")
