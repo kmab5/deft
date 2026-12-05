@@ -2,7 +2,7 @@
 
 Use this guide when adding a screen, extending an existing control or reviewing a release. It collects the author’s design feedback through M6. The [visual specification](2026-11-13-deft-visual-design.md) supplies the detailed palette, typography and motion values. Later device feedback takes precedence over an early sketch. A checked retest records acceptance of that behavior. Direct praise below refers to the particular element the author singled out.
 
-**Find a pattern** · [Library and scanning](#m1--books-and-library-settings) · [EPUB reader](#m2--the-epub-reader-book-details-and-library-navigation) · [Tracking and ratings](#m3--book-details-settings-and-reader-feedback) · [Categories and pickers](#m4--library-organization-and-pickers) · [Notes and selection](#m5--selecting-marking-and-finding-passages) · [Stats and automatic reading](#m6--stats-records-and-automatic-reading) · [Handover checklist](#review-a-new-screen-before-handover)
+**Find a pattern** · [Library and scanning](#m1--books-and-library-settings) · [EPUB reader](#m2--the-epub-reader-book-details-and-library-navigation) · [Tracking and ratings](#m3--book-details-settings-and-reader-feedback) · [Categories and pickers](#m4--library-organization-and-pickers) · [Notes and selection](#m5--selecting-marking-and-finding-passages) · [Stats and automatic reading](#m6--stats-records-and-automatic-reading) · [Fixed-layout reader](#m8--fixed-layout-reader) · [Handover checklist](#review-a-new-screen-before-handover)
 
 ## Choose a reference before drawing the screen
 
@@ -83,6 +83,12 @@ The author also wanted the app name in screenshot filenames, as seen with Lithiu
 
 - Put the local cover, title and authors together. Distinguish the selected provider, queue totals, lookup progress and per-edition actions. Keep provider policy links together and give an offline failure its own bottom notice. Retain the confirmed edition on Book details so it can be inspected after leaving matching. [Matching review](m7-test-checklist.md#author-feedback)
 - Show export privacy choices beside the format and the fields they control. Keep the unmatched-books action beside its count. For backups, pair Create and Restore at ordinary widths, give the weekly switch a labelled row and keep loading and replacement confirmation specific to the current operation. Make reconnecting folders a visible step after restoring. [Export and restore review](m7-test-checklist.md#backup-and-restore)
+
+## M8 · Fixed-layout reader
+
+- Keep fit controls, zoom out, the current percentage and zoom in together. Allow the controls to wrap at larger font sizes. Put the page field and its Go action beside one another in View. [M8 device review](m8-test-checklist.md#navigation-and-appearance)
+- A spot note has a small, tappable marker anchored to the page content through zoom, crop and rotation. Whole-page notes stay in Notes. [M8 notes review](m8-test-checklist.md#notes-tracking-and-recovery)
+- Use the EPUB reader’s lower-right playback control across formats. Fixed-layout playback takes its speed from a slider. Show the interval in seconds per screen or per page according to reading mode. [M8 playback review](m8-test-checklist.md#review-notes)
 
 ## Review a new screen before handover
 
