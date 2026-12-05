@@ -20,7 +20,8 @@ class FixedPagePinsTest {
     }
 
     @Test fun onlyPhysicalPointNotesGetMarkers() {
-        val entries = listOf(entry, entry.copy(x = null, y = null), entry.copy(bookmark = true), entry.copy(noteId = null))
+        val entries =
+            listOf(entry, entry.copy(x = null, y = null), entry.copy(bookmark = true), entry.copy(noteId = null))
         assertEquals(mapOf(1 to listOf(entry)), groupPagePins(entries))
     }
 

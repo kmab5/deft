@@ -163,12 +163,14 @@ private fun FixedSurface(
                             ui.zoom(1f / ACCESSIBLE_ZOOM_STEP)
                             true
                         },
-                    ) + pins[ui.page].orEmpty().map { note ->
-                        CustomAccessibilityAction("Read note: ${note.title}") {
-                            ui.readPins(listOf(requireNotNull(note.noteId)))
-                            true
-                        }
-                    }
+                    ) + listOfNotNull(
+                        pins[ui.page]?.let { notes ->
+                            CustomAccessibilityAction("Read pinned notes on this page") {
+                                ui.readPins(notes.mapNotNull { it.noteId })
+                                true
+                            }
+                        },
+                    )
             },
         onRelease = { it.release() },
         update = { canvas ->
