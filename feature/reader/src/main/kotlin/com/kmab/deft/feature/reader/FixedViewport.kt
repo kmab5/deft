@@ -1,6 +1,5 @@
 package com.kmab.deft.feature.reader
 
-import android.graphics.PointF
 import android.graphics.RectF
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
@@ -108,7 +107,7 @@ internal class FixedViewport(
 
     fun atHorizontalEdge(direction: Int): Boolean {
         val p = position
-        val range = limits(extent(p.page).width, width)
+        val range = fixedPageCenterRange(extent(p.page).width, width)
         val x = dims(p.page).crop.relativeX(p.centerX)
         return if (direction > 0) x >= range.endInclusive - EDGE_TOLERANCE else x <= range.start + EDGE_TOLERANCE
     }
@@ -133,7 +132,7 @@ private fun FixedViewport.constrainAxis(
     continuous: Boolean,
     reverse: Boolean = false,
 ): Float {
-    val range = limits(length, viewport)
+    val range = fixedPageCenterRange(length, viewport)
     val first = if (reverse) count - 1 else 0
     val last = if (reverse) 0 else count - 1
     val low = if (continuous && position.page != first) 0f else range.start
@@ -144,70 +143,6 @@ private fun FixedViewport.constrainAxis(
 private fun FixedViewport.axisLength(page: Int) = extent(page).let { if (stripHorizontal) it.width else it.height }
 
 private fun FixedViewport.readingFraction(x: Float) = if (reversedStrip) 1f - x else x
-
-internal fun FixedViewport.addAdjacent(
-    visible: MutableMap<Int, RectF>,
-    current: RectF,
-    step: Int,
-) {
-    val before = (step < 0) != reversedStrip
-    var anchor = current
-    var page = position.page + step
-    while (page in 0 until count) {
-        val edge = stripEdge(anchor, before)
-        if ((before && edge <= 0f) || (!before && edge >= scrollSpan)) break
-        anchor = neighboringRect(page, edge, before)
-        visible[page] = anchor
-        page += step
-    }
-}
-
-private fun FixedViewport.stripEdge(
-    rect: RectF,
-    before: Boolean,
-): Float {
-    val low = if (stripHorizontal) rect.left else rect.top
-    val high = if (stripHorizontal) rect.right else rect.bottom
-    return if (before) low - gap else high + gap
-}
-
-private fun FixedViewport.neighboringRect(
-    page: Int,
-    edge: Float,
-    before: Boolean,
-): RectF {
-    val size = extent(page)
-    val crop = dims(page).crop
-    val x = crop.relativeX(position.centerX).coerceIn(limits(size.width, width))
-    val y = crop.relativeY(position.centerY).coerceIn(limits(size.height, height))
-    val left =
-        when {
-            !stripHorizontal -> width / 2f - x * size.width
-            before -> edge - size.width
-            else -> edge
-        }
-    val top =
-        when {
-            stripHorizontal -> height / 2f - y * size.height
-            before -> edge - size.height
-            else -> edge
-        }
-    return RectF(left, top, left + size.width, top + size.height)
-}
-
-/** Animate within this page or to its neighbor. Far jumps go straight to the requested locator. */
-internal fun FixedViewport.scrollOffsetTo(destination: FixedPosition): PointF? {
-    val step = destination.page - position.page
-    if (!prefs.continuous || !prefs.animateScroll || step !in -1..1 || position.zoom != destination.zoom) return null
-    val current = currentRect()
-    val before = (step < 0) != reversedStrip
-    val rect = if (step == 0) current else neighboringRect(destination.page, stripEdge(current, before), before)
-    val crop = dims(destination.page).crop
-    return PointF(
-        rect.left + crop.relativeX(destination.centerX) * rect.width() - width / 2f,
-        rect.top + crop.relativeY(destination.centerY) * rect.height() - height / 2f,
-    )
-}
 
 internal fun FixedViewport.advanceAutomatically(distance: Float): Boolean {
     if (position.page == count - 1 && (!prefs.continuous || atStripEnd())) return false
@@ -222,10 +157,10 @@ internal fun FixedViewport.advanceAutomatically(distance: Float): Boolean {
 private fun FixedViewport.atStripEnd(): Boolean {
     if (stripHorizontal) return atHorizontalEdge(if (reversedStrip) -1 else 1)
     val center = dims(position.page).crop.relativeY(position.centerY)
-    return center >= limits(extent(position.page).height, height).endInclusive
+    return center >= fixedPageCenterRange(extent(position.page).height, height).endInclusive
 }
 
-private fun limits(
+internal fun fixedPageCenterRange(
     total: Float,
     viewport: Int,
 ): ClosedFloatingPointRange<Float> {
