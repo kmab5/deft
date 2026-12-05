@@ -27,3 +27,10 @@ def write_fixture(path: Path):
         pdf.extend(f"{offset:010} 00000 n \n".encode())
     pdf.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R /Info 5 0 R >>\nstartxref\n{start}\n%%EOF\n".encode())
     path.write_bytes(pdf)
+
+
+def write_blank_djvu(path):
+    # Single 96 × 96 INFO-only sheet. DjVuLibre considers decoding complete but returns no pixmap.
+    info = bytes.fromhex("0060 0060 18 00 2c01 16 01")
+    body = b"DJVUINFO" + len(info).to_bytes(4, "big") + info
+    path.write_bytes(b"AT&TFORM" + len(body).to_bytes(4, "big") + body)

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <map>
 #include <optional>
+#include <sstream>
 
 #include "ddjvuapi.h"
 #include "document.h"
@@ -16,6 +17,22 @@ class Djvu final : public Document {
     ddjvu_document_t* doc = nullptr;
     std::map<int, std::string> labels;
     std::optional<std::map<std::string, std::string>> metadataFields;
+    // A successfully decoded INFO-only page has dimensions but no raster layers.
+    // Check the decoder's IFF chunk inventory before treating an empty render as paper.
+    bool infoOnly(int index) const {
+        std::unique_ptr<char, decltype(&std::free)> dump(ddjvu_document_get_pagedump(doc, index), &std::free);
+        if (!dump) return false;
+        std::istringstream lines(dump.get());
+        std::string line, chunk;
+        bool info = false;
+        while (std::getline(lines, line)) {
+            std::istringstream row(line);
+            if (!(row >> chunk)) continue;
+            if (chunk == "INFO") info = true;
+            else if (chunk != "FORM:DJVU") return false;
+        }
+        return info;
+    }
     static std::string lower(std::string text) {
         std::transform(text.begin(), text.end(), text.begin(),
                        [](unsigned char c) { return char(std::tolower(c)); });
@@ -115,6 +132,12 @@ class Djvu final : public Document {
                 ok = ddjvu_page_render(page, DDJVU_RENDER_COLOR, &entire, &area, fmt, t.stride,
                                        (char*)t.pixels);
                 ddjvu_format_release(fmt);
+                if (!ok && infoOnly(index)) {
+                    auto pixels = static_cast<unsigned char*>(t.pixels);
+                    for (int y = 0; y < t.height; ++y)
+                        std::memset(pixels + size_t(y) * t.stride, 0xff, size_t(t.width) * 4);
+                    ok = true;
+                }
             }
         }
         ddjvu_page_release(page);

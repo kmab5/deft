@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import urllib.request
 
-from native_fixture import write_fixture
+from native_fixture import write_blank_djvu, write_fixture
 
 MODULE = Path(__file__).resolve().parent
 CPP = MODULE / "src/main/cpp"
@@ -121,7 +121,9 @@ def build(abi, sdk, cache, out, jobs):
     if abi == "host":
         fixture = binary / "deft-native-smoke.pdf"
         write_fixture(fixture)
-        run([binary / "deft_engine_smoke", fixture, djvu / "doc/lizard2002.djvu"])
+        blank = binary / "blank.djvu"
+        write_blank_djvu(blank)
+        run([binary / "deft_engine_smoke", fixture, djvu / "doc/lizard2002.djvu", blank])
     else:
         host = {"Windows": "windows-x86_64", "Linux": "linux-x86_64", "Darwin": "darwin-x86_64"}[platform.system()]
         strip = ndk / "toolchains/llvm/prebuilt" / host / "bin" / ("llvm-strip" + suffix)
