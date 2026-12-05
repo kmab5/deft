@@ -144,22 +144,25 @@ class FixedPageImagesTest {
                 }
             val requests = fixedFrameDetails(pages, budget)
             assertTrue(requests.sumOf { it.width * it.height * ARGB_BYTES } <= budget)
-            for ((page, full, clip) in pages) {
-                val parts = requests.filter { it.tile.page == page }
-                var covered = 0f
-                for (part in parts) {
-                    val rect =
-                        RectF(
-                            full.left + part.region.left * full.width(),
-                            full.top + part.region.top * full.height(),
-                            full.left + part.region.right * full.width(),
-                            full.top + part.region.bottom * full.height(),
-                        )
-                    if (rect.intersect(clip)) covered += rect.width() * rect.height()
-                }
-                assertEquals(clip.width() * clip.height(), covered, 1f)
-            }
+            pages.forEach { assertDetailCoverage(it, requests) }
         }
+    }
+
+    private fun assertDetailCoverage(pageArea: FixedVisiblePage, requests: List<FixedRequest>) {
+        val (page, full, clip) = pageArea
+        val parts = requests.filter { it.tile.page == page }
+        var covered = 0f
+        for (part in parts) {
+            val rect =
+                RectF(
+                    full.left + part.region.left * full.width(),
+                    full.top + part.region.top * full.height(),
+                    full.left + part.region.right * full.width(),
+                    full.top + part.region.bottom * full.height(),
+                )
+            if (rect.intersect(clip)) covered += rect.width() * rect.height()
+        }
+        assertEquals(clip.width() * clip.height(), covered, 1f)
     }
 
     private fun await(condition: () -> Boolean) {
