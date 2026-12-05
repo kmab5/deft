@@ -32,10 +32,26 @@ class FixedLineSweepTest {
         assertEquals(.75f, camera.position.centerX, .001f)
     }
 
+    @Test fun horizontalStripReadsEveryRowBeforeCrossingThePageBoundary() {
+        val camera = camera(true)
+        camera.prefs = camera.prefs.copy(continuous = true, horizontal = true)
+        camera.set(FixedPosition(0, 2f, .25f, .25f))
+        assertTrue(camera.advanceSweep(1f, 24))
+        assertEquals(FixedPosition(0, 2f, .75f, .5f), camera.position)
+        camera.set(FixedPosition(0, 2f, .25f, .75f))
+        assertTrue(camera.advanceSweep(1f, 24))
+        assertEquals(FixedPosition(1, 2f, .75f, .25f), camera.position)
+        camera.set(FixedPosition(1, 2f, .25f, .75f))
+        assertFalse(camera.advanceSweep(1f, 24))
+    }
+
     private fun camera(rtl: Boolean) =
         FixedViewport(
-            2, FixedPreferences(false, FixedFit.PAGE, rtl = rtl, lineSweep = true, sweepSeconds = 12),
-            FixedPosition(0, 2f, if (rtl) .75f else .25f, .25f), { FixedDimensions(100, 100) }, 0f,
+            2,
+            FixedPreferences(false, FixedFit.PAGE, rtl = rtl, lineSweep = true, sweepSeconds = 12),
+            FixedPosition(0, 2f, if (rtl) .75f else .25f, .25f),
+            { FixedDimensions(100, 100) },
+            0f,
         ).apply {
             width = 100
             height = 100
