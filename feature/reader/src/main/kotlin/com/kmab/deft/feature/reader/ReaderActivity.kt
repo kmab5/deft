@@ -17,9 +17,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import com.kmab.deft.core.designsystem.DeftHaptic
 import com.kmab.deft.core.designsystem.performDeftHaptic
@@ -119,7 +116,13 @@ class ReaderActivity : FragmentActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::readerWindow.isInitialized) readerWindow.restoreBars()
+    }
+
     override fun onDestroy() {
+        readerWindow.release()
         unregisterReceiver(screenReceiver)
         navigator?.detach()
         navigator = null
@@ -136,16 +139,7 @@ class ReaderActivity : FragmentActivity() {
         val keepAwake = tracking.keepAwake && model.state.value.rendered && !tracking.finishPrompt
         readerWindow.apply(preferences.copy(keepScreenOn = preferences.keepScreenOn && keepAwake))
         applyReaderOrientation(preferences.orientation)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
-            if (chrome || !preferences.fullScreen) {
-                show(WindowInsetsCompat.Type.systemBars())
-            } else {
-                hide(WindowInsetsCompat.Type.systemBars())
-            }
-        }
+        readerWindow.showChrome(chrome, preferences.fullScreen, dark)
     }
 
     override fun onKeyDown(

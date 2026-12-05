@@ -31,7 +31,6 @@ import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.format.fixed.PageSource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -76,25 +75,17 @@ internal fun FixedInlineJump(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
-    var matches by remember { mutableStateOf<List<Int>?>(null) }
+    var matches by remember { mutableStateOf<List<FixedPageMatch>?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
     val submit = {
         keyboard?.hide()
         submitted = query.trim()
     }
-    val physical = submitted.toIntOrNull()?.takeIf { it in 1..source.pageCount }?.minus(1)
     LaunchedEffect(source, submitted) {
         val term = submitted
         if (term.isNotEmpty()) {
-            val labels =
-                withContext(Dispatchers.IO) {
-                    (0 until source.pageCount).filter {
-                        ensureActive()
-                        source.safeLabel(it)?.equals(term, ignoreCase = true) == true
-                    }
-                }
-            val destinations = (listOfNotNull(physical) + labels).distinct()
-            if (destinations.size == 1) jump(destinations.first()) else matches = destinations
+            val destinations = withContext(Dispatchers.IO) { source.findPages(term) }
+            if (destinations.size == 1) jump(destinations.first().page) else matches = destinations
         }
     }
     Row(
@@ -111,7 +102,7 @@ internal fun FixedInlineJump(
             },
             Modifier.weight(1f),
             label = { Text("Go to page") },
-            placeholder = { Text("1–${source.pageCount} or label") },
+            placeholder = { Text("Page, label or contents title") },
             singleLine = true,
             isError = matches?.isEmpty() == true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
@@ -125,10 +116,8 @@ internal fun FixedInlineJump(
         submitted.isNotEmpty() && matches == null -> Text("Finding page…")
         matches?.isEmpty() == true -> Text("No matching pages.")
         else ->
-            matches.orEmpty().forEach { page ->
-                TextButton(onClick = { jump(page) }) {
-                    Text(if (page == physical) "File page ${page + 1}" else "Page $submitted · file page ${page + 1}")
-                }
+            matches.orEmpty().forEach { match ->
+                TextButton(onClick = { jump(match.page) }) { Text(match.caption()) }
             }
     }
 }

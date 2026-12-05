@@ -63,13 +63,20 @@ class FixedSheetTest {
         var destination: Int? = null
         val source = labelSource()
         compose.setContent { DeftTheme(darkTheme = false) { FixedGoSheet(source, { destination = it }, {}) } }
-        compose.onNodeWithText("Page label or file page").performTextInput("2")
+        compose.onNodeWithText("Page, label or contents title").performTextInput("2")
         val matchingLabel = compose.onAllNodesWithText("Page 2 · file page 8 of 12")
         compose.waitUntil { matchingLabel.fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("File page 2 of 12").assertExists()
         compose.onNodeWithText("Page 2 · file page 4 of 12").assertExists()
         compose.onNodeWithText("Page 2 · file page 8 of 12").performClick()
         assertEquals(7, destination)
+    }
+
+    @Test fun resolvesContentsTitlesAndDisplayedPageLabels() = runBlocking {
+        val source = labelSource()
+        assertEquals(listOf(9), source.findPages(" side  story ").map { it.page })
+        assertEquals(listOf(3, 7), source.findPages("Page 2").map { it.page })
+        assertEquals(listOf(1), source.findPages("file page 2").map { it.page })
     }
 
     @Test fun viewSheetJumpsDirectlyAndShowsCurrentZoom() {
@@ -146,6 +153,7 @@ class FixedSheetTest {
 
     private fun labelSource() =
         object : PageSource {
+            override val outline = listOf(com.kmab.deft.format.fixed.OutlineEntry("Side Story", 9))
             override val pageCount = 12
 
             override fun label(page: Int): String? =

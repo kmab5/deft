@@ -34,9 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.kmab.deft.core.datastore.ReaderSettingsRepository
@@ -215,18 +212,7 @@ internal class FixedReaderActivity : ComponentActivity() {
             ),
         )
         applyReaderOrientation(global.orientation)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
-            if (chrome ||
-                !global.fullScreen
-            ) {
-                show(WindowInsetsCompat.Type.systemBars())
-            } else {
-                hide(WindowInsetsCompat.Type.systemBars())
-            }
-        }
+        readerWindow.showChrome(chrome, global.fullScreen, dark)
     }
 
     override fun onKeyDown(
@@ -270,7 +256,13 @@ internal class FixedReaderActivity : ComponentActivity() {
 
     override fun onDestroy() {
         unregisterReceiver(screenOff)
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::readerWindow.isInitialized) readerWindow.restoreBars()
+    }
+
         super.onDestroy()
+        readerWindow.release()
     }
 }
 

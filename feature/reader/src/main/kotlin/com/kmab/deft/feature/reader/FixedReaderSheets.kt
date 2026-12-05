@@ -38,12 +38,13 @@ import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.DeftSheet
 import com.kmab.deft.core.designsystem.DeftSwitch
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
+import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.feature.notes.HighlightColorChoices
 import com.kmab.deft.format.fixed.OutlineEntry
 import com.kmab.deft.format.fixed.PageSource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 private const val MAX_OUTLINE_INDENT = 5
@@ -226,42 +227,22 @@ internal fun FixedGoSheet(
     close: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var matches by remember { mutableStateOf(emptyList<Int>()) }
     val term = query.trim()
-    var searching by remember { mutableStateOf(false) }
+    var matches by remember(source, term) { mutableStateOf<List<FixedPageMatch>?>(null) }
     LaunchedEffect(source, term) {
-        matches = emptyList()
-        searching = term.isNotEmpty()
-        if (searching) {
-            matches =
-                withContext(Dispatchers.IO) {
-                    (0 until source.pageCount).filter {
-                        ensureActive()
-                        source.safeLabel(it)?.equals(term, ignoreCase = true) == true
-                    }
-                }
-            searching = false
-        }
+        matches = withContext(Dispatchers.IO) { source.findPages(term) }
     }
     DeftSheet(close) {
         FixedSheetHeader("Go to page", close)
         OutlinedTextField(query, {
             query = it
-        }, Modifier.fillMaxWidth(), label = { Text("Page label or file page") }, singleLine = true)
-        val physical = term.toIntOrNull()?.takeIf { it in 1..source.pageCount }
-        if (physical != null) {
-            TextButton(onClick = { jump(physical - 1) }) { Text("File page $physical of ${source.pageCount}") }
-        }
-        if (searching) {
-            CircularProgressIndicator(Modifier.padding(12.dp))
-        } else if (matches.isEmpty() && term.isNotEmpty() && physical == null) {
-            Text("No matching pages.", Modifier.padding(vertical = 12.dp))
-        }
+        }, Modifier.fillMaxWidth(), label = { Text("Page, label or contents title") }, singleLine = true)
+        val found = matches
+        if (term.isNotEmpty() && found == null) CircularProgressIndicator(Modifier.padding(12.dp))
+        if (term.isNotEmpty() && found?.isEmpty() == true) Text("No matching pages.", Modifier.padding(12.dp))
         LazyColumn {
-            items(matches) { page ->
-                TextButton(
-                    onClick = { jump(page) },
-                ) { Text("Page $term · file page ${page + 1} of ${source.pageCount}") }
+            items(found.orEmpty()) { match ->
+                TextButton(onClick = { jump(match.page) }) { Text(match.caption(source.pageCount)) }
             }
         }
     }
