@@ -35,6 +35,7 @@ import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedMotion
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.format.fixed.PageSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -56,7 +57,8 @@ internal fun FixedReaderViewer(
     onInteraction: () -> Unit,
     onBack: () -> Unit,
     onBookmark: (Int) -> Unit,
-    onAddNote: (Int, String, Float?, Float?) -> Unit,
+    onAddNote: (Int, String, Float?, Float?, HighlightColor) -> Unit,
+    onRecolorPin: (Long, HighlightColor) -> Unit,
     initialPin: FixedReaderEntry? = null,
     onChromeChanged: (Boolean) -> Unit = {},
     turns: Flow<Int>? = null,
@@ -91,7 +93,7 @@ internal fun FixedReaderViewer(
         }
         if (ui.failed && !ui.picking) FailedPage(Modifier.align(Alignment.Center), ui, source.pageCount)
     }
-    FixedPanels(source, format, entries, ui, onAddNote, change)
+    FixedPanels(source, format, entries, ui, onAddNote, onRecolorPin, change)
 }
 
 @Composable
@@ -298,7 +300,8 @@ private fun FixedPanels(
     format: BookFormat,
     entries: List<FixedReaderEntry>,
     ui: FixedReaderUi,
-    onAddNote: (Int, String, Float?, Float?) -> Unit,
+    onAddNote: (Int, String, Float?, Float?, HighlightColor) -> Unit,
+    onRecolorPin: (Long, HighlightColor) -> Unit,
     change: (FixedPreferences, Boolean) -> Unit,
 ) {
     val go = { ui.sheet = FixedSheet.GO }
@@ -322,7 +325,12 @@ private fun FixedPanels(
             )
         FixedSheet.CONTENTS -> FixedContentsSheet(source, entries, ui.page, ui::go, go, ui::beginNote, ui::dismiss)
         FixedSheet.GO -> FixedGoSheet(source, ui::go, ui::dismiss)
-        FixedSheet.PINS -> FixedPinnedNotesSheet(entries.filter { it.noteId in ui.selectedNoteIds }, ui::dismiss)
+        FixedSheet.PINS ->
+            FixedPinnedNotesSheet(
+                entries.filter { it.noteId in ui.selectedNoteIds },
+                onRecolorPin,
+                ui::dismiss,
+            )
         FixedSheet.NOTE ->
             FixedNoteSheet(
                 ui.notePage,
@@ -335,10 +343,12 @@ private fun FixedPanels(
                     ui.sheet = null
                 },
                 save = {
-                    onAddNote(ui.notePage, ui.draft.trim(), ui.noteX, ui.noteY)
+                    onAddNote(ui.notePage, ui.draft.trim(), ui.noteX, ui.noteY, ui.draftColor)
                     ui.sheet = null
                 },
                 close = ui::dismiss,
+                color = ui.draftColor,
+                changeColor = { ui.draftColor = it },
             )
         null -> Unit
     }

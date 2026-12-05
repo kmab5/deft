@@ -27,6 +27,7 @@ data class ExportMark(
     val chapter: String?,
     val page: Int?,
     val point: Pair<Double, Double>? = null,
+    val pinColor: String? = null,
 )
 
 data class ExportBook(

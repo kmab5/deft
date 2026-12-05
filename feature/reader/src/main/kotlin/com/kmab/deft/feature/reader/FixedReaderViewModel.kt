@@ -10,6 +10,7 @@ import com.kmab.deft.core.model.FixedFit
 import com.kmab.deft.core.model.FixedMotion
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.core.model.ReaderOpenChoice
 import com.kmab.deft.core.model.ReadingPosition
 import com.kmab.deft.core.model.fixedStart
@@ -239,11 +240,19 @@ internal class FixedReaderViewModel
             }
         }
 
+        fun recolorPin(
+            id: Long,
+            color: HighlightColor,
+        ) {
+            action { annotations.recolorPin(book, id, color) }
+        }
+
         fun addNote(
             page: Int,
             text: String,
             x: Float? = null,
             y: Float? = null,
+            color: HighlightColor = HighlightColor.PURPLE,
         ) {
             if (page !in 0 until pages || text.isBlank()) return
             action {
@@ -254,6 +263,7 @@ internal class FixedReaderViewModel
                         locator = FixedLocator.note(page, x, y),
                         text = "Page ${page + 1}",
                         note = text.trim(),
+                        color = if (x == null) HighlightColor.NONE else color,
                         totalProgression = position.totalProgression,
                     ),
                 )

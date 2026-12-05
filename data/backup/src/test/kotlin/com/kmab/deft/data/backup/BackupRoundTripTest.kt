@@ -140,7 +140,9 @@ class BackupRoundTripTest {
         val book = requireNotNull(db.bookDao().getById(bookId))
         assertEquals("Latest committed review", book.review)
         assertEquals(view, book.readerPrefsJson)
-        assertEquals("Diagram", db.highlightDao().findAt(bookId, pageNote)?.note)
+        val restored = requireNotNull(db.highlightDao().findAt(bookId, pageNote))
+        assertEquals("Diagram", restored.note)
+        assertEquals("AMBER", restored.color.name)
     }
 
     private suspend fun seedFixedReading(
@@ -154,7 +156,7 @@ class BackupRoundTripTest {
         val pageNote = """{"href":"page/23","locations":{"page":23,"x":0.2,"y":0.8},"noteId":"first"}"""
         db.openHelper.writableDatabase.execSQL(
             "INSERT INTO highlights(bookId,locator,text,color,note,totalProgression,createdAt,updatedAt) " +
-                "VALUES(?,?,'Page 23','NONE','Diagram',0.5,0,0)",
+                "VALUES(?,?,'Page 23','AMBER','Diagram',0.5,0,0)",
             arrayOf<Any>(bookId, pageNote),
         )
         return view to pageNote

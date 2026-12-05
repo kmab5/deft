@@ -13,12 +13,13 @@ import android.widget.OverScroller
 import com.kmab.deft.core.model.FixedMotion
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.format.fixed.PageSource
 import kotlin.math.abs
 
 private const val PAGE_GAP_DP = 3f
 private const val PAPER_SURROUND = 0xFF585858.toInt()
-private const val PIN_PURPLE = 0xFF674AA6.toInt()
+private val pinColors = HighlightColor.entries.associateWith { Color.parseColor(highlightHex(it) ?: "#9867c5") }
 private const val PIN_RADIUS_DP = 7f
 private const val PIN_HIT_RADIUS_DP = 24f
 private const val PIN_CORE_FRACTION = .65f
@@ -149,7 +150,7 @@ internal class FixedPageCanvas(
             drawnPins.add(marker)
             pinPaint.color = Color.WHITE
             canvas.drawCircle(marker.x, marker.y, radius, pinPaint)
-            pinPaint.color = PIN_PURPLE
+            pinPaint.color = pinColors.getValue(note.color)
             canvas.drawCircle(marker.x, marker.y, radius * PIN_CORE_FRACTION, pinPaint)
         }
     }

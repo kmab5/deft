@@ -34,6 +34,23 @@ class NotesRepositoryTest {
 
     @After fun close() = db.close()
 
+    @Test fun recoloredPagePinsRemainNotesAndCanBeFilteredByColor() =
+        runBlocking {
+            val book = insertBook("Comic", format = BookFormat.CBZ)
+            val pin = """{"href":"page/1","locations":{"page":1,"x":0.4,"y":0.5},"noteId":"pin"}"""
+            val oldPin = HighlightDraft(book, pin, "Page 1", note = "diagram")
+            val id = requireNotNull(repository.saveHighlight(oldPin))
+            assertTrue(repository.observe().first().single().hasPin)
+            repository.recolorPin(book, id, HighlightColor.GREEN)
+            val filter = NoteFilter(book, HighlightColor.GREEN, NoteType.NOTE)
+            val entry = repository.observe(filter).first().single()
+            assertTrue(entry.hasPin)
+            assertEquals(NoteType.NOTE, entry.type)
+            assertEquals(id, entry.id)
+            assertEquals(pin, entry.locator)
+            assertTrue(repository.observe(filter.copy(type = NoteType.HIGHLIGHT)).first().isEmpty())
+        }
+
     @Test fun updatesByLocatorKeepIdentityAndCreationTime() =
         runBlocking {
             val book = insertBook("First")
@@ -225,11 +242,12 @@ class NotesRepositoryTest {
     private suspend fun insertBook(
         title: String,
         titleOverride: String? = null,
+        format: BookFormat = BookFormat.EPUB,
     ): Long =
         db.bookDao().insert(
             BookEntity(
                 contentHash = title,
-                format = BookFormat.EPUB,
+                format = format,
                 title = title,
                 sortTitle = title,
                 titleOverride = titleOverride,

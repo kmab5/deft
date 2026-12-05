@@ -40,6 +40,7 @@ import com.kmab.deft.core.datastore.ReaderSettingsRepository
 import com.kmab.deft.core.designsystem.DeftNoticeHost
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.rememberDeftNoticeState
+import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.core.model.ReaderPreferences
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
@@ -171,6 +172,7 @@ internal class FixedReaderActivity : ComponentActivity() {
                 onBack = ::finish,
                 onBookmark = model::toggleBookmark,
                 onAddNote = model::addNote,
+                onRecolorPin = model::recolorPin,
                 onChromeChanged = onChromeChanged,
                 onOverlayChanged = {
                     overlay = it
@@ -271,7 +273,11 @@ private fun FixedReaderState.entries(): List<FixedReaderEntry> =
         FixedLocator.position(bookmark.locator)?.let { FixedReaderEntry(bookmark.label, it.page, true) }
     } +
         notes.mapNotNull { note ->
-            noteEntry(note.note ?: note.text, note.locator)?.copy(noteId = note.id)
+            noteEntry(note.note ?: note.text, note.locator)?.copy(
+                noteId = note.id,
+                color =
+                    note.color ?: HighlightColor.NONE,
+            )
         }
 
 private fun noteEntry(

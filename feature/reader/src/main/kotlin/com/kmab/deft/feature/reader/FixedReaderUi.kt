@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.kmab.deft.core.model.FixedMotion
 import com.kmab.deft.core.model.FixedPosition
 import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.core.model.HighlightColor
 import kotlin.math.roundToInt
 
 internal enum class FixedSheet { VIEW, CONTENTS, GO, NOTE, PINS }
@@ -35,6 +36,7 @@ internal class FixedReaderUi(
     var notePage by mutableIntStateOf(initial.page)
     var noteX by mutableStateOf<Float?>(null)
     var noteY by mutableStateOf<Float?>(null)
+    var draftColor by mutableStateOf(HighlightColor.PURPLE)
     var draft by mutableStateOf("")
     var selectedNoteIds by mutableStateOf(emptyList<Long>())
 
@@ -91,6 +93,7 @@ internal class FixedReaderUi(
     }
 
     fun beginNote() {
+        draftColor = HighlightColor.PURPLE
         draft = ""
         setSpot(page, null, null)
     }
@@ -122,6 +125,7 @@ internal class FixedReaderUi(
                     putBoolean("chrome", state.chrome)
                     putString("sheet", state.sheet?.name)
                     putBoolean("picking", state.picking)
+                    putString("draftColor", state.draftColor.name)
                     putString("draft", state.draft)
                     putLongArray("pinIds", state.selectedNoteIds.toLongArray())
                     putInt("page", state.notePage)
@@ -136,6 +140,7 @@ internal class FixedReaderUi(
                     chrome = bundle.getBoolean("chrome")
                     sheet = bundle.getString("sheet")?.let(FixedSheet::valueOf)
                     picking = bundle.getBoolean("picking")
+                    draftColor = bundle.getString("draftColor")?.let(HighlightColor::valueOf) ?: HighlightColor.PURPLE
                     draft = bundle.getString("draft").orEmpty()
                     selectedNoteIds = bundle.getLongArray("pinIds")?.toList().orEmpty()
                     notePage = bundle.getInt("page")

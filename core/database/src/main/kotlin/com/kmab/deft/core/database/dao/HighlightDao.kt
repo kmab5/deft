@@ -5,7 +5,9 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import com.kmab.deft.core.database.entity.HighlightEntity
+import com.kmab.deft.core.model.HighlightColor
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 private const val NOTES_QUERY = """
     SELECT n.id, n.bookId, n.locator, n.totalProgression, n.text, n.note, n.color, n.underline, n.label,
@@ -54,6 +56,14 @@ interface HighlightDao {
 
     @Update suspend fun update(highlight: HighlightEntity)
 
+    @Query("UPDATE highlights SET color = :color, updatedAt = MAX(updatedAt, :at) WHERE id = :id AND bookId = :bookId")
+    suspend fun recolor(
+        bookId: Long,
+        id: Long,
+        color: HighlightColor,
+        at: Instant,
+    )
+
     @Query("DELETE FROM highlights WHERE id = :id")
     suspend fun remove(id: Long)
 
@@ -65,7 +75,7 @@ interface HighlightDao {
             :type IS NULL OR
             (:type = 'BOOKMARK' AND n.color IS NULL) OR
             (:type = 'NOTE' AND n.note IS NOT NULL) OR
-            (:type = 'HIGHLIGHT' AND n.color <> 'NONE')
+            (:type = 'HIGHLIGHT' AND n.color <> 'NONE' AND b.format NOT IN ('PDF', 'DJVU', 'CBZ'))
         )
         ORDER BY n.updatedAt DESC, n.color IS NULL, n.id DESC
         """,

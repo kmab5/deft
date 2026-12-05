@@ -276,6 +276,9 @@
           "type": "integer",
           "minimum": 1
         },
+        "pinColor": {
+          "enum": ["PURPLE", "GREEN", "AMBER", "GRAY"]
+        },
         "point": {
           "type": "object",
           "additionalProperties": false,

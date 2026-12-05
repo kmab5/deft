@@ -175,6 +175,7 @@ private fun NotesEntryEditor(
             remove,
             busy,
             pageNote = entry.bookFormat.layout == LayoutKind.FIXED,
+            pinned = entry.hasPin,
         )
     }
 }

@@ -141,7 +141,7 @@ class ExportRepository internal constructor(
         database.openHelper.readableDatabase
             .query(
                 """
-                SELECT h.bookId, h.note, h.text, h.locator, b.format
+                SELECT h.bookId, h.note, h.text, h.locator, b.format, h.color
                 FROM highlights h JOIN books b ON b.id = h.bookId
                 ORDER BY h.bookId, h.totalProgression, h.id
                 """.trimIndent(),
@@ -166,6 +166,7 @@ class ExportRepository internal constructor(
                             chapter,
                             page,
                             locations?.pagePoint()?.takeIf { fixedNote },
+                            row.getString(5).takeUnless { it == "NONE" },
                         ),
                     )
                 }

@@ -38,9 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.DeftSheet
 import com.kmab.deft.core.designsystem.DeftSwitch
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
-import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.feature.notes.HighlightColorChoices
 import com.kmab.deft.format.fixed.OutlineEntry
 import com.kmab.deft.format.fixed.PageSource
@@ -63,12 +63,18 @@ private fun FixedSheetHeader(
 @Composable
 internal fun FixedPinnedNotesSheet(
     notes: List<FixedReaderEntry>,
+    recolor: (Long, HighlightColor) -> Unit,
     close: () -> Unit,
 ) {
     DeftSheet(close) {
         FixedSheetHeader(notes.firstOrNull()?.let { "Notes · file page ${it.page + 1}" } ?: "Notes", close)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(notes, key = { requireNotNull(it.noteId) }) { note -> Text(note.title) }
+            items(notes, key = { requireNotNull(it.noteId) }) { note ->
+                Column {
+                    Text(note.title)
+                    HighlightColorChoices(note.color, { recolor(requireNotNull(note.noteId), it) }, pin = true)
+                }
+            }
         }
     }
 }
@@ -90,12 +96,6 @@ internal fun SwitchRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FixedViewSheet(
-    prefs: FixedPreferences,
-    format: BookFormat,
-    change: (FixedPreferences, Boolean) -> Unit,
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 private fun FixedModeRow(
     prefs: FixedPreferences,
     change: (FixedPreferences, Boolean) -> Unit,
@@ -115,6 +115,12 @@ private fun FixedModeRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FixedViewSheet(
+    prefs: FixedPreferences,
+    format: BookFormat,
+    change: (FixedPreferences, Boolean) -> Unit,
     source: PageSource,
     jump: (Int) -> Unit,
     zoomPercent: Int,
@@ -276,6 +282,8 @@ internal fun FixedNoteSheet(
     choose: () -> Unit,
     save: () -> Unit,
     close: () -> Unit,
+    color: HighlightColor = HighlightColor.PURPLE,
+    changeColor: (HighlightColor) -> Unit = {},
 ) {
     DeftSheet(close) {
         FixedSheetHeader("Page note", close)
@@ -288,6 +296,7 @@ internal fun FixedNoteSheet(
                 FilterChip(!pinned, whole, { Text("Whole page") })
                 FilterChip(pinned, choose, { Text(if (pinned) "Change spot" else "Choose a spot") })
             }
+            if (pinned) HighlightColorChoices(color, changeColor, pin = true)
             OutlinedTextField(text, edit, Modifier.fillMaxWidth(), label = { Text("Note") }, minLines = 2, maxLines = 5)
         }
         FilledTonalButton(

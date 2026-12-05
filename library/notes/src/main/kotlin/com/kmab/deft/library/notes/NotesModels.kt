@@ -2,6 +2,9 @@ package com.kmab.deft.library.notes
 
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.HighlightColor
+import com.kmab.deft.core.model.LayoutKind
+import org.json.JSONException
+import org.json.JSONObject
 import java.time.Instant
 
 data class HighlightDraft(
@@ -42,4 +45,15 @@ data class NoteEntry(
     val updatedAt: Instant,
     val type: NoteType,
     val underline: Boolean = false,
-)
+) {
+    val hasPin: Boolean get() {
+        if (bookFormat.layout != LayoutKind.FIXED || type != NoteType.NOTE) return false
+        val locations =
+            try {
+                JSONObject(locator).optJSONObject("locations")
+            } catch (_: JSONException) {
+                null
+            }
+        return locations != null && locations.has("x") && locations.has("y")
+    }
+}
