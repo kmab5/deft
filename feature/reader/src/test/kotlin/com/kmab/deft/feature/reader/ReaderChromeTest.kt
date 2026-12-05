@@ -55,6 +55,25 @@ class ReaderChromeTest {
 
     @After fun restoreFontScale() = RuntimeEnvironment.setFontScale(1f)
 
+    @Test fun fixedToolbarTapsAloneUpdateTheWindowInBothDirections() {
+        val updates = mutableListOf<Boolean>()
+        lateinit var toolbarChanged: (Boolean) -> Unit
+        compose.setContent {
+            toolbarChanged = rememberFixedReaderChrome(fullScreen = true, dark = false) { chrome, _, _ ->
+                updates += chrome
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(true, updates.last())
+            toolbarChanged(false)
+        }
+        compose.runOnIdle {
+            assertEquals(false, updates.last())
+            toolbarChanged(true)
+        }
+        compose.runOnIdle { assertEquals(true, updates.last()) }
+    }
+
     @Test fun nativeSurfacesStayDistinctAndReadableInEveryReaderTheme() {
         val theme = mutableStateOf(ReaderThemes.builtIn.first())
         var scheme: ColorScheme? = null

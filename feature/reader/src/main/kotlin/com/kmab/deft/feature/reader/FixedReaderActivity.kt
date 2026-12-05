@@ -92,14 +92,14 @@ internal class FixedReaderActivity : ComponentActivity() {
     @Composable
     private fun Content(global: ReaderPreferences) {
         val opened by document.state.collectAsStateWithLifecycle()
-        val state by model.state.collectAsStateWithLifecycle()
-        val tracking by model.trackingState.collectAsStateWithLifecycle()
-        var chrome by remember { mutableStateOf(true) }
+        val state = model.state.collectAsStateWithLifecycle().value
+        val tracking = model.trackingState.collectAsStateWithLifecycle().value
         val dark = LocalDeftColors.current.bg.luminance() < DARK_BACKGROUND_THRESHOLD
+        val onChromeChanged = rememberFixedReaderChrome(global.fullScreen, dark, readerWindow::showChrome)
         val notices = rememberDeftNoticeState()
         LaunchedEffect(model) { model.notices.collect { notices.show(it) } }
         LaunchedEffect(state.completed) { if (state.completed) finish() }
-        SideEffect { applyWindow(global, state, tracking, chrome, dark) }
+        SideEffect { applyWindow(global, state, tracking) }
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 when (val active = opened) {
@@ -113,7 +113,7 @@ internal class FixedReaderActivity : ComponentActivity() {
                             confirmButton = { TextButton(onClick = { document.open(null) }) { Text("Retry") } },
                             dismissButton = { TextButton(onClick = ::finish) { Text("Back") } },
                         )
-                    is FixedOpen.Open -> OpenBook(active, state, tracking, global) { chrome = it }
+                    is FixedOpen.Open -> OpenBook(active, state, tracking, global, onChromeChanged)
                 }
                 DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
@@ -203,8 +203,6 @@ internal class FixedReaderActivity : ComponentActivity() {
         global: ReaderPreferences,
         state: FixedReaderState,
         tracking: ReaderTrackingState,
-        chrome: Boolean,
-        dark: Boolean,
     ) {
         volumeEnabled = global.volumeKeys && state.ready && state.openingChoice == null && !tracking.finishPrompt
         readerWindow.apply(
@@ -214,7 +212,6 @@ internal class FixedReaderActivity : ComponentActivity() {
             ),
         )
         applyReaderOrientation(global.orientation)
-        readerWindow.showChrome(chrome, global.fullScreen, dark)
     }
 
     override fun onKeyDown(
@@ -261,6 +258,18 @@ internal class FixedReaderActivity : ComponentActivity() {
         unregisterReceiver(screenOff)
         super.onDestroy()
     }
+}
+
+@Composable
+internal fun rememberFixedReaderChrome(
+    fullScreen: Boolean,
+    dark: Boolean,
+    showChrome: (Boolean, Boolean, Boolean) -> Unit,
+): (Boolean) -> Unit {
+    // Read visibility during composition so a toolbar tap alone schedules the window update.
+    val (visible, setVisible) = remember { mutableStateOf(true) }
+    SideEffect { showChrome(visible, fullScreen, dark) }
+    return setVisible
 }
 
 private fun FixedReaderState.entries(): List<FixedReaderEntry> =
