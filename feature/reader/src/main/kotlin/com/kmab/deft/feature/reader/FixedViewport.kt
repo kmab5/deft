@@ -94,19 +94,6 @@ internal class FixedViewport(
         move((focusX - width / 2f) * (ratio - 1f), (focusY - height / 2f) * (ratio - 1f))
     }
 
-    fun advanceAutomatically(distance: Float): Boolean {
-        if (prefs.continuous) {
-            val extent = extent(position.page)
-            val bottom = dims(position.page).crop.relativeY(position.centerY)
-            if (position.page == count - 1 && bottom >= limits(extent.height, height).endInclusive) return false
-            move(0f, distance)
-        } else {
-            if (position.page == count - 1) return false
-            set(target(position.page + 1))
-        }
-        return true
-    }
-
     fun target(page: Int) =
         FixedPosition(
             page = page.coerceIn(0, count - 1),
@@ -140,6 +127,19 @@ internal class FixedViewport(
         val left = width / 2f - fraction * e.width
         return RectF(left, top, left + e.width, top + e.height)
     }
+}
+
+internal fun FixedViewport.advanceAutomatically(distance: Float): Boolean {
+    if (prefs.continuous) {
+        val extent = extent(position.page)
+        val bottom = dims(position.page).crop.relativeY(position.centerY)
+        if (position.page == count - 1 && bottom >= limits(extent.height, height).endInclusive) return false
+        move(0f, distance)
+    } else {
+        if (position.page == count - 1) return false
+        set(target(position.page + 1))
+    }
+    return true
 }
 
 private fun limits(

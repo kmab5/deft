@@ -8,6 +8,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +39,23 @@ internal fun FixedPlaybackEffects(
     ui: FixedReaderUi,
     settings: FixedPlaybackSettings,
 ) {
+    ObservePlaybackLifecycle(ui)
+    LaunchedEffect(settings.allowed, ui.failed, settings.tracking.finishPrompt) {
+        if (!settings.allowed || ui.failed || settings.tracking.finishPrompt) ui.playbackSeconds = null
+    }
+    val canvas = ui.view
+    val seconds = ui.playbackSeconds
+    val reading = playbackAvailable(ui, settings) && !ui.chrome && !ui.touching
+    LaunchedEffect(canvas, reading, seconds, ui.prefs.continuous) {
+        if (reading && seconds != null && canvas != null) {
+            canvas.playAtInterval(seconds)
+            ui.playbackSeconds = null
+        }
+    }
+}
+
+@Composable
+private fun ObservePlaybackLifecycle(ui: FixedReaderUi) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, ui) {
         val observer =
@@ -50,20 +68,19 @@ internal fun FixedPlaybackEffects(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(settings.allowed, ui.failed, settings.tracking.finishPrompt) {
-        if (!settings.allowed || ui.failed || settings.tracking.finishPrompt) ui.playbackSeconds = null
-    }
-    val canvas = ui.view
-    val seconds = ui.playbackSeconds
-    val reading =
-        settings.allowed && !settings.tracking.finishPrompt && ui.ready &&
-            !ui.overlayOpen && !ui.chrome && !ui.touching && LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(canvas, reading, seconds, ui.prefs.continuous) {
-        if (canvas != null && seconds != null && reading && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            canvas.playAtInterval(seconds)
-            ui.playbackSeconds = null
-        }
-    }
+}
+
+@Composable
+private fun playbackAvailable(
+    ui: FixedReaderUi,
+    settings: FixedPlaybackSettings,
+): Boolean {
+    val active = settings.allowed && !settings.tracking.finishPrompt && ui.ready
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val foreground = resumed && LocalWindowInfo.current.isWindowFocused
+    return active && foreground && !ui.overlayOpen
 }
 
 private suspend fun FixedPageCanvas.playAtInterval(seconds: Int) {
@@ -89,9 +106,7 @@ internal fun FixedPlaybackControl(
     ui: FixedReaderUi,
     settings: FixedPlaybackSettings,
 ) {
-    val available =
-        settings.allowed && !settings.tracking.finishPrompt && ui.ready &&
-            !ui.overlayOpen && LocalWindowInfo.current.isWindowFocused
+    val available = playbackAvailable(ui, settings)
     ReaderPlaybackButton(available, ui.chrome, ui.prefs.continuous, ui.playbackSeconds != null) {
         if (ui.playbackSeconds != null) ui.playbackSeconds = null else ui.choosingSpeed = true
     }
