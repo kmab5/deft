@@ -143,16 +143,26 @@ private class ChapterPassages(
 
     @Suppress("ReturnCount") // Unsupported DOM endpoints fall back to matching quoted text.
     private fun offset(point: JSONObject?): Int? {
-        if (point?.has("childOffset") == true) return null
         val selector = point?.optString("cssSelector")?.takeIf(String::isNotBlank) ?: return null
         // Jsoup excludes the document root from :nth-child queries. In browser-generated paths
         // the first index always identifies document.documentElement.
         val path = selector.replaceFirst(Regex("^\\*:nth-child\\(1\\)"), "html")
-        val element = runCatching { document.selectFirst(path) }.getOrNull()
-        val node = element?.textNodes()?.getOrNull(point.optInt("textNodeIndex"))
+        val element = runCatching { document.selectFirst(path) }.getOrNull() ?: return null
+        if (point.has("childOffset")) return elementOffset(element, point.optInt("childOffset", -1))
+        val node = element.textNodes().getOrNull(point.optInt("textNodeIndex"))
         val index = nodes.indexOf(node)
         val offset = point.optInt("charOffset", -1)
         return if (index >= 0 && offset in 0..nodes[index].wholeText.length) offsets[index] + offset else null
+    }
+
+    private fun elementOffset(element: Element, childOffset: Int): Int? {
+        if (childOffset !in 0..element.childNodeSize()) return null
+        val first = element.nodeStream().filter { it is TextNode && it.wholeText.isNotEmpty() }.findFirst().orElse(null)
+        val index = nodes.indexOf(first)
+        val preceding = element.childNodes().take(childOffset).sumOf { child ->
+            child.nodeStream().filter { it is TextNode }.mapToInt { (it as TextNode).wholeText.length }.sum()
+        }
+        return offsets.getOrNull(index)?.plus(preceding)
     }
 
     fun locator(

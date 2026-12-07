@@ -55,7 +55,10 @@ class OfflineEpubEngineTest {
                 val anchor = requireNotNull(recovered[moved])
                 assertTrue(anchor.href.toString().endsWith("two.xhtml"))
                 // Even with matching quotes elsewhere, the verified stored DOM range wins.
-                val exact = anchor.copy(text = quote)
+                val json = anchor.copy(text = quote).toJSON()
+                val range = json.getJSONObject("locations").getJSONObject("domRange")
+                range.getJSONObject("start").put("childOffset", 0)
+                val exact = requireNotNull(org.readium.r2.shared.publication.Locator.fromJSON(json))
                 assertEquals(anchor.href, pub.recoverPassages(listOf(exact))[exact]?.href)
             }
         }
