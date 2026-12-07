@@ -1,0 +1,124 @@
+package com.kmab.deft.format.convert
+
+import com.kmab.deft.core.model.MetadataException
+import com.kmab.deft.core.model.TxtOptions
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.xml.parsers.DocumentBuilderFactory
+
+class ConversionTest {
+    @TempDir lateinit var dir: File
+
+    private fun ZipFile.read(path: String) = getInputStream(getEntry(path)).bufferedReader().use { it.readText() }
+
+    @Test
+    fun txtEncodingChaptersAndDeterministicPublication() {
+        val source = "Chapter I\r\nCafé & <river>\r\nChapter one began quietly.\r\n\r\nCHAPTER TWO\r\nFinish."
+        for (encoding in listOf("UTF-8", "UTF-16", "windows-1252")) {
+            val data = source.toByteArray(charset(encoding))
+            val file = File(dir, "book.epub")
+            val name = "Ada Lane - River.txt"
+            val metadata = TxtConverter.extract(data.inputStream(), name)
+            assertEquals(listOf("Ada Lane"), metadata.authors)
+            TxtConverter.convert(data.inputStream(), name, file)
+            val first = file.readBytes()
+            TxtConverter.convert(data.inputStream(), name, file)
+            assertArrayEquals(first, file.readBytes())
+            ZipFile(file).use { zip ->
+                assertEquals("mimetype", zip.entries().nextElement().name)
+                assertEquals(ZipEntry.STORED, zip.getEntry("mimetype").method)
+                assertEquals("application/epub+zip", zip.read("mimetype"))
+                val pages = zip.publicationPages()
+                assertEquals(2, pages.size)
+                assertTrue(pages.first().contains("Café &amp; &lt;river&gt;"))
+                assertTrue(zip.read("EPUB/nav.xhtml").contains("CHAPTER TWO"))
+                assertTrue(zip.read("EPUB/package.opf").contains("Ada Lane"))
+            }
+        }
+    }
+
+    @Test
+    fun correctedTextPreviewMatchesSavedChaptersAndRetainsBlankLines() {
+        val data = "Chapter 1\nПривет\nмир\n\nДальше".toByteArray(charset("windows-1251"))
+        val options = TxtOptions("windows-1251", true)
+        assertEquals("Chapter 1\nПривет мир\n\nДальше", TxtConverter.preview(data.inputStream(), options))
+        assertEquals(
+            "Chapter 1\nПривет\nмир\n\nДальше",
+            TxtConverter.preview(data.inputStream(), options.copy(joinWrappedLines = false)),
+        )
+        val file = File(dir, "joined.epub")
+        TxtConverter.convert(data.inputStream(), "book.txt", file, options)
+        ZipFile(file).use { assertTrue(it.publicationPages().single().contains("<p>Привет мир</p><p>Дальше</p>")) }
+        val json = options.toJson("""{"existing":true}""")
+        assertTrue(json.contains("existing"))
+        assertEquals(options, TxtOptions.fromJson(json))
+        assertEquals(TxtOptions(), TxtOptions.fromJson(null))
+        assertTrue(options.variant != options.copy(joinWrappedLines = false).variant)
+    }
+
+    private fun ZipFile.publicationPages(): List<String> {
+        val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        entries()
+            .asSequence()
+            .filter {
+                it.name.endsWith(".xhtml") || it.name.endsWith(".opf") ||
+                    it.name.endsWith(".xml")
+            }.forEach { getInputStream(it).use(xml::parse) }
+        return entries()
+            .asSequence()
+            .filter {
+                it.name.endsWith(".xhtml") && !it.name.endsWith("/nav.xhtml")
+            }.map { read(it.name) }
+            .toList()
+    }
+
+    @Test
+    fun plainAndZippedFictionBooksKeepImagesNotesAndMetadata() {
+        val source = javaClass.getResourceAsStream("/journey.fb2")!!.use { it.readBytes() }
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use {
+            it.putNextEntry(ZipEntry("book/journey.fb2"))
+            it.write(source)
+        }
+        for (data in listOf(source, bytes.toByteArray())) {
+            val md = Fb2Converter.extract(data.inputStream(), "journey.fb2")
+            assertEquals("River & Sea", md.title)
+            assertEquals(listOf("Ada Lane"), md.authors)
+            assertEquals("Journeys", md.seriesName)
+            assertEquals(2.0, md.seriesIndex)
+            assertNotNull(md.coverImage)
+            val file = File(dir, "journey.epub")
+            Fb2Converter.convert(data.inputStream(), "journey.fb2", file)
+            ZipFile(file).use { zip ->
+                val pages = zip.publicationPages()
+                assertEquals(2, pages.size)
+                assertTrue(pages[0].contains("<em>the map</em>"))
+                assertTrue(pages[0].contains("Across the river."))
+                assertTrue(pages[0].contains("Wind from <em>the sea</em>"))
+                assertTrue(zip.read("EPUB/nav.xhtml").contains("Crossing"))
+                val link = Regex("""href="([^"]+\.xhtml)#([^"]+)"""").find(pages[0])!!
+                assertTrue(zip.read("EPUB/" + link.groupValues[1]).contains("""id="${link.groupValues[2]}""""))
+                assertTrue(zip.read("EPUB/package.opf").contains("cover-image"))
+                val src = Regex("""src="([^"]+)"""").find(pages[0])!!.groupValues[1]
+                assertArrayEquals(md.coverImage, zip.getInputStream(zip.getEntry("EPUB/$src")).readBytes())
+            }
+        }
+    }
+
+    @Test
+    fun malformedAndDoctypeBooksFailOnScan() {
+        for (text in listOf("<html/>", "<!DOCTYPE FictionBook><FictionBook/>")) {
+            assertThrows(MetadataException::class.java) { Fb2Converter.extract(text.byteInputStream(), "book.fb2") }
+        }
+    }
+}
