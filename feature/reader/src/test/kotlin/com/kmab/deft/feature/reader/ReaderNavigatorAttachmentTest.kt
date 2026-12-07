@@ -37,6 +37,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -68,7 +69,12 @@ class ReaderNavigatorAttachmentTest {
     @Test fun textBookOpensInTheSameNavigatorWithItsOriginalIdentity() = openReader(false, false, BookFormat.TXT)
 
     @Test fun reconvertedTextResumesByTotalProgressEvenWhenTheOldHrefStillExists() =
-        openReader(false, false, BookFormat.TXT, changedVersion = true)
+        openReader(false, false, BookFormat.TXT, STALE_LOCATION)
+
+    @Test fun unresolvedImportedHighlightRetainsItsNegativeIdAfterReconversion() {
+        val request = JSONObject(STALE_LOCATION).put("deftSourceHighlight", -42L).toString()
+        openReader(false, false, BookFormat.TXT, request)
+    }
 
     @Test fun zippedFictionBookOpensInTheSameNavigator() = openReader(false, false, BookFormat.FB2)
 
@@ -76,11 +82,21 @@ class ReaderNavigatorAttachmentTest {
         listOf(BookFormat.MOBI, BookFormat.AZW, BookFormat.AZW3).forEach { openReader(false, false, it) }
     }
 
+    private fun assertStaleLocation(
+        session: ReaderSession,
+        request: String,
+    ) {
+        val expected = JSONObject(request).optLong("deftSourceHighlight").takeUnless { it == 0L }
+        assertEquals(expected, session.initialReattachment)
+        val finalChapter = session.opened.publication.readingOrder.last().href.toString()
+        assertEquals(finalChapter, session.initialLocator?.href.toString())
+    }
+
     private fun openReader(
         withBookmark: Boolean,
         fromBookmark: Boolean,
         format: BookFormat = BookFormat.EPUB,
-        changedVersion: Boolean = false,
+        staleRequest: String? = null,
     ) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -95,7 +111,7 @@ class ReaderNavigatorAttachmentTest {
             controller.get().viewModelStore.put("reader", model)
             when {
                 fromBookmark -> launcher.openAt(book, BOOKMARK)
-                changedVersion -> launcher.openAt(book, STALE_LOCATION)
+                staleRequest != null -> launcher.openAt(book, staleRequest)
                 else -> launcher.open(book)
             }
             val deadline = System.nanoTime() + OPEN_TIMEOUT_NANOS
@@ -111,14 +127,7 @@ class ReaderNavigatorAttachmentTest {
             val session = requireNotNull(model.state.value.session)
             assertEquals(book, session.bookId)
             if (format.needsConversion) assertNotNull(session.converterVersion)
-            if (changedVersion) {
-                val finalChapter =
-                    session.opened.publication.readingOrder
-                        .last()
-                        .href
-                        .toString()
-                assertEquals(finalChapter, session.initialLocator?.href.toString())
-            }
+            if (staleRequest != null) assertStaleLocation(session, staleRequest)
             if (fromBookmark) assertEquals("EPUB/two.xhtml", session.initialLocator?.href.toString())
             val host = FrameLayout(controller.get()).apply { id = View.generateViewId() }
             controller.get().setContentView(host)

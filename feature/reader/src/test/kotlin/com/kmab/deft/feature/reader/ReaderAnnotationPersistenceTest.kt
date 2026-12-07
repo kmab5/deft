@@ -5,9 +5,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookEntity
+import com.kmab.deft.core.database.entity.HighlightEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.HighlightColor
-import com.kmab.deft.library.notes.HighlightDraft
 import com.kmab.deft.library.notes.NotesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,17 +96,29 @@ class ReaderAnnotationPersistenceTest {
                 val repository = NotesRepository(db)
                 val action = PassageReattachment(this, repository) {}
                 val replacement = requireNotNull(parseLocator(NEW_SELECTION))
-                for (index in 1..2) {
+                for ((index, noteId) in listOf(1 to 1L, 2 to -42L)) {
                     val old =
                         """{"href":"old-$index.xhtml","type":"application/xhtml+xml",""" +
                             """"locations":{"deftPassageNeedsLocating":true}}"""
-                    val draft = HighlightDraft(id, old, "Original $index", note = "Memo $index")
-                    val noteId = requireNotNull(repository.saveHighlight(draft))
+                    db.highlightDao().insert(
+                        HighlightEntity(
+                            id = noteId,
+                            bookId = id,
+                            locator = old,
+                            text = "Original $index",
+                            color = HighlightColor.AMBER,
+                            note = "Memo $index",
+                            totalProgression = 0.0,
+                            createdAt = Instant.EPOCH,
+                            updatedAt = Instant.EPOCH,
+                        ),
+                    )
                     val note = requireNotNull(db.highlightDao().findById(noteId))
                     action.restoreRequest(
                         com.kmab.deft.library.notes
                             .requestPassageLocation(note.locator, noteId),
                     )
+                    assertEquals(noteId, action.id.value)
                     assertTrue(action.select(replacement))
                     action.save(note, replacement)
                     withTimeout(5_000) {
