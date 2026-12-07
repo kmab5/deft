@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookEntity
+import com.kmab.deft.core.database.entity.CategoryEntity
+import com.kmab.deft.core.database.entity.CategoryMemberEntity
 import com.kmab.deft.core.database.entity.ReadThroughEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ReadThroughOutcome
@@ -53,6 +55,59 @@ class ReadingImportIntegrationTest {
             repo.apply(preview, mapOf(0 to ImportDecision(id, useIncoming = true)))
             assertEquals(3.5, db.bookDao().getById(id)?.ratingOverride)
             assertEquals(2, db.trackingDao().getReadThroughs(id).size)
+        }
+
+    @Test fun repeatedLocalCategoryNamesSkipOnlyThatMembershipAndAreReported() =
+        runBlocking {
+            val id = add("a")
+            val dao = db.organizationDao()
+            val shelves = List(2) { dao.insertCategory(CategoryEntity(name = "my-shelf", createdAt = Instant.EPOCH)) }
+            val file = fixture("hardcover.csv")
+            repeat(2) {
+                val preview = repo.preview(file)
+                val result = repo.apply(preview, preview.defaults)
+                assertEquals(1, result.imported)
+                assertEquals("category · my-shelf", result.skipped.single().label)
+                assertEquals(
+                    "Several local categories share this name, so 1 book could not be added.",
+                    result.skipped.single().reason,
+                )
+            }
+            assertEquals(3.5, db.bookDao().getById(id)?.ratingOverride)
+            assertEquals(1, db.trackingDao().getReadThroughs(id).size)
+            assertEquals(
+                shelves,
+                dao
+                    .categories()
+                    .filter { it.name == "my-shelf" }
+                    .map { it.id }
+                    .sorted(),
+            )
+            assertTrue(dao.members().isEmpty())
+            dao.putMembers(listOf(CategoryMemberEntity(shelves.last(), id, 1.0, false, Instant.EPOCH)))
+            val preview = repo.preview(file)
+            assertTrue(repo.apply(preview, preview.defaults).skipped.isEmpty())
+            assertEquals(1, dao.members().size)
+        }
+
+    @Test fun unreadableRowsAreCountedInTheResultWhileTheOtherRowsApply() =
+        runBlocking {
+            val id = add("a")
+            val csv =
+                "Title,Author,Exclusive Shelf,My Rating,ISBN13\r\n" +
+                    "\"Catalog, title\",A. Grey,read,4,9780807008096\r\n" +
+                    "Other,B,mystery-shelf,3,"
+            val preview = repo.preview(ReadingImportFile.parse(csv.byteInputStream()))
+            assertEquals(1, preview.rows.size)
+            val result = repo.apply(preview, preview.defaults)
+            assertEquals(1, result.imported)
+            val unread = ImportIssue("row 3", "Other", "Unknown reading status: mystery-shelf.")
+            assertEquals(listOf(unread), result.skipped)
+            assertEquals(
+                "Imported reading data for 1 book. Skipped 1 item that could not be read or applied.",
+                result.summary,
+            )
+            assertEquals(4.0, db.bookDao().getById(id)?.ratingOverride)
         }
 
     @Test fun ambiguousEditionAndTitleSuggestionsWaitForExplicitChoiceAndMissingBooksAreSkipped() =

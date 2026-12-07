@@ -69,9 +69,13 @@ class ReaderActivity : FragmentActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         enableEdgeToEdge()
+        val restored = savedInstanceState?.getString(LOCATION)
+        val launched = intent.getStringExtra(ReaderLauncher.LOCATOR)
         model.open(
             intent.getLongExtra(ReaderLauncher.BOOK_ID, -1L),
-            savedInstanceState?.getString(LOCATION) ?: intent.getStringExtra(ReaderLauncher.LOCATOR),
+            restored ?: launched,
+            // A Notes launch peeks at its target. Restoration keeps a peek the reader has not read on from.
+            peek = if (restored != null) savedInstanceState?.getBoolean(PEEK) == true else launched != null,
         )
         setContent { ReaderScreen(model, this) }
     }
@@ -113,6 +117,7 @@ class ReaderActivity : FragmentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         model.state.value.locator
             ?.let { outState.putString(LOCATION, it.toJSON().toString()) }
+        outState.putBoolean(PEEK, model.peeking)
         super.onSaveInstanceState(outState)
     }
 
@@ -158,6 +163,7 @@ class ReaderActivity : FragmentActivity() {
 
     private companion object {
         const val LOCATION = "reader-location"
+        const val PEEK = "reader-peek"
     }
 }
 

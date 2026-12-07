@@ -26,7 +26,7 @@ internal class ReadingImportRepository
         suspend fun apply(
             preview: ImportPreview,
             choices: Map<Int, ImportDecision>,
-        ): Int =
+        ): ImportResult =
             db.withTransaction {
                 require(choices.isNotEmpty()) { "Choose at least one book." }
                 require(
@@ -38,6 +38,7 @@ internal class ReadingImportRepository
                 val now = Instant.now()
                 val history = ImportedHistory(db, now)
                 val categories = ImportCategories(db, now)
+                val unrestored = mutableListOf<ImportIssue>()
                 for ((index, choice) in choices) {
                     currentCoroutineContext().ensureActive()
                     val source = preview.rows[index].source
@@ -57,10 +58,21 @@ internal class ReadingImportRepository
                     history.merge(target, source, choice.useIncoming)
                     mergeAssessment(target, source, choice.useIncoming)
                     categories.add(target.id, source.categories)
-                    importAnnotations(db, target, source, choice.useIncoming, now)
+                    val clashes = importAnnotations(db, target, source, choice.useIncoming, now)
+                    if (clashes > 0) unrestored += annotationIssue(source, clashes)
                 }
-                choices.size
+                // Unreadable rows never reach the choices. A skipped category or annotation leaves its book imported.
+                ImportResult(choices.size, preview.file.skipped + categories.issues() + unrestored)
             }
+
+        private fun annotationIssue(
+            source: ImportBook,
+            clashes: Int,
+        ) = ImportIssue(
+            "annotations",
+            source.title,
+            "${counted(clashes, "annotation")} could not be restored because the identifier is already in use.",
+        )
 
         private suspend fun mergeAssessment(
             target: ImportTarget,
@@ -213,35 +225,77 @@ private class ImportCategories(
     private val byName = mutableMapOf<String, List<CategoryEntity>>()
     private var loaded = false
     private val memberships = mutableMapOf<Long, MutableMap<Long, CategoryMemberEntity>>()
+    private val ambiguous = linkedMapOf<String, Int>()
 
     suspend fun add(
         id: Long,
         names: Map<String, Double?>,
     ) {
         if (names.isEmpty()) return
-        val dao = db.organizationDao()
         if (!loaded) {
-            byName.putAll(dao.categories().groupBy { it.name.lowercase() })
+            byName.putAll(db.organizationDao().categories().groupBy { it.name.lowercase() })
             loaded = true
         }
         for ((name, position) in names) {
-            val key = name.lowercase()
-            val categories = byName[key].orEmpty()
-            require(categories.size <= 1) { "More than one local category is named $name. Rename one first." }
-            val category =
-                categories.singleOrNull() ?: CategoryEntity(name = name, createdAt = now).let {
-                    it.copy(id = dao.insertCategory(it)).also { created -> byName[key] = listOf(created) }
-                }
-            val members =
-                memberships.getOrPut(
-                    category.id,
-                ) { dao.members(category.id).associateBy { it.bookId }.toMutableMap() }
-            if (id !in members) {
-                val order = position ?: ((members.values.maxOfOrNull { it.position } ?: 0.0) + 1)
-                val member = CategoryMemberEntity(category.id, id, order, false, now)
-                dao.putMembers(listOf(member))
-                members[id] = member
-            }
+            val category = categoryFor(name, id)
+            if (category != null) join(category.id, id, position)
         }
+    }
+
+    /** Local categories whose shared name left some books out, reported once per name. */
+    fun issues(): List<ImportIssue> =
+        ambiguous.map { (name, books) ->
+            val left = counted(books, "book")
+            ImportIssue("category", name, "Several local categories share this name, so $left could not be added.")
+        }
+
+    /**
+     * Category names may repeat. A repeated name is usable when the book already belongs to one of them or
+     * exactly one is spelled like the incoming name. Otherwise the membership is skipped and reported.
+     */
+    private suspend fun categoryFor(
+        name: String,
+        book: Long,
+    ): CategoryEntity? {
+        val key = name.lowercase()
+        val named = byName[key].orEmpty()
+        val match = named.singleOrNull() ?: named.singleOrNull { it.name == name }
+        return when {
+            named.isEmpty() -> create(name).also { byName[key] = listOf(it) }
+            named.any { book in members(it.id) } -> null
+            match == null -> {
+                val shared = named.first().name
+                ambiguous[shared] = (ambiguous[shared] ?: 0) + 1
+                null
+            }
+            else -> match
+        }
+    }
+
+    private suspend fun create(name: String): CategoryEntity {
+        val category = CategoryEntity(name = name, createdAt = now)
+        return category.copy(id = db.organizationDao().insertCategory(category))
+    }
+
+    private suspend fun members(category: Long): MutableMap<Long, CategoryMemberEntity> =
+        memberships.getOrPut(category) {
+            db
+                .organizationDao()
+                .members(category)
+                .associateBy { it.bookId }
+                .toMutableMap()
+        }
+
+    private suspend fun join(
+        category: Long,
+        book: Long,
+        position: Double?,
+    ) {
+        val members = members(category)
+        if (book in members) return
+        val order = position ?: ((members.values.maxOfOrNull { it.position } ?: 0.0) + 1)
+        val member = CategoryMemberEntity(category, book, order, false, now)
+        db.organizationDao().putMembers(listOf(member))
+        members[book] = member
     }
 }

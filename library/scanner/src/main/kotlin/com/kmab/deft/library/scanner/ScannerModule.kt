@@ -48,6 +48,13 @@ object ScannerModule {
     ): ConversionCache = ConversionCache(java.io.File(context.noBackupFilesDir, "converted-books"))
 
     @Provides @Singleton
+    fun derivedFiles(
+        @ApplicationContext context: Context,
+        db: AppDatabase,
+        cache: ConversionCache,
+    ): DerivedBookFiles = PrivateDerivedBookFiles(db, java.io.File(context.filesDir, "covers"), cache)
+
+    @Provides @Singleton
     fun extractors(
         @ApplicationContext context: Context,
     ): MetadataExtractorRegistry =

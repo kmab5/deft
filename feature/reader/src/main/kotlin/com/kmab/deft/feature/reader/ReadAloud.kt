@@ -21,6 +21,7 @@ internal class ReadAloud(
     private val scope: CoroutineScope,
     private val publication: Publication,
     private val notice: (String) -> Unit,
+    private val listening: (Boolean) -> Unit = {},
 ) {
     var playing by mutableStateOf(false)
         private set
@@ -29,6 +30,7 @@ internal class ReadAloud(
     private var iterator: Content.Iterator? = null
     private var pending: Iterator<String> = emptyList<String>().iterator()
     private var current: String? = null
+    private var audible = false
 
     fun play(
         from: Locator?,
@@ -42,6 +44,7 @@ internal class ReadAloud(
                     val speaker = AndroidSpeech(context, ::pause)
                     speech = speaker
                     speaker.start(publication.metadata.languages.firstOrNull())
+                    markAudible(true)
                     val text =
                         iterator ?: publication.content(from)?.iterator()
                             ?: throw IOException("This book has no readable text.")
@@ -78,8 +81,16 @@ internal class ReadAloud(
         return pending.next()
     }
 
+    /** Tracking counts listening only while the voice holds the speech engine and audio focus. */
+    private fun markAudible(value: Boolean) {
+        if (audible == value) return
+        audible = value
+        listening(value)
+    }
+
     fun pause() {
         playing = false
+        markAudible(false)
         job?.cancel()
         job = null
         speech?.close()

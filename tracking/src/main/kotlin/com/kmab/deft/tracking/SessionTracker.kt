@@ -21,7 +21,9 @@ enum class ReadingActivity { PAGE, SCROLL, SELECTION, ZOOM_PAN, RESUME }
  * event, not the time its database write completes. Returned rows are cumulative, idempotent writes.
  * Checkpoints confirm only time through the last reading interaction when idle detection is enabled.
  * A clean exit confirms the short trailing dwell; an idle timeout retrospectively removes it.
+ * Listening to read-aloud is reading: it holds the session open and confirms its time without counting pages.
  */
+@Suppress("TooManyFunctions") // One serial policy owns every lifecycle, input and listening transition.
 class SessionTracker(
     private val clock: TrackingClock,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -53,6 +55,7 @@ class SessionTracker(
 
     private var context: Context? = null
     private var current: OpenSession? = null
+    private var listening = false
     val active: Boolean get() = current != null
     val idle: Boolean get() = context != null && current == null
     val activeSeconds: Long
@@ -60,12 +63,12 @@ class SessionTracker(
     val qualifiesActiveSession: Boolean
         get() =
             current?.let {
-                activeSeconds >= it.row.minimumSessionSeconds && !it.isIdle(clock.elapsedMillis(), context?.idleMillis)
+                activeSeconds >= it.row.minimumSessionSeconds && !isIdle(it)
             } == true
     val keepAwake: Boolean
         get() =
             context?.idleMillis != null || current?.let {
-                clock.elapsedMillis() - it.lastInteraction < OFF_AWAKE_MILLIS
+                listening || clock.elapsedMillis() - it.lastInteraction < OFF_AWAKE_MILLIS
             } == true
 
     @Suppress("LongParameterList") // The visibility event supplies the book, position and tracking preferences.
@@ -123,6 +126,19 @@ class SessionTracker(
         return ended + checkpoint()
     }
 
+    /**
+     * Audible read-aloud keeps the open session alive for as long as it is speaking. Its time counts as
+     * reading, but it turns no pages and adds no manual distance. Idle detection restarts when speech stops.
+     */
+    fun listening(speaking: Boolean): List<ReadingSession> {
+        if (speaking == listening) return emptyList()
+        val ended = if (speaking) expire() else emptyList()
+        listening = speaking
+        if (speaking && context != null && current == null) start()
+        current?.lastInteraction = clock.elapsedMillis()
+        return ended
+    }
+
     fun tick(): List<ReadingSession> = expire().ifEmpty { checkpoint() }
 
     fun hide(): List<ReadingSession> {
@@ -163,17 +179,20 @@ class SessionTracker(
 
     private fun expire(): List<ReadingSession> {
         val session = current
-        if (session == null || !session.isIdle(clock.elapsedMillis(), context?.idleMillis)) return emptyList()
+        if (session == null || !isIdle(session)) return emptyList()
         current = null
         return listOf(snapshot(session, session.lastInteraction, finalized = true))
     }
+
+    private fun isIdle(session: OpenSession): Boolean =
+        !listening && session.isIdle(clock.elapsedMillis(), context?.idleMillis)
 
     private fun checkpoint(): List<ReadingSession> {
         val session = current
         val now = clock.elapsedMillis()
         if (session == null || now - session.checkpoint < CHECKPOINT_MILLIS) return emptyList()
         session.checkpoint = now
-        val confirmed = if (context?.idleMillis == null) now else session.lastInteraction
+        val confirmed = if (context?.idleMillis == null || listening) now else session.lastInteraction
         session.confirmedThrough = maxOf(session.confirmedThrough, confirmed)
         return listOf(snapshot(session, confirmed, finalized = false))
     }

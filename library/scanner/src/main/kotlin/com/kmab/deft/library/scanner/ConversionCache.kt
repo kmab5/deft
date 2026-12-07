@@ -38,6 +38,7 @@ class PreparedBook internal constructor(
 }
 
 /** Only this process owns this private directory. Publish complete files by same-directory rename. */
+@Suppress("TooManyFunctions") // One monitor guards every way a prepared file is published, leased or removed.
 class ConversionCache internal constructor(
     private val directory: File,
 ) {
@@ -126,6 +127,19 @@ class ConversionCache internal constructor(
                 initialize()
                 clearGeneration++
                 directory.preparedFiles().forEach {
+                    if (it in leases || !it.delete()) markCleared(it)
+                }
+            }
+        }
+
+    /** Drops every prepared edition of one book; an edition a reader still holds goes when its lease closes. */
+    internal suspend fun forget(hash: ContentHash) =
+        withContext(Dispatchers.IO) {
+            synchronized(monitor) {
+                initialize()
+                // A conversion still being written for this book must not be published as a keeper.
+                if (hash.hex in requests.preparing.value) clearGeneration++
+                directory.preparedFiles().filter { it.name.startsWith("${hash.hex}-") }.forEach {
                     if (it in leases || !it.delete()) markCleared(it)
                 }
             }

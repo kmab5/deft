@@ -53,6 +53,7 @@ internal data class ReaderSession(
     val converterVersion: Int? = null,
     val initialReattachment: Long? = null,
     val openingScroll: Boolean? = null,
+    val peekReturn: Locator? = null,
 ) {
     val chapters by lazy { ChapterLabels(opened.publication.tableOfContents, opened.publication.readingOrder) }
     val chapterTicks by lazy {
@@ -128,6 +129,9 @@ internal class ReaderViewModel
         private var started = false
         private var pendingSession: ReaderSession? = null
 
+        /** Whether a Notes launch is still a peek, including one waiting behind the reading choice. */
+        val peeking: Boolean get() = interaction.peeking || pendingSession?.peekReturn != null
+
         init {
             viewModelScope.launch { writer.failures.collect { notice(it) } }
             viewModelScope.launch { tracking.failures.collect { notice(it) } }
@@ -143,6 +147,7 @@ internal class ReaderViewModel
         fun open(
             bookId: Long,
             restored: String?,
+            peek: Boolean = false,
         ) {
             if (started) return
             started = true
@@ -152,7 +157,7 @@ internal class ReaderViewModel
                     val snapshot = tracking.prepare(bookId)
                     val defaults = settings.preferences.first()
                     val session =
-                        ReaderSessionLoader(context, books, fonts, preparation).load(bookId, restored, defaults) {
+                        ReaderSessionLoader(context, books, fonts, preparation).load(bookId, restored, defaults, peek) {
                             mutableState.update { it.copy(preparing = true) }
                         }
                     bookScroll.value = session.openingScroll
@@ -170,6 +175,7 @@ internal class ReaderViewModel
                             openingChoice = snapshot.state.takeIf { gate },
                         )
                     }
+                    if (!gate) session.peekReturn?.let(interaction::peek)
                     session.initialReattachment?.let(reattachment::begin)
                     annotations.observe(bookId, session)
                     books.recordOpened(bookId)
@@ -185,6 +191,11 @@ internal class ReaderViewModel
         }
 
         fun afterPendingTracking(action: () -> Unit) = tracking.afterPending(action)
+
+        fun listening(
+            bookId: Long,
+            speaking: Boolean,
+        ) = tracking.listening(bookId, speaking)
 
         fun measuredPace(bookId: Long) =
             stats.observe().map { history -> history.book(bookId).pagesPerHour ?: history.overallPagesPerHour }
@@ -217,6 +228,7 @@ internal class ReaderViewModel
                         if (reset) {
                             pending.copy(
                                 initialLocator = pending.opened.publication.locateProgression(0.0),
+                                peekReturn = null,
                             )
                         } else {
                             pending
@@ -229,6 +241,7 @@ internal class ReaderViewModel
                             openingChoice = null,
                         )
                     }
+                    session.peekReturn?.let(interaction::peek)
                 } finally {
                     mutableState.update { it.copy(choosing = false) }
                 }

@@ -72,17 +72,23 @@ internal fun decodeCandidates(json: String): List<Edition> {
 internal data class SearchResult(
     val editions: List<Edition>,
     val complete: Boolean,
-) {
-    fun automatic(local: Lookup): Edition? {
-        val candidate = editions.singleOrNull() ?: return null
-        val authorAgrees = local.author.isNullOrBlank() || candidate.authors.any { key(it) == key(local.author) }
-        val exact = local.isbn != null && local.isbn in candidate.isbns
-        return candidate.takeIf { complete && exact && key(local.title) == key(candidate.title) && authorAgrees }
-    }
+)
 
-    private fun key(value: String): String =
-        Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFKD).filter { it.isLetterOrDigit() }
+/**
+ * The edition to offer first: the only candidate that carries the book's ISBN and agrees on title and author.
+ * It is only a suggestion. An edition match is saved when the reader confirms it.
+ */
+internal fun List<Edition>.suggested(local: Lookup): Edition? {
+    val isbn = local.isbn ?: return null
+    val author = local.author
+    return singleOrNull { edition ->
+        val authorAgrees = author.isNullOrBlank() || edition.authors.any { key(it) == key(author) }
+        isbn in edition.isbns && key(local.title) == key(edition.title) && authorAgrees
+    }
 }
+
+private fun key(value: String): String =
+    Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFKD).filter { it.isLetterOrDigit() }
 
 internal fun parseSearch(body: String): SearchResult {
     val root = JSONObject(body)

@@ -42,6 +42,8 @@ internal data class FixedReaderState(
     val openingChoice: BookState? = null,
     val choosing: Boolean = false,
     val completed: Boolean = false,
+    val returnTo: FixedPosition? = null,
+    val peeking: Boolean = false,
 )
 
 @HiltViewModel
@@ -91,13 +93,21 @@ internal class FixedReaderViewModel
                     .first()
                     .fixedStart(details.format, comicRtl)
                     .also { books.setFixedPreferences(bookId, it) }
-            val initial =
-                sequenceOf(jump, details.currentLocator)
-                    .mapNotNull(FixedLocator::position)
-                    .firstOrNull { it.page < count } ?: prefs.startPosition()
+            val saved = FixedLocator.position(details.currentLocator)?.takeIf { it.page < count }
+            val target = FixedLocator.position(jump)?.takeIf { it.page < count }
+            val initial = target ?: saved ?: prefs.startPosition()
+            // A Notes launch peeks at its page: the saved place stays put and becomes the way back.
+            val returnTo = saved?.takeIf { target != null && target != saved }
             books.recordOpened(book)
             mutable.value =
-                FixedReaderState(true, initial, prefs, openingChoice = snapshot.state.takeIf(::requiresReadingChoice))
+                FixedReaderState(
+                    true,
+                    initial,
+                    prefs,
+                    openingChoice = snapshot.state.takeIf(::requiresReadingChoice),
+                    returnTo = returnTo,
+                    peeking = returnTo != null,
+                )
             viewModelScope.launch {
                 books.observeBookmarks(bookId).collect { rows ->
                     mutable.update { it.copy(bookmarks = rows) }
@@ -111,7 +121,8 @@ internal class FixedReaderViewModel
         }
 
         fun visible(value: Boolean) {
-            if (!value && rendered && state.value.ready) savePosition()
+            val saves = rendered && state.value.ready && !state.value.peeking
+            if (!value && saves) savePosition()
             shown = value
             syncVisibility()
         }
@@ -135,13 +146,14 @@ internal class FixedReaderViewModel
                 syncVisibility()
                 return
             }
-            mutable.update { it.copy(position = position) }
+            mutable.update { it.copy(position = position, peeking = it.peeking && !it.leavesPeek(position, motion)) }
             val reading = FixedLocator.reading(position, pages)
             if (active && wasRendered) trackMove(motion, previous.page != position.page, reading)
             syncVisibility()
-            if (!wasRendered || previous.page != position.page) {
+            val saving = !state.value.peeking
+            if (saving && (!wasRendered || previous.page != position.page)) {
                 savePosition()
-            } else if (position != previous && pendingSave == null) {
+            } else if (saving && position != previous && pendingSave == null) {
                 pendingSave =
                     viewModelScope.launch {
                         delay(VIEW_SAVE_INTERVAL_MS)
@@ -205,6 +217,8 @@ internal class FixedReaderViewModel
                     it.copy(
                         openingChoice = null,
                         position = if (reset) it.prefs.startPosition() else it.position,
+                        returnTo = it.returnTo.takeUnless { reset },
+                        peeking = it.peeking && !reset,
                     )
                 }
                 syncVisibility()
@@ -293,3 +307,14 @@ internal class FixedReaderViewModel
     }
 
 private fun FixedPreferences.startPosition() = FixedPosition(centerX = if (rtl) 1f else 0f, centerY = 0f)
+
+/** Reading on from a peeked note, or going back to the saved page, resumes position saving. */
+private fun FixedReaderState.leavesPeek(
+    next: FixedPosition,
+    motion: FixedMotion,
+): Boolean =
+    when (motion) {
+        FixedMotion.TURN, FixedMotion.AUTO -> next.page != position.page
+        FixedMotion.JUMP -> next.page == returnTo?.page
+        else -> false
+    }

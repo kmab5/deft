@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookEntity
+import com.kmab.deft.core.database.entity.MatchingQueueEntity
 import com.kmab.deft.core.model.BookFormat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -300,7 +301,7 @@ class MatchingRepositoryTest {
             val job = launch { repository.run(ids) }
             started.await()
             job.cancelAndJoin()
-            assertEquals(MATCHED, db.matchingDao().entry(first)?.status)
+            assertEquals(REVIEW, db.matchingDao().entry(first)?.status)
             assertEquals(UNCHECKED, db.matchingDao().entry(second)?.status)
             repository.prepare(ids)
             assertEquals(2, searches)
@@ -310,6 +311,48 @@ class MatchingRepositoryTest {
             search = { SearchResult(emptyList(), true) }
             repository.run(ids)
             assertEquals(NONE, db.matchingDao().entry(second)?.status)
-            assertEquals(candidate.id, db.matchingDao().getMatch(first)?.editionId)
+            assertEquals(REVIEW, db.matchingDao().entry(first)?.status)
+            assertNull(db.matchingDao().getMatch(first))
+        }
+
+    @Test fun bulkLookupLeavesAUniqueExactIsbnHitInReviewUntilTheReaderConfirms() =
+        runBlocking {
+            val exact = book(0)
+            val ids = listOf(exact, book(1))
+            repository.prepare(ids)
+            // A row queued by an earlier version still carries the automatic flag.
+            db.matchingDao().queue(MatchingQueueEntity(exact, UNCHECKED, "[]", true))
+            repository.consent(true)
+            assertNull(repository.run(ids))
+            val row = requireNotNull(db.matchingDao().entry(exact))
+            assertEquals(REVIEW, row.status)
+            assertFalse(row.automatic)
+            assertEquals(listOf(candidate), decodeCandidates(row.candidates))
+            assertEquals(
+                candidate,
+                decodeCandidates(row.candidates).suggested(
+                    repository.books
+                        .first()
+                        .first()
+                        .local,
+                ),
+            )
+            ids.forEach { assertNull(db.matchingDao().getMatch(it)) }
+            repository.confirm(exact, candidate.id)
+            assertEquals(MATCHED, db.matchingDao().entry(exact)?.status)
+            assertEquals(candidate.id, db.matchingDao().getMatch(exact)?.editionId)
+        }
+
+    @Test fun exactIsbnHitIsOfferedFirstAmongSeveralCandidates() =
+        runBlocking {
+            val ids = listOf(book(0), book(1))
+            val other = candidate.copy(id = "OL42M", title = "The Fellowship of the Ring")
+            search = { SearchResult(listOf(other, candidate), true) }
+            repository.prepare(ids)
+            repository.consent(true)
+            repository.run(ids)
+            val stored = ids.map { id -> decodeCandidates(db.matchingDao().entry(id)!!.candidates).map { it.id } }
+            assertEquals(listOf(listOf(candidate.id, other.id), listOf(other.id, candidate.id)), stored)
+            ids.forEach { assertNull(db.matchingDao().getMatch(it)) }
         }
 }

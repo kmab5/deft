@@ -22,13 +22,16 @@ class EditionSearchTest {
         assertEquals("0441172717" to "9780441172719", dune.identifiers("0441172717"))
     }
 
-    @Test fun uniqueExactEditionRequiresAgreementAndACompleteSearch() {
+    @Test fun suggestedEditionIsTheOnlyExactIsbnHitThatAgreesOnTitleAndAuthor() {
         val local = Lookup("The Lord of the Rings", "J. R. R. Tolkien", "9780618640157")
-        assertEquals(edition, SearchResult(listOf(edition), true).automatic(local))
-        assertNull(SearchResult(listOf(edition), false).automatic(local))
-        assertNull(SearchResult(listOf(edition, edition.copy(id = "OL42M")), true).automatic(local))
-        assertNull(SearchResult(listOf(edition), true).automatic(local.copy(title = "The Hobbit")))
-        assertNull(SearchResult(listOf(edition), true).automatic(local.copy(author = "Another Writer")))
-        assertNull(SearchResult(listOf(edition), true).automatic(local.copy(isbn = null)))
+        val other = edition.copy(id = "OL42M", title = "The Fellowship of the Ring")
+        assertEquals(edition, listOf(edition).suggested(local))
+        assertEquals(edition, listOf(other, edition).suggested(local))
+        assertEquals(edition, listOf(edition).suggested(local.copy(author = null)))
+        assertNull(listOf(edition, edition.copy(id = "OL42M")).suggested(local))
+        assertNull(listOf(edition).suggested(local.copy(title = "The Hobbit")))
+        assertNull(listOf(edition).suggested(local.copy(author = "Another Writer")))
+        assertNull(listOf(edition).suggested(local.copy(isbn = null)))
+        assertNull(listOf(edition.copy(isbns = listOf("9780441172719"))).suggested(local))
     }
 }

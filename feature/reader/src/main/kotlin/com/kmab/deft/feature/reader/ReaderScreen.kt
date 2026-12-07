@@ -134,7 +134,7 @@ internal fun ReaderScreen(
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
-    val speech = rememberReadAloud(activity, session, model::notice)
+    val speech = rememberReadAloud(activity, session, model::notice, model::listening)
     val navigator =
         remember(session) {
             session?.let {

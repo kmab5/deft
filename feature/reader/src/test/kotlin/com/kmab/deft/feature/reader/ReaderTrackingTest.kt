@@ -12,10 +12,12 @@ import com.kmab.deft.core.model.ReaderOpenChoice
 import com.kmab.deft.core.model.ReadingPosition
 import com.kmab.deft.tracking.ReadThroughRepository
 import com.kmab.deft.tracking.SessionRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -162,6 +164,47 @@ class ReaderTrackingTest {
             withTimeout(5_000) { tracking.state.first { it.idle } }
             tracking.prepare(book)
             assertEquals(0L, reads.get(other).activeSeconds)
+        }
+
+    @Test fun listeningKeepsTheSessionAlivePastTheTimeoutWithoutTrainingPace() =
+        runBlocking {
+            settings.update { it.copy(reflowableIdleMinutes = 1) }
+            tracking.prepare(book)
+            tracking.accept(ReaderEvent.Visibility(book, position, true))
+            elapsed = 40_000
+            val turned = position.copy(position = 21)
+            tracking.accept(ReaderEvent.PageTurn(book, turned))
+            tracking.listening(book, true)
+            elapsed = 200_000
+            val spoken = position.copy(position = 30)
+            tracking.accept(ReaderEvent.AutoLocation(book, spoken))
+            // Let a real tick observe the elapsed timeout while the voice is still speaking.
+            delay(TICK_WAIT_MILLIS)
+            val settled = CompletableDeferred<Unit>()
+            tracking.afterPending { settled.complete(Unit) }
+            withTimeout(5_000) { settled.await() }
+            assertTrue(tracking.state.value.active)
+            assertFalse(tracking.state.value.idle)
+            tracking.listening(book, false)
+            elapsed = 230_000
+            tracking.accept(ReaderEvent.Visibility(book, spoken, false))
+            tracking.prepare(other)
+            val sessions = reads.get(book).sessions
+            val manual = sessions.single { it.pagesTurned > 0 }
+            assertEquals(40L, manual.activeSeconds)
+            assertEquals(1, manual.pagesTurned)
+            assertEquals(1, manual.manualPositionDelta)
+            val heard = sessions.single { it.pagesTurned == 0 }
+            assertEquals(190L, heard.activeSeconds)
+            assertEquals(0, heard.manualPositionDelta)
+            tracking.accept(ReaderEvent.Visibility(other, position, true))
+            tracking.listening(other, true)
+            elapsed = 400_000
+            tracking.listening(other, false)
+            elapsed = 470_000
+            withTimeout(5_000) { tracking.state.first { it.idle } }
+            tracking.prepare(book)
+            assertEquals(170L, reads.get(other).activeSeconds)
         }
 
     @Test fun explicitSeekDoesNotTrainManualSpeedAcrossSkippedChapters() =
@@ -363,3 +406,5 @@ class ReaderTrackingTest {
             assertEquals(20L, reads.get(book).activeSeconds)
         }
 }
+
+private const val TICK_WAIT_MILLIS = 1_500L

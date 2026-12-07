@@ -55,6 +55,7 @@ internal class OpenLibrary(
     ) :
         this(context, "https://openlibrary.org/search/editions.json".toHttpUrl())
 
+    private val userAgent = deftUserAgent(context.packageManager.getPackageInfo(context.packageName, 0).versionName)
     private val client =
         OkHttpClient
             .Builder()
@@ -129,7 +130,7 @@ internal class OpenLibrary(
                 Request
                     .Builder()
                     .url(url)
-                    .header("User-Agent", "Deft/0.7 (https://github.com/kmab5/deft)")
+                    .header("User-Agent", userAgent)
                     .build()
             suspendCancellableCoroutine { continuation ->
                 val call = client.newCall(request)
@@ -169,6 +170,10 @@ internal class OpenLibrary(
             }
         }
 }
+
+/** Names the installed Deft version to Open Library, so the header follows every release. */
+internal fun deftUserAgent(versionName: String?): String =
+    "Deft/${versionName?.takeIf(String::isNotBlank) ?: "unknown"} (https://github.com/kmab5/deft)"
 
 internal fun httpFailure(code: Int): IOException =
     when (code) {

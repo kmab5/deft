@@ -5,6 +5,7 @@ import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.ReadThroughOutcome
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -25,9 +26,15 @@ internal data class ImportedAttempt(
     val dayPrecision: Boolean = false,
 ) {
     init {
-        require(startedAt == null || endedAt == null || startedAt <= endedAt) { "A read ends before it starts." }
-        require(outcome != ReadThroughOutcome.FINISHED || endedAt != null) { "A finished read needs an end date." }
-        require(outcome != ReadThroughOutcome.IN_PROGRESS || endedAt == null) { "Active reads have no end date." }
+        requireReadable(startedAt == null || endedAt == null || startedAt <= endedAt) {
+            "A read ends before it starts."
+        }
+        requireReadable(outcome != ReadThroughOutcome.FINISHED || endedAt != null) {
+            "A finished read needs an end date."
+        }
+        requireReadable(outcome != ReadThroughOutcome.IN_PROGRESS || endedAt == null) {
+            "Active reads have no end date."
+        }
         startedAt?.toEpochMilli()
         endedAt?.toEpochMilli()
     }
@@ -50,11 +57,13 @@ internal data class ImportBook(
     val format: BookFormat? = null,
 ) {
     init {
-        require(title.isNotBlank()) { "A book is missing its title." }
-        require(categories.keys.all { it.isNotBlank() && it.length <= CATEGORY_LIMIT }) { "Invalid category name." }
+        requireReadable(title.isNotBlank()) { "A book is missing its title." }
+        requireReadable(categories.keys.all { it.isNotBlank() && it.length <= CATEGORY_LIMIT }) {
+            "Invalid category name."
+        }
     }
 
-    private companion object {
+    companion object {
         const val CATEGORY_LIMIT = 240
     }
 }
@@ -63,6 +72,8 @@ internal data class ReadingImportFile(
     val format: String,
     val books: List<ImportBook>,
     val notices: Set<String>,
+    /** Rows or entries that could not be read. The preview lists them and they are never imported. */
+    val skipped: List<ImportIssue> = emptyList(),
 ) {
     companion object {
         private const val MAX_BYTES = 16 * 1024 * 1024
@@ -96,23 +107,20 @@ private const val MAX_POSITION = 1_000_000_000.0
 private fun profile(text: String): ReadingImportFile {
     val json = Json.parseToJsonElement(text).jsonObject
     require(json["schemaVersion"] == JsonPrimitive(1)) { "Unsupported Reading Profile version." }
-    val categories = mutableMapOf<String, MutableMap<String, Double?>>()
-    for (value in json.array("categories")) {
-        val category = value.jsonObject
-        val name = category.string("name") ?: error("Missing category name.")
-        for (entry in category.getValue("members").jsonArray) {
-            val member = entry.jsonObject
-            categories.getOrPut(member.getValue("contentHash").jsonPrimitive.content) { mutableMapOf() }[name] =
-                member["position"]?.takeUnless { it == JsonNull }?.jsonPrimitive?.double?.also {
-                    require(it.isFinite() && kotlin.math.abs(it) <= MAX_POSITION) { "Invalid category position." }
-                }
+    val entries = requireNotNull(json["books"] as? JsonArray) { "This Reading Profile has no book list." }
+    require(entries.size <= ReadingImportFile.MAX_BOOKS) { "Import up to 25,000 books at a time." }
+    val skipped = mutableListOf<ImportIssue>()
+    val categories = profileCategories(json.array("categories"), skipped)
+    val books =
+        entries.mapIndexedNotNull { index, entry ->
+            readEntry({ skipped += ImportIssue("book ${index + 1}", entry.text("title"), it) }) {
+                profileBook(entry as? JsonObject ?: unreadable("This entry is not a book."), categories)
+            }
         }
-    }
-    val books = json.getValue("books").jsonArray.map { profileBook(it.jsonObject, categories) }
     val notes =
         buildSet {
             if (books.isNotEmpty()) add("Session totals, reading positions and reader settings stay local.")
-            if (json.getValue("books").jsonArray.any { it.jsonObject.array("annotations").isNotEmpty() }) {
+            if (entries.any { !((it as? JsonObject)?.get("annotations") as? JsonArray).isNullOrEmpty() }) {
                 add(
                     "Only anchored notes and highlights from the identical file can be restored.",
                 )
@@ -123,58 +131,105 @@ private fun profile(text: String): ReadingImportFile {
                 )
             }
         }
-    return ReadingImportFile("Reading Profile", books, notes)
+    return ReadingImportFile("Reading Profile", books, notes, skipped)
+}
+
+/** Maps each book hash to its category names and positions. A malformed category or member is skipped alone. */
+private fun profileCategories(
+    values: JsonArray,
+    skipped: MutableList<ImportIssue>,
+): Map<String, Map<String, Double?>> {
+    val categories = mutableMapOf<String, MutableMap<String, Double?>>()
+    values.forEachIndexed { index, value ->
+        val name = value.text("name")
+        val skip: (String) -> Unit = { skipped += ImportIssue("category ${index + 1}", name, it) }
+        for (entry in readEntry(skip) { categoryMembers(value) }.orEmpty()) {
+            val member = readEntry(skip) { categoryMember(entry) }
+            if (member != null) categories.getOrPut(member.first) { mutableMapOf() }[name.orEmpty()] = member.second
+        }
+    }
+    return categories
+}
+
+private fun categoryMembers(category: JsonElement): JsonArray {
+    val name = category.text("name")
+    requireReadable(!name.isNullOrBlank() && name.length <= ImportBook.CATEGORY_LIMIT) {
+        "Missing or invalid category name."
+    }
+    return (category as? JsonObject)?.get("members") as? JsonArray ?: unreadable("This category has no member list.")
+}
+
+private fun categoryMember(member: JsonElement): Pair<String, Double?> {
+    val hash = member.text("contentHash") ?: unreadable("A category member has no book hash.")
+    val position =
+        readPart("Invalid category position.") {
+            (member as? JsonObject)
+                ?.get("position")
+                ?.takeUnless { it == JsonNull }
+                ?.jsonPrimitive
+                ?.double
+        }
+    requireReadable(position == null || (position.isFinite() && kotlin.math.abs(position) <= MAX_POSITION)) {
+        "Invalid category position."
+    }
+    return hash to position
 }
 
 private fun profileBook(
     json: JsonObject,
     categories: Map<String, Map<String, Double?>>,
 ): ImportBook {
-    val hash = requireNotNull(json.string("contentHash")).lowercase()
-    require(hash.matches(Regex("[a-f0-9]{64}"))) { "Invalid book content hash." }
-    val edition = json["editionMatch"]?.jsonObject
+    val hash = json.string("contentHash")?.lowercase().orEmpty()
+    requireReadable(hash.matches(Regex("[a-f0-9]{64}"))) { "Invalid book content hash." }
+    val edition = readPart("Invalid edition match.") { json["editionMatch"]?.jsonObject }
     val attempts =
-        json.getValue("readThroughs").jsonArray.map { row ->
-            val value = row.jsonObject
-            ImportedAttempt(
-                Instant.parse(value.getValue("startedAt").jsonPrimitive.content),
-                value.string("endedAt")?.let(Instant::parse),
-                ReadThroughOutcome.valueOf(value.getValue("outcome").jsonPrimitive.content),
-                value.rating("rating"),
-            )
+        readPart("Invalid read-through.") {
+            json.getValue("readThroughs").jsonArray.map { row ->
+                val value = row.jsonObject
+                ImportedAttempt(
+                    Instant.parse(value.getValue("startedAt").jsonPrimitive.content),
+                    value.string("endedAt")?.let(Instant::parse),
+                    ReadThroughOutcome.valueOf(value.getValue("outcome").jsonPrimitive.content),
+                    value.rating("rating"),
+                )
+            }
         }
-    val override = json.rating("ratingOverride")
+    val override = readPart("Invalid rating.") { json.rating("ratingOverride") }
     return ImportBook(
-        title = requireNotNull(json.string("title")),
+        title = json.string("title") ?: unreadable("A book is missing its title."),
         authors =
-            json.getValue("authors").jsonArray.map {
-                require(it.jsonPrimitive.isString)
-                it.jsonPrimitive.content
+            readPart("Invalid author list.") {
+                json.getValue("authors").jsonArray.map {
+                    require(it.jsonPrimitive.isString)
+                    it.jsonPrimitive.content
+                }
             },
         hash = hash,
-        format = BookFormat.valueOf(requireNotNull(json.string("format"))),
+        format = readPart("Unknown book format.") { BookFormat.valueOf(requireNotNull(json.string("format"))) },
         edition = edition?.takeIf { it.string("provider") == "openlibrary" }?.string("editionId"),
         isbns = listOfNotNull(edition?.string("isbn10"), edition?.string("isbn13")).toSet(),
-        rating = override ?: json.rating("rating"),
-        favorite = json["favorite"]?.jsonPrimitive?.boolean,
+        rating = override ?: readPart("Invalid rating.") { json.rating("rating") },
+        favorite = readPart("Invalid favorite value.") { json["favorite"]?.jsonPrimitive?.boolean },
         review = json.string("review"),
         attempts = attempts,
         categories = categories[hash].orEmpty(),
-        state = json.string("state")?.let(BookState::valueOf),
+        state = readPart("Unknown reading state.") { json.string("state")?.let(BookState::valueOf) },
         explicitRating = override != null || attempts.none { it.rating != null },
         annotations =
-            json
-                .array(
-                    "annotations",
-                ).mapNotNull { AnnotationAnchors.parse(org.json.JSONObject(it.toString())) },
+            readPart("Invalid annotation.") {
+                json.array("annotations").mapNotNull { AnnotationAnchors.parse(org.json.JSONObject(it.toString())) }
+            },
     )
 }
+
+private fun JsonElement.text(key: String): String? =
+    ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private fun JsonObject.array(key: String): JsonArray = get(key)?.jsonArray ?: JsonArray(emptyList())
 
 private fun JsonObject.string(key: String): String? =
     get(key)?.takeUnless { it == JsonNull }?.jsonPrimitive?.let {
-        require(it.isString) { "Invalid $key in profile." }
+        requireReadable(it.isString) { "Invalid $key in profile." }
         it.content
     }
 
