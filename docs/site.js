@@ -81,7 +81,7 @@ const onScreen = element => visible.get(element) !== false;
 
 const visit = {
   idleAfter: 10000, lastInput: performance.now(), lastTick: performance.now(),
-  asleep: false, speaking: false, active: 0, idle: 0, sessions: 1,
+  asleep: false, speaking: false, stopped: false, active: 0, idle: 0, sessions: 1,
   segments: [{ idle: false, ms: 0 }], wakeListeners: [],
   input() {
     this.lastInput = performance.now();
@@ -96,7 +96,7 @@ const visit = {
     const now = performance.now();
     const dt = now - this.lastTick;
     this.lastTick = now;
-    if (document.hidden || dt > 2000) { this.lastInput = now; return; }
+    if (document.hidden || dt > 2000 || this.stopped) { this.lastInput = now; return; }
     if (this.speaking) this.lastInput = now;
     const quiet = now - this.lastInput;
     if (!this.asleep && this.idleAfter && quiet >= this.idleAfter) {
@@ -120,6 +120,21 @@ root.dataset.asleep = "false";
 for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"]) {
   addEventListener(type, () => visit.input(), { passive: true, capture: true });
 }
+
+function setStopped(on) {
+  visit.stopped = on;
+  visit.lastInput = performance.now();
+  root.dataset.stopped = String(on);
+  const label = on ? "Start the clock" : "Stop the clock";
+  for (const id of ["session-pause", "clock-pause"]) {
+    $(id).setAttribute("aria-pressed", String(on));
+    $(id).title = label;
+  }
+  $("session-pause").setAttribute("aria-label", label);
+  $("clock-pause").lastElementChild.textContent = on ? "start the clock" : "stop the clock";
+}
+$("session-pause").addEventListener("click", () => setStopped(!visit.stopped));
+$("clock-pause").addEventListener("click", () => setStopped(!visit.stopped));
 
 /* ---------- Lamp: light that follows the pointer ---------- */
 
@@ -162,7 +177,7 @@ setInterval(() => {
 
 const books = [
   {
-    title: "The Night Garden", author: "A Deft sample", cover: "garden", chapter: "Through the gate",
+    title: "The Night Garden", author: "A Deft sample", cover: "garden.webp", chapter: "Through the gate",
     pages: [
       ["At dusk the little iron gate began to tick. Mara had always thought it was the latch cooling in the evening air. Tonight, with her ear against the metal, she could hear footsteps on the other side.", "She pushed it open. Every flower in the garden had turned toward the moon."],
       ["The path ended at a bench she had never seen before. On the seat lay a pair of gardening gloves, warm inside, and a packet of seeds. Someone had drawn a tiny constellation on the envelope.", "Above her, between the apple branches, there was a patch of sky with precisely that shape missing."],
@@ -170,14 +185,14 @@ const books = [
     ]
   },
   {
-    title: "Moby-Dick", author: "Herman Melville", tint: "#263a44", chapter: "Loomings",
+    title: "Moby-Dick", author: "Herman Melville", cover: "covers/moby-dick.svg", chapter: "Loomings",
     pages: [
       ["Call me Ishmael. Some years ago—never mind how long precisely—having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world.", "It is a way I have of driving off the spleen and regulating the circulation."],
       ["Whenever I find myself growing grim about the mouth; whenever it is a damp, drizzly November in my soul; whenever I find myself involuntarily pausing before coffin warehouses, and bringing up the rear of every funeral I meet; then, I account it high time to get to sea as soon as I can."]
     ]
   },
   {
-    title: "A Tidal Atlas", author: "A Deft sample", cover: "tide", chapter: "The chartmaker",
+    title: "A Tidal Atlas", author: "A Deft sample", cover: "tide.webp", chapter: "The chartmaker",
     pages: [
       ["Each morning the chartmaker walked the length of the quay with a stick of blue chalk. Where the tide touched the stone, she drew a line. The harbour slowly filled with a handwriting nobody else could read.", "On Tuesday the water stopped one step short of yesterday’s mark."],
       ["By noon a sandbar had appeared beyond the ferry posts. A child went out in yellow boots and came back carrying a teacup. It had a painted handle and a chip along the rim.", "The chartmaker recognised it. She had dropped it from her father’s boat forty years ago."],
@@ -185,14 +200,14 @@ const books = [
     ]
   },
   {
-    title: "Pride and Prejudice", author: "Jane Austen", tint: "#4a2f3f", chapter: "Chapter 1",
+    title: "Pride and Prejudice", author: "Jane Austen", cover: "covers/pride-and-prejudice.svg", chapter: "Chapter 1",
     pages: [
       ["It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.", "However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."],
       ["“My dear Mr. Bennet,” said his lady to him one day, “have you heard that Netherfield Park is let at last?”", "Mr. Bennet replied that he had not.", "“But it is,” returned she; “for Mrs. Long has just been here, and she told me all about it.”", "Mr. Bennet made no answer."]
     ]
   },
   {
-    title: "After Hours", author: "A Deft sample", cover: "hours", chapter: "The last tram",
+    title: "After Hours", author: "A Deft sample", cover: "hours.webp", chapter: "The last tram",
     pages: [
       ["From his window above the bakery, Leo counted the lit windows across the square. The seamstress was awake. So was the old man with the telescope. Beyond them the last tram waited on its tracks.", "Its destination board simply read Home."],
       ["He pulled on his shoes and hurried down. The driver nodded as if someone had reserved the front seat for him. The tram moved so quietly that the pigeons stayed asleep on the wires.", "At each crossing another kitchen light came on."],
@@ -209,22 +224,13 @@ const step = Math.PI * 2 / books.length;
 const shelf = { angle: 0, velocity: .26, target: null, dragging: false, moved: 0, front: 0, tiltX: 0, tiltY: 0, hold: 0 };
 const jackets = books.map((book, index) => {
   const jacket = document.createElement("button");
-  jacket.className = "book" + (book.cover ? "" : " generated");
+  jacket.className = "book";
   jacket.type = "button";
-  if (book.cover) {
-    const image = new Image();
-    image.src = "assets/" + book.cover + ".webp";
-    image.alt = "";
-    image.draggable = false;
-    jacket.append(image);
-  } else {
-    jacket.style.setProperty("--tint", book.tint);
-    const title = document.createElement("strong");
-    title.textContent = book.title;
-    const author = document.createElement("span");
-    author.textContent = book.author;
-    jacket.append(title, author);
-  }
+  const image = new Image();
+  image.src = "assets/" + book.cover;
+  image.alt = "";
+  image.draggable = false;
+  jacket.append(image);
   jacket.setAttribute("aria-label", book.title + " by " + book.author);
   jacket.addEventListener("click", () => {
     if (shelf.moved > 6) return;
@@ -835,16 +841,16 @@ $("cal-reset").addEventListener("click", buildCalendar);
 /* ---------- The library: a shelf that reads on ---------- */
 
 const libraryStart = [
-  ["A Wizard of Earthsea", "Ursula K. Le Guin", "reading", 28, "#30233d"],
-  ["Kindred", "Octavia E. Butler", "finished", 100, "#243a34"],
-  ["Piranesi", "Susanna Clarke", "reading", 71, "#27393a"],
-  ["The Fifth Season", "N. K. Jemisin", "paused", 44, "#2c3140"],
-  ["The Left Hand of Darkness", "Ursula K. Le Guin", "unread", 0, "#33313b"],
-  ["The Well of Ascension", "Brandon Sanderson", "unread", 0, "#263629"],
-  ["Middlemarch", "George Eliot", "reading", 9, "#403025"],
-  ["The Dispossessed", "Ursula K. Le Guin", "finished", 100, "#3a2a2a"],
-  ["Frankenstein", "Mary Shelley", "unread", 0, "#2a2f3a"],
-  ["Emma", "Jane Austen", "finished", 100, "#3d2f3f"]
+  ["A Wizard of Earthsea", "Ursula K. Le Guin", "reading", 28, "earthsea"],
+  ["Kindred", "Octavia E. Butler", "finished", 100, "kindred"],
+  ["Piranesi", "Susanna Clarke", "reading", 71, "piranesi"],
+  ["The Fifth Season", "N. K. Jemisin", "paused", 44, "fifth-season"],
+  ["The Left Hand of Darkness", "Ursula K. Le Guin", "unread", 0, "left-hand"],
+  ["The Well of Ascension", "Brandon Sanderson", "unread", 0, "well-of-ascension"],
+  ["Middlemarch", "George Eliot", "reading", 9, "middlemarch"],
+  ["The Dispossessed", "Ursula K. Le Guin", "finished", 100, "dispossessed"],
+  ["Frankenstein", "Mary Shelley", "unread", 0, "frankenstein"],
+  ["Emma", "Jane Austen", "finished", 100, "emma"]
 ];
 const STATE_NAMES = { reading: "reading", finished: "finished", paused: "paused", unread: "not read" };
 const libGrid = watch($("lib-grid"));
@@ -857,14 +863,12 @@ function drawCard(book) {
   book.bar.style.width = book.progress + "%";
 }
 function buildLibrary() {
-  library = libraryStart.map(([title, author, state, progress, tint]) => {
+  library = libraryStart.map(([title, author, state, progress, cover]) => {
     const card = document.createElement("li");
     card.className = "lib-card";
-    const jacket = document.createElement("div");
-    jacket.className = "lib-cover"; jacket.style.setProperty("--tint", tint);
-    const name = document.createElement("span"); name.textContent = title;
-    const by = document.createElement("small"); by.textContent = author;
-    jacket.append(name, by);
+    const jacket = new Image();
+    jacket.className = "lib-cover"; jacket.src = "assets/covers/" + cover + ".svg";
+    jacket.alt = title + " by " + author; jacket.loading = "lazy"; jacket.width = 340; jacket.height = 480;
     const row = document.createElement("div"); row.className = "lib-state";
     const label = document.createElement("span");
     const percent = document.createElement("span"); percent.className = "mono";
@@ -984,15 +988,34 @@ function drawRail() {
   seen.add(now);
   currentChapter = now;
   $("rail-name").textContent = tocLinks[now].textContent;
+  $("bar-name").textContent = tocLinks[now].textContent;
+  $("bar-pct").textContent = Math.round(fraction * 100) + "%";
+  $("bar-progress").style.setProperty("--p", fraction.toFixed(4));
+  placeRail();
   ticks.forEach((tick, i) => { tick.classList.toggle("seen", seen.has(i)); tick.classList.toggle("now", i === now); });
   tocLinks.forEach((link, i) => {
     link.classList.toggle("seen", seen.has(i));
     if (i === now) link.setAttribute("aria-current", "true"); else link.removeAttribute("aria-current");
   });
 }
+/* The rail stays away at the top, tucks itself in on the way down and returns on the way up.
+   The two arrow buttons pin it shown or hidden. */
+const rail = document.querySelector(".rail");
+let railPinned = null; let railHeading = "up";
+function placeRail() {
+  const busy = scrubbing || rail.contains(document.activeElement) || rail.matches(":hover");
+  let state = "open";
+  if (scrollY < 24) state = "top";
+  else if (railPinned) state = railPinned;
+  else if (railHeading === "down" && !(busy && root.dataset.rail === "open")) state = "min";
+  if (root.dataset.rail === state) return;
+  root.dataset.rail = state;
+  if (!toc.hidden) closeToc();
+}
 let railQueued = false; let lastScroll = scrollY;
 addEventListener("scroll", () => {
   const moved = scrollY - lastScroll; lastScroll = scrollY;
+  if (Math.abs(moved) > 2) railHeading = moved > 0 ? "down" : "up";
   if (!shelf.dragging && shelf.target === null) shelf.velocity = clamp(shelf.velocity + moved * .012, -3, 3);
   if (railQueued) return;
   railQueued = true;
@@ -1001,21 +1024,32 @@ addEventListener("scroll", () => {
 range.addEventListener("input", () => { scrubbing = true; scrollTo({ top: Number(range.value) / 1000 * scrollMax(), behavior: "auto" }); });
 range.addEventListener("change", () => { scrubbing = false; });
 const toc = $("rail-toc");
-function closeToc() { toc.hidden = true; $("rail-chapter").setAttribute("aria-expanded", "false"); }
-$("rail-chapter").addEventListener("click", () => {
-  toc.hidden = !toc.hidden;
-  $("rail-chapter").setAttribute("aria-expanded", String(!toc.hidden));
-  if (!toc.hidden) tocLinks[currentChapter].focus();
-});
+let tocOpener = $("rail-chapter");
+function closeToc() {
+  toc.hidden = true;
+  $("rail-chapter").setAttribute("aria-expanded", "false");
+  $("bar-chapter").setAttribute("aria-expanded", "false");
+}
+for (const opener of [$("rail-chapter"), $("bar-chapter")]) {
+  opener.addEventListener("click", () => {
+    if (!toc.hidden) { closeToc(); return; }
+    toc.hidden = false;
+    tocOpener = opener;
+    opener.setAttribute("aria-expanded", "true");
+    tocLinks[currentChapter].focus();
+  });
+}
+$("rail-hide").addEventListener("click", () => { railPinned = "min"; placeRail(); $("rail-show").focus(); });
+$("rail-show").addEventListener("click", () => { railPinned = "open"; placeRail(); $("rail-hide").focus(); });
 toc.addEventListener("click", event => { if (event.target.closest("a")) closeToc(); });
 addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
-  if (!toc.hidden) { closeToc(); $("rail-chapter").focus(); }
-  if (!sheet.hidden) { sheet.hidden = true; $("rail-chapter"); $("rd-aa").setAttribute("aria-expanded", "false"); $("rd-aa").focus(); }
+  if (!toc.hidden) { closeToc(); tocOpener.focus(); }
+  if (!sheet.hidden) { sheet.hidden = true; $("rd-aa").setAttribute("aria-expanded", "false"); $("rd-aa").focus(); }
   hideToolbar();
 });
 addEventListener("pointerdown", event => {
-  if (!toc.hidden && !event.target.closest(".rail")) closeToc();
+  if (!toc.hidden && !event.target.closest(".rail, .rail-toc, .bar-contents")) closeToc();
   if (!sheet.hidden && !event.target.closest("#rd-sheet, #rd-aa")) { sheet.hidden = true; $("rd-aa").setAttribute("aria-expanded", "false"); }
 });
 
@@ -1026,15 +1060,15 @@ function drawVisit() {
   visit.tick();
   const reading = clock(visit.active);
   $("session-time").textContent = reading;
-  const state = visit.asleep ? "paused, not counting" : visit.speaking ? "listening" : "reading this page";
+  const state = visit.stopped ? "clock stopped" : visit.asleep ? "paused, not counting" : visit.speaking ? "listening" : "reading this page";
   $("session-state").textContent = state;
   $("clock-big").textContent = reading;
-  $("clock-state").textContent = visit.asleep ? "paused. Move to carry on." : visit.speaking ? "listening" : "reading";
+  $("clock-state").textContent = visit.stopped ? "stopped. Start the clock to carry on." : visit.asleep ? "paused. Move to carry on." : visit.speaking ? "listening" : "reading";
   $("t-active").textContent = reading;
   $("t-idle").textContent = clock(visit.idle);
   $("t-sessions").textContent = String(visit.sessions);
   const quiet = performance.now() - visit.lastInput;
-  const spent = visit.asleep || !visit.idleAfter ? 0 : clamp(quiet / visit.idleAfter, 0, 1);
+  const spent = visit.asleep || visit.stopped || !visit.idleAfter ? 0 : clamp(quiet / visit.idleAfter, 0, 1);
   $("still-ring").style.strokeDashoffset = String(spent * 100);
   drawTimeline();
   $("r-active").textContent = reading;

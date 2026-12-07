@@ -16,17 +16,27 @@
 
   <header class="bar">
     <a class="brand" href="#cover" aria-label="Deft, back to the cover"><img src="assets/mark.svg" width="30" height="30" alt="">deft</a>
-    <a class="session" id="session" href="#clock" title="This page keeps time the way Deft does. See the clock.">
-      <i class="dot" aria-hidden="true"></i>
-      <span class="mono" id="session-time">0:00</span>
-      <span class="session-state" id="session-state">reading this page</span>
-    </a>
+    <div class="bar-middle">
+      <div class="session" id="session">
+        <a class="session-link" href="#clock" title="This page keeps time the way Deft does. See the clock.">
+          <i class="dot" aria-hidden="true"></i>
+          <span class="mono" id="session-time">0:00</span>
+          <span class="session-state" id="session-state">reading this page</span>
+        </a>
+        <button class="session-pause enhanced" id="session-pause" aria-pressed="false" aria-label="Stop the clock" title="Stop the clock"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 6v12M15 6v12"/><path class="play" d="M8 5.5v13l11-6.5Z"/></svg></button>
+      </div>
+      <div class="bar-contents enhanced" id="bar-contents">
+        <button class="bar-chapter" id="bar-chapter" aria-expanded="false" aria-controls="rail-toc" title="Contents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg><span id="bar-name">cover</span><span class="mono" id="bar-pct">0%</span></button>
+        <button class="bar-show" id="rail-show" aria-label="Show the progress bar" title="Show the progress bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      </div>
+    </div>
+    <i class="bar-progress enhanced" id="bar-progress" aria-hidden="true"></i>
     <div class="bar-actions">
       <button class="icon-button enhanced" id="theme" aria-pressed="false" aria-label="Use the Paper theme" title="Switch theme">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sun" d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle class="sun" cx="12" cy="12" r="4"/><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg>
       </button>
       <button class="icon-button enhanced" id="motion" aria-pressed="false" aria-label="Pause motion" title="Pause motion">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 6v12M15 6v12"/><path class="play" d="M8 5.5v13l11-6.5Z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2.5-6 5-6 7.500 0s5 6 7.500 0s3-4 5-4"/><path class="play" d="M4 20 20 4"/></svg>
       </button>
       <a class="get" href="#install">get deft</a>
     </div>
@@ -142,6 +152,7 @@
               </div>
             </div>
             <p class="fine">In the app the pause is 1 to 60 minutes, or off. It is shorter here so you can see it happen.</p>
+            <button class="button small enhanced" id="clock-pause" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 6v12M15 6v12"/><path class="play" d="M8 5.5v13l11-6.5Z"/></svg><span>stop the clock</span></button>
           </div>
           <div class="clock-panel" id="clock-panel">
             <div class="still-meter">
@@ -236,6 +247,24 @@
           <h2 id="install-title">get deft</h2>
           <p class="lead">Deft is a signed APK on GitHub Releases. Install a newer release over your current copy to keep your library.</p>
           <a class="button primary" href="https://github.com/kmab5/deft/releases/latest">download the apk</a>
+          <div class="receipt enhanced" id="receipt" aria-labelledby="receipt-title">
+            <h3 id="receipt-title">your visit</h3>
+            <dl>
+              <div><dt>time read</dt><dd class="mono" id="r-active">0:00</dd></div>
+              <div><dt>idle, not counted</dt><dd class="mono" id="r-idle">0:00</dd></div>
+              <div><dt>chapters opened</dt><dd class="mono" id="r-chapters">1 of 7</dd></div>
+              <div><dt>passages marked</dt><dd class="mono" id="r-marks">0</dd></div>
+              <div class="best"><dt>personal best, longest visit</dt><dd class="mono" id="r-best">0:00</dd></div>
+            </dl>
+            <p class="fine">Kept in this browser only.</p>
+          </div>
+        </div>
+        <div>
+          <ol class="steps">
+            <li><span><b>Download the APK</b> and open it. Android asks once whether your browser may install apps.</span></li>
+            <li><span><b>Choose a folder</b> in Android's picker. Deft only gets read access to the folders you pick.</span></li>
+            <li><span><b>Open a book.</b> The clock starts when the first page appears.</span></li>
+          </ol>
           <div class="apk enhanced">
             <span id="apk-label">which file?</span>
             <div class="segmented" role="radiogroup" aria-labelledby="apk-label" id="apk-choices">
@@ -246,31 +275,11 @@
             </div>
             <p class="apk-advice" id="apk-advice" role="status"><b class="mono">deft-&lt;version&gt;.apk</b> The universal file works on every supported phone.</p>
           </div>
-        </div>
-        <div>
-          <ol class="steps">
-            <li><span><b>Download the APK</b> and open it. Android asks once whether your browser may install apps.</span></li>
-            <li><span><b>Choose a folder</b> in Android's picker. Deft only gets read access to the folders you pick.</span></li>
-            <li><span><b>Open a book.</b> The clock starts when the first page appears.</span></li>
-          </ol>
           <div class="guides">
-            <details><summary>Does it open protected books?</summary><p>No. Deft lists DRM-protected files and labels them, but it cannot open them. You can still rate and organise them.</p></details>
-            <details><summary>What happens if I move or delete a file?</summary><p>The book is marked missing and keeps its history. If the same file reappears anywhere in your folders, Deft reattaches it.</p></details>
-            <details><summary>Can I bring my history from another app?</summary><p>Yes. Import a Goodreads, StoryGraph or Hardcover CSV, or a Deft Reading Profile, and review the matches before anything changes.</p></details>
+            <details open><summary>Does it open protected books?</summary><p>No. Deft lists DRM-protected files and labels them, but it cannot open them. You can still rate and organise them.</p></details>
+            <details open><summary>What happens if I move or delete a file?</summary><p>The book is marked missing and keeps its history. If the same file reappears anywhere in your folders, Deft reattaches it.</p></details>
+            <details open><summary>Can I bring my history from another app?</summary><p>Yes. Import a Goodreads, StoryGraph or Hardcover CSV, or a Deft Reading Profile, and review the matches before anything changes.</p></details>
           </div>
-        </div>
-      </div>
-      <div class="wrap receipt-wrap enhanced">
-        <div class="receipt" id="receipt" aria-labelledby="receipt-title">
-          <h3 id="receipt-title">your visit</h3>
-          <dl>
-            <div><dt>time read</dt><dd class="mono" id="r-active">0:00</dd></div>
-            <div><dt>idle, not counted</dt><dd class="mono" id="r-idle">0:00</dd></div>
-            <div><dt>chapters opened</dt><dd class="mono" id="r-chapters">1 of 7</dd></div>
-            <div><dt>passages marked</dt><dd class="mono" id="r-marks">0</dd></div>
-            <div class="best"><dt>personal best, longest visit</dt><dd class="mono" id="r-best">0:00</dd></div>
-          </dl>
-          <p class="fine">Kept in this browser only.</p>
         </div>
       </div>
     </section>
@@ -293,7 +302,9 @@
       <input type="range" id="rail-range" min="0" max="1000" value="0" aria-label="Scroll position">
     </div>
     <span class="rail-pct mono" id="rail-pct">0%</span>
-    <ol class="rail-toc" id="rail-toc" hidden>
+    <button class="rail-hide" id="rail-hide" aria-label="Hide the progress bar" title="Hide the progress bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  </nav>
+  <ol class="rail-toc enhanced" id="rail-toc" hidden>
       <li><a href="#cover">cover</a></li>
       <li><a href="#reader">the reader</a></li>
       <li><a href="#clock">the clock</a></li>
@@ -301,7 +312,6 @@
       <li><a href="#library">the library</a></li>
       <li><a href="#privacy">what stays on your phone</a></li>
       <li><a href="#install">get deft</a></li>
-    </ol>
-  </nav>
+  </ol>
 </body>
 </html>

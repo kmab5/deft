@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 480" width="340" height="480">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27474a"/><stop offset="1" stop-color="#152c2f"/></linearGradient><clipPath id="f"><rect x="14" y="14" width="312" height="452"/></clipPath></defs>
+<rect width="340" height="480" fill="#152c2f"/><rect x="14" y="14" width="312" height="452" fill="url(#g)"/>
+<g clip-path="url(#f)"><path d="M60 400 V260 a110 110 0 0 1 220 0 V400Z" fill="#d9d2bf"/><path d="M88.6 400 V265.4 a81.4 81.4 0 0 1 162.8 0 V400Z" fill="#9fb0a8"/><path d="M117.2 400 V270.8 a52.8 52.8 0 0 1 105.6 0 V400Z" fill="#5f8483"/>
+  <circle cx="170" cy="318" r="14" fill="#f5e7b0"/>
+  <rect x="46" y="170" width="14" height="230" fill="#efe9da"/><rect x="41" y="160" width="24" height="12" fill="#efe9da"/><rect x="78" y="170" width="14" height="230" fill="#efe9da"/><rect x="73" y="160" width="24" height="12" fill="#efe9da"/><rect x="262" y="170" width="14" height="230" fill="#efe9da"/><rect x="257" y="160" width="24" height="12" fill="#efe9da"/><rect x="294" y="170" width="14" height="230" fill="#efe9da"/><rect x="289" y="160" width="24" height="12" fill="#efe9da"/>
+  <path d="M0 388 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 q10 -6 20 0 t20 0 V480 H0Z" fill="#3c6d70" fill-opacity="0.95"/><path d="M0 410 q13.5 -7 27 0 t27 0 q13.5 -7 27 0 t27 0 q13.5 -7 27 0 t27 0 q13.5 -7 27 0 t27 0 q13.5 -7 27 0 t27 0 q13.5 -7 27 0 t27 0 q13.5 -7 27 0 t27 0 V480 H0Z" fill="#2a5154" fill-opacity="1"/>
+  <path d="M120 360 q8 -10 16 0 M196 350 q8 -10 16 0" stroke="#efe9da" stroke-width="2" fill="none"/></g>
+<rect x="14" y="14" width="312" height="452" fill="none" stroke="#efe9da" stroke-opacity=".55" stroke-width="1.5"/>
+<rect x="20" y="20" width="300" height="440" fill="none" stroke="#efe9da" stroke-opacity=".25"/>
+<text x="170" y="66" font-size="38" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#efe9da" >Piranesi</text>
+<text x="170" y="446" font-size="13" letter-spacing="2.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#efe9da" fill-opacity=".85">SUSANNA CLARKE</text>
+</svg>
