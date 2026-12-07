@@ -28,6 +28,10 @@ Install the signed release over 0.8.4. Keep your existing library. For repeatabl
 - [ ] Restore an M7 or M8 backup to a test install. Confirm its library and history open, then scan a convertible file with default preparation settings.
 - [ ] Export a Reading Profile containing a converted book. Confirm its original format, rating and history are attributed to one book. Check that private passages obey the export choices.
 
-## Author feedback
+## How does it look?
 
-Record the file format, device, action and observed result for any failed step.
+- [ ] On Book details, check the placement, wording and motion of preparation progress and the TXT preview. Does the Read action stay easy to find?
+- [ ] In Storage, can you tell how much space clearing will free and which limit is selected at a glance?
+- [ ] In Notes and the reader, can you recognize a passage that needs locating, select its replacement and tell when the change was saved?
+
+Record the file format, device, action and observed result for any failed step. Screenshots are especially helpful for layout or contrast issues.
