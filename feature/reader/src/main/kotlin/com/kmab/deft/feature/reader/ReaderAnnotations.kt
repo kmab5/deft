@@ -7,6 +7,7 @@ import com.kmab.deft.core.database.entity.HighlightEntity
 import com.kmab.deft.core.model.HighlightColor
 import com.kmab.deft.library.notes.HighlightDraft
 import com.kmab.deft.library.notes.NotesRepository
+import com.kmab.deft.library.notes.passageNeedsLocating
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -35,13 +36,17 @@ internal class ReaderAnnotations(
     val state = mutableState.asStateFlow()
     private var observation: Job? = null
 
-    fun observe(bookId: Long) {
+    fun observe(
+        bookId: Long,
+        session: ReaderSession? = null,
+    ) {
         observation?.cancel()
         observation =
             scope.launch {
                 try {
                     repository.observeHighlights(bookId).collect { values ->
-                        mutableState.update { it.copy(highlights = values) }
+                        val recovered = session?.let { repository.recoverConvertedHighlights(it, values) } ?: values
+                        mutableState.update { it.copy(highlights = recovered) }
                     }
                 } catch (cancel: CancellationException) {
                     throw cancel
@@ -135,6 +140,7 @@ internal fun highlightHex(color: HighlightColor): String? =
 
 internal fun readerDecorations(values: List<HighlightEntity>): List<Decoration> =
     values.mapNotNull { value ->
+        if (passageNeedsLocating(value.locator)) return@mapNotNull null
         val color = highlightHex(value.color) ?: return@mapNotNull null
         val locator = parseLocator(value.locator) ?: return@mapNotNull null
         val tint = Color.parseColor(color)
@@ -145,6 +151,7 @@ internal fun readerDecorations(values: List<HighlightEntity>): List<Decoration> 
 internal fun continuousAnnotations(values: List<HighlightEntity>): JSONArray =
     JSONArray().apply {
         values.forEach { value ->
+            if (passageNeedsLocating(value.locator)) return@forEach
             val color = highlightHex(value.color) ?: return@forEach
             val point = parseLocator(value.locator) ?: return@forEach
             put(

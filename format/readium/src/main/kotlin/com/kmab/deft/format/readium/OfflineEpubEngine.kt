@@ -46,13 +46,13 @@ object OfflineHttpClient : HttpClient {
 
 class OpenedEpub internal constructor(
     val publication: Publication,
-    private val snapshot: File,
+    private val release: () -> Unit,
 ) : AutoCloseable {
     override fun close() {
         try {
             publication.close()
         } finally {
-            ReaderSnapshots.discard(snapshot)
+            release()
         }
     }
 }
@@ -78,6 +78,35 @@ class OfflineEpubEngine(
         }
     }
 
+    /** Ownership of the cache lease transfers here, including on cancellation or open failure. */
+    suspend fun openPrepared(
+        file: File,
+        fonts: List<ReaderFont>,
+        release: () -> Unit,
+    ): OpenedEpub {
+        var publication: Publication? = null
+        var delivered = false
+        try {
+            val opened =
+                withContext(Dispatchers.IO) {
+                    val book = openPublication(file, fontResources(fonts), bundledFontResources(fonts))
+                    publication = book
+                    if (book.isRestricted || book.isProtected) throw ReaderOpenException("This file is DRM-protected.")
+                    OpenedEpub(book, release)
+                }
+            delivered = true
+            return opened
+        } finally {
+            if (!delivered) {
+                try {
+                    publication?.close()
+                } finally {
+                    release()
+                }
+            }
+        }
+    }
+
     private suspend fun openSnapshot(
         uri: Uri,
         expectedHash: String,
@@ -93,7 +122,7 @@ class OfflineEpubEngine(
             if (publication.isRestricted || publication.isProtected) {
                 throw ReaderOpenException("Protected books cannot be opened in Deft.")
             }
-            val opened = OpenedEpub(publication, snapshot)
+            val opened = OpenedEpub(publication) { ReaderSnapshots.discard(snapshot) }
             retained = true
             return opened
         } finally {

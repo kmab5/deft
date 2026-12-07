@@ -5,6 +5,7 @@ plugins {
 }
 
 android {
+    sourceSets.getByName("test").resources.srcDir(rootProject.file("format/mobi/src/test/resources"))
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
@@ -46,4 +47,16 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.59.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.59.0")
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// Exercise the complete Kotlin/JNI → EPUB → Readium path with the same source-built host library.
+tasks.withType<Test>().configureEach {
+    dependsOn(":format:mobi:buildHost")
+    val host =
+        project(":format:mobi")
+            .layout.buildDirectory
+            .dir("host")
+            .get()
+            .asFile
+    systemProperty("java.library.path", listOf(host, host.resolve("Release")).joinToString(File.pathSeparator))
 }

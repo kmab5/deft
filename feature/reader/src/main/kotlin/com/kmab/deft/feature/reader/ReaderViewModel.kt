@@ -21,6 +21,7 @@ import com.kmab.deft.format.readium.OpenedEpub
 import com.kmab.deft.format.readium.ReaderOpenException
 import com.kmab.deft.library.notes.NotesRepository
 import com.kmab.deft.library.scanner.BookRepository
+import com.kmab.deft.library.scanner.ReaderBookPreparation
 import com.kmab.deft.tracking.StatsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -47,12 +48,15 @@ internal data class ReaderSession(
     val fonts: List<ReaderFont>,
     val positions: List<Locator>,
     val initialLocator: Locator?,
+    val converterVersion: Int? = null,
+    val initialReattachment: Long? = null,
 ) {
     val reflowable: Boolean get() = opened.publication.metadata.layout != org.readium.r2.shared.publication.Layout.FIXED
 }
 
 internal data class ReaderState(
     val loading: Boolean = true,
+    val preparing: Boolean = false,
     val error: String? = null,
     val session: ReaderSession? = null,
     val locator: Locator? = null,
@@ -83,6 +87,7 @@ internal class ReaderViewModel
         private val launcher: ReaderLauncher,
         notes: NotesRepository,
         private val stats: StatsRepository,
+        private val preparation: ReaderBookPreparation,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(ReaderState())
         val state = mutableState.asStateFlow()
@@ -104,6 +109,7 @@ internal class ReaderViewModel
         val notices = messages.asSharedFlow()
         val interaction = ReaderInteraction(mutableState, preferences, writer, events)
         val search = ReaderSearch(viewModelScope)
+        val reattachment = PassageReattachment(viewModelScope, notes, ::notice)
         val annotations = ReaderAnnotations(viewModelScope, notes, ::notice)
         private var started = false
         private var pendingSession: ReaderSession? = null
@@ -128,8 +134,12 @@ internal class ReaderViewModel
             started = true
             viewModelScope.launch {
                 try {
+                    reattachment.restoreRequest(restored)
                     val snapshot = tracking.prepare(bookId)
-                    val session = ReaderSessionLoader(context, books, fonts).load(bookId, restored)
+                    val session =
+                        ReaderSessionLoader(context, books, fonts, preparation).load(bookId, restored) {
+                            mutableState.update { it.copy(preparing = true) }
+                        }
                     tracking.navigation(
                         session.positions.size,
                         session.opened.publication.metadata.layout == org.readium.r2.shared.publication.Layout.FIXED,
@@ -144,7 +154,8 @@ internal class ReaderViewModel
                             openingChoice = snapshot.state.takeIf { gate },
                         )
                     }
-                    annotations.observe(bookId)
+                    session.initialReattachment?.let(reattachment::begin)
+                    annotations.observe(bookId, session)
                     books.recordOpened(bookId)
                     books.observeBookmarks(bookId).collect { bookmarks ->
                         mutableState.update { it.copy(bookmarks = bookmarks) }

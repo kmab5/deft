@@ -28,6 +28,11 @@ class ReaderAnnotationsTest {
         assertEquals("7", readerDecorations(listOf(colored)).single().id)
         assertTrue(readerDecorations(listOf(colored.copy(color = HighlightColor.NONE))).isEmpty())
         assertTrue(readerDecorations(listOf(colored.copy(locator = "broken"))).isEmpty())
+        val unresolved = JSONObject(colored.locator)
+        unresolved.getJSONObject("locations").put("deftPassageNeedsLocating", true)
+        val unlocated = colored.copy(locator = unresolved.toString())
+        assertTrue(readerDecorations(listOf(unlocated)).isEmpty())
+        assertEquals(0, continuousAnnotations(listOf(unlocated)).length())
         val underlined = colored.copy(underline = true)
         assertTrue(
             readerDecorations(listOf(underlined)).single().style is org.readium.r2.navigator.Decoration.Style.Underline,

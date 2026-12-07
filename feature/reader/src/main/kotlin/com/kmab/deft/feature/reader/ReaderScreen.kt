@@ -246,16 +246,7 @@ internal fun ReaderScreen(
                         }
                     }
                 }
-                if (state.loading) {
-                    Column(
-                        Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        CircularProgressIndicator(Modifier.size(32.dp))
-                        Text("Opening your book…")
-                    }
-                }
+                OpeningBook(state, Modifier.align(Alignment.Center))
                 state.error?.let { error ->
                     Column(
                         Modifier.align(Alignment.Center).padding(28.dp),
@@ -267,6 +258,7 @@ internal fun ReaderScreen(
                         FilledTonalButton(onClick = activity::finish) { Text("back to library") }
                     }
                 }
+                ReattachmentPrompt(model, state.rendered, Modifier.align(Alignment.TopCenter))
                 ReaderIdleOverlay(
                     visible =
                         tracking.idle && state.rendered && !tracking.finishPrompt &&
@@ -783,6 +775,11 @@ private fun ReaderSheets(
                     onRemove = model::removeBookmark,
                     savedAnnotations = annotations.highlights,
                     onAnnotation = { annotation ->
+                        if (com.kmab.deft.library.notes
+                                .passageNeedsLocating(annotation.locator)
+                        ) {
+                            model.reattachment.begin(annotation.id)
+                        }
                         parseLocator(annotation.locator)?.let { navigator?.go(it) }
                         dismiss()
                     },
@@ -792,6 +789,23 @@ private fun ReaderSheets(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun OpeningBook(
+    state: ReaderState,
+    modifier: Modifier,
+) {
+    if (state.loading) {
+        Column(
+            modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(32.dp))
+            Text(if (state.preparing) "Preparing your book…" else "Opening your book…")
         }
     }
 }

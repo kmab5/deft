@@ -78,6 +78,8 @@ internal fun BookDetailBody(
     metrics: com.kmab.deft.tracking.BookStats?,
     personalRecord: List<String>,
     clearRecord: () -> Unit,
+    preparing: Boolean,
+    backgroundPreparation: Boolean,
     onRead: () -> Unit,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -98,7 +100,16 @@ internal fun BookDetailBody(
             AnimatedVisibility(personalRecord.isNotEmpty()) {
                 PersonalBestStrip(displayedRecord, onDismiss = clearRecord)
             }
-            BookIdentityPanel(details, busy, organization?.openAuthor, onRead)
+            BookIdentityPanel(details, busy, preparing, organization?.openAuthor, onRead)
+            if (preparing || backgroundPreparation) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(
+                        if (preparing) "Preparing your book. You can leave this page." else "Preparing in background",
+                        style = DeftTypography.label,
+                    )
+                }
+            }
             if (organization != null && !details.book.ignored) {
                 BookOrganizationPanels(details.book.id, organization.openCategory, organization.openBook)
             }
@@ -106,6 +117,7 @@ internal fun BookDetailBody(
             metrics?.let { BookStatistics(it) }
             BookDescription(details.book.description)
             BookEdition(details)
+            if (details.book.format == com.kmab.deft.core.model.BookFormat.TXT) TxtPreparationPanel(details)
             BookFiles(details.files)
         }
     }
@@ -115,6 +127,7 @@ internal fun BookDetailBody(
 private fun BookIdentityPanel(
     details: BookDetails,
     busy: Boolean,
+    preparing: Boolean,
     openAuthor: ((Long) -> Unit)?,
     onRead: () -> Unit,
 ) {
@@ -139,7 +152,7 @@ private fun BookIdentityPanel(
                     ) {
                         DetailCover(details, Modifier.width(80.dp))
                         Box(Modifier.weight(1f), contentAlignment = Alignment.BottomEnd) {
-                            BookReadAction(details, busy, onRead)
+                            BookReadAction(details, busy, preparing, onRead)
                         }
                     }
                 } else {
@@ -152,7 +165,7 @@ private fun BookIdentityPanel(
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             BookIdentity(details, openAuthor)
                             Spacer(Modifier.weight(1f).height(12.dp))
-                            Box(Modifier.align(Alignment.End)) { BookReadAction(details, busy, onRead) }
+                            Box(Modifier.align(Alignment.End)) { BookReadAction(details, busy, preparing, onRead) }
                         }
                     }
                 }
@@ -210,12 +223,17 @@ private fun BookStatus(
 private fun BookReadAction(
     details: BookDetails,
     busy: Boolean,
+    preparing: Boolean,
     onRead: () -> Unit,
 ) {
     DeftButton(
-        if (details.book.currentLocator == null) "read" else "continue",
+        when {
+            preparing -> "preparing book…"
+            details.book.currentLocator == null -> "read"
+            else -> "continue"
+        },
         onRead,
-        enabled = !busy,
+        enabled = !busy && !preparing,
         icon = DeftIcons.Books,
     )
 }

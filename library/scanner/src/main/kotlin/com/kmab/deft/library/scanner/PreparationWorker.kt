@@ -32,20 +32,21 @@ class PreparationScheduler
             if (!settings.preferences.first().prepareInBackground) return
             val book = database.bookDao().getById(bookId) ?: return
             val options = if (book.format == BookFormat.TXT) TxtOptions.fromJson(book.readerPrefsJson).variant else ""
-            work.enqueueUniqueWork(
-                "prepare-book-$bookId-${book.converterMetadataVersion}-$options",
-                ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<PreparationWorker>()
-                    .setConstraints(
-                        Constraints
-                            .Builder()
-                            .setRequiresCharging(true)
-                            .setRequiresStorageNotLow(true)
-                            .build(),
-                    ).addTag("prepare-book-$bookId")
-                    .setInputData(workDataOf(PreparationWorker.BOOK_ID to bookId))
-                    .build(),
-            ).await()
+            work
+                .enqueueUniqueWork(
+                    "prepare-book-$bookId-${book.converterMetadataVersion}-$options",
+                    ExistingWorkPolicy.KEEP,
+                    OneTimeWorkRequestBuilder<PreparationWorker>()
+                        .setConstraints(
+                            Constraints
+                                .Builder()
+                                .setRequiresCharging(true)
+                                .setRequiresStorageNotLow(true)
+                                .build(),
+                        ).addTag("prepare-book-$bookId")
+                        .setInputData(workDataOf(PreparationWorker.BOOK_ID to bookId))
+                        .build(),
+                ).await()
         }
     }
 

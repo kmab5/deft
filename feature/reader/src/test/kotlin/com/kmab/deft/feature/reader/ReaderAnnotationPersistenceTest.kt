@@ -7,6 +7,7 @@ import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.HighlightColor
+import com.kmab.deft.library.notes.HighlightDraft
 import com.kmab.deft.library.notes.NotesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,47 @@ class ReaderAnnotationPersistenceTest {
             }
         }
 
+    @Test fun twoUnresolvedNotesCanBeReattachedToOneReplacementWithoutMerging() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+            try {
+                val id = db.bookDao().insert(book().copy(format = BookFormat.TXT))
+                val repository = NotesRepository(db)
+                val action = PassageReattachment(this, repository) {}
+                val replacement = requireNotNull(parseLocator(NEW_SELECTION))
+                for (index in 1..2) {
+                    val old =
+                        """{"href":"old-$index.xhtml","type":"application/xhtml+xml",""" +
+                            """"locations":{"deftPassageNeedsLocating":true}}"""
+                    val draft = HighlightDraft(id, old, "Original $index", note = "Memo $index")
+                    val noteId = requireNotNull(repository.saveHighlight(draft))
+                    val note = requireNotNull(db.highlightDao().findById(noteId))
+                    action.restoreRequest(
+                        com.kmab.deft.library.notes
+                            .requestPassageLocation(note.locator, noteId),
+                    )
+                    assertTrue(action.select(replacement))
+                    action.save(note, replacement)
+                    withTimeout(5_000) {
+                        repository.observeHighlights(id).first { rows ->
+                            rows.any { it.id == noteId && it.text == "Replacement" }
+                        }
+                    }
+                }
+                val saved = repository.observeHighlights(id).first()
+                assertEquals(setOf("Memo 1", "Memo 2"), saved.map { it.note }.toSet())
+                assertTrue(
+                    saved.none {
+                        com.kmab.deft.library.notes
+                            .passageNeedsLocating(it.locator)
+                    },
+                )
+            } finally {
+                db.close()
+            }
+        }
+
     private fun book() =
         BookEntity(
             contentHash = "book",
@@ -95,3 +137,6 @@ class ReaderAnnotationPersistenceTest {
             addedAt = Instant.EPOCH,
         )
 }
+
+private const val NEW_SELECTION =
+    """{"href":"chapter.xhtml","type":"application/xhtml+xml","text":{"highlight":"Replacement"}}"""

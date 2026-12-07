@@ -53,8 +53,8 @@ internal class ReaderInteraction(
     ) {
         if (token != generation) return
         if (!state.value.rendered) {
-            state.value.session?.let { writer.save(it.bookId, locator.toPosition()) }
-            state.update { it.copy(rendered = true, locator = locator) }
+            state.value.session?.let { writer.save(it.bookId, locator.forVersion(it.converterVersion).toPosition()) }
+            state.update { it.copy(rendered = true, locator = locator.forVersion(it.session?.converterVersion)) }
             visibility.rendered(true)
         }
         location(token, locator, automatic)
@@ -68,12 +68,13 @@ internal class ReaderInteraction(
         val current = state.value
         val session = current.session
         if (token != generation || session == null) return
-        state.update { it.copy(locator = locator) }
+        val tagged = locator.forVersion(session.converterVersion)
+        state.update { it.copy(locator = tagged) }
         if (automatic) navigation.cancelInput()
         val motion = navigation.arrived(locator, SystemClock.elapsedRealtime())
         if (!current.rendered) return
-        val position = locator.toPosition()
-        if (current.locator != locator) writer.save(session.bookId, position)
+        val position = tagged.toPosition()
+        if (current.locator != tagged) writer.save(session.bookId, position)
         if (visible) {
             val event =
                 when {

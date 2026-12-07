@@ -57,3 +57,16 @@ data class NoteEntry(
         return locations != null && locations.has("x") && locations.has("y")
     }
 }
+
+/** Recovered locators keep their original quote and context while a reader chooses a replacement. */
+fun passageNeedsLocating(locator: String): Boolean =
+    try {
+        JSONObject(locator).optJSONObject("locations")?.optBoolean("deftPassageNeedsLocating") == true
+    } catch (_: JSONException) {
+        false
+    }
+
+fun requestPassageLocation(
+    locator: String,
+    id: Long,
+): String = JSONObject(locator).put("deftLocateHighlight", id).toString()

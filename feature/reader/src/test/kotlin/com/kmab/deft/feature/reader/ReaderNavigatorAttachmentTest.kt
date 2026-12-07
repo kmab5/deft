@@ -15,6 +15,7 @@ import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.BookFileEntity
 import com.kmab.deft.core.database.entity.BookmarkEntity
+import com.kmab.deft.core.datastore.ConversionSettingsRepository
 import com.kmab.deft.core.datastore.LibrarySettingsRepository
 import com.kmab.deft.core.datastore.ReaderSettingsRepository
 import com.kmab.deft.core.datastore.TrackingSettingsRepository
@@ -23,7 +24,11 @@ import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.ReaderThemes
 import com.kmab.deft.feature.readersettings.ReaderFontRepository
 import com.kmab.deft.library.notes.NotesRepository
+import com.kmab.deft.library.scanner.BookPreparation
 import com.kmab.deft.library.scanner.BookRepository
+import com.kmab.deft.library.scanner.ReaderBookPreparation
+import com.kmab.deft.library.scanner.SafDocumentTree
+import com.kmab.deft.library.scanner.ScannerModule
 import com.kmab.deft.tracking.ReadThroughRepository
 import com.kmab.deft.tracking.SessionRepository
 import kotlinx.coroutines.CoroutineScope
@@ -60,9 +65,22 @@ class ReaderNavigatorAttachmentTest {
 
     @Test fun bookmarkFromNotesLaunchesItsLocatorAndAttachesReader() = openReader(true, true)
 
+    @Test fun textBookOpensInTheSameNavigatorWithItsOriginalIdentity() = openReader(false, false, BookFormat.TXT)
+
+    @Test fun reconvertedTextResumesByTotalProgressEvenWhenTheOldHrefStillExists() =
+        openReader(false, false, BookFormat.TXT, changedVersion = true)
+
+    @Test fun zippedFictionBookOpensInTheSameNavigator() = openReader(false, false, BookFormat.FB2)
+
+    @Test fun kindleEditionsOpenUsingTheirOriginalFormats() {
+        listOf(BookFormat.MOBI, BookFormat.AZW, BookFormat.AZW3).forEach { openReader(false, false, it) }
+    }
+
     private fun openReader(
         withBookmark: Boolean,
         fromBookmark: Boolean,
+        format: BookFormat = BookFormat.EPUB,
+        changedVersion: Boolean = false,
     ) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -70,12 +88,16 @@ class ReaderNavigatorAttachmentTest {
         val controller = Robolectric.buildActivity(FragmentActivity::class.java).setup().visible()
         var renderer: ReaderNavigator? = null
         try {
-            val book = insertBook(app, db, withBookmark)
+            val book = insertBook(app, db, withBookmark, format)
             val dependencies = readerDependencies(app, db, scope)
             val model = dependencies.first
             val launcher = dependencies.second
             controller.get().viewModelStore.put("reader", model)
-            if (fromBookmark) launcher.openAt(book, BOOKMARK) else launcher.open(book)
+            when {
+                fromBookmark -> launcher.openAt(book, BOOKMARK)
+                changedVersion -> launcher.openAt(book, STALE_LOCATION)
+                else -> launcher.open(book)
+            }
             val deadline = System.nanoTime() + OPEN_TIMEOUT_NANOS
             while (shadowOf(app).peekNextStartedActivity() == null && System.nanoTime() < deadline) {
                 shadowOf(Looper.getMainLooper()).idle()
@@ -87,6 +109,16 @@ class ReaderNavigatorAttachmentTest {
             model.open(book, intent.getStringExtra(ReaderLauncher.LOCATOR))
             awaitOpened(model, if (withBookmark) 1 else 0)
             val session = requireNotNull(model.state.value.session)
+            assertEquals(book, session.bookId)
+            if (format.needsConversion) assertNotNull(session.converterVersion)
+            if (changedVersion) {
+                val finalChapter =
+                    session.opened.publication.readingOrder
+                        .last()
+                        .href
+                        .toString()
+                assertEquals(finalChapter, session.initialLocator?.href.toString())
+            }
             if (fromBookmark) assertEquals("EPUB/two.xhtml", session.initialLocator?.href.toString())
             val host = FrameLayout(controller.get()).apply { id = View.generateViewId() }
             controller.get().setContentView(host)
@@ -166,19 +198,46 @@ class ReaderNavigatorAttachmentTest {
                 NotesRepository(db),
                 com.kmab.deft.tracking
                     .StatsRepository(db, trackingSettings),
+                ReaderBookPreparation(
+                    BookPreparation(
+                        ScannerModule.extractors(app),
+                        ScannerModule.cache(app),
+                        SafDocumentTree(app),
+                        ConversionSettingsRepository(store),
+                    ),
+                ),
             )
         return model to launcher
     }
+
+    private fun kindleFixture(name: String): ByteArray =
+        requireNotNull(javaClass.getResourceAsStream("/mobi/sample-$name.mobi")).use { it.readBytes() }
 
     private fun insertBook(
         app: Application,
         db: AppDatabase,
         withBookmark: Boolean,
+        format: BookFormat,
     ): Long =
         runBlocking {
-            val bytes = navigatorEpubBytes()
-            val uri = Uri.parse("content://reader-attachment/book.epub")
-            shadowOf(app.contentResolver).registerInputStream(uri, bytes.inputStream())
+            val name = if (format == BookFormat.FB2) "book.fb2.zip" else "book.${format.extensions.first()}"
+            val bytes =
+                when (format) {
+                    BookFormat.TXT -> "Chapter 1\n\nFirst paragraph.\n\nChapter 2\n\nLast paragraph.".toByteArray()
+                    BookFormat.FB2 -> zippedFictionBook()
+                    BookFormat.MOBI -> kindleFixture("cp1252")
+                    BookFormat.AZW -> kindleFixture("ncx")
+                    BookFormat.AZW3 -> kindleFixture("obfuscated-fonts")
+                    else -> navigatorEpubBytes()
+                }
+            val uri =
+                if (format.needsConversion) {
+                    Uri.fromFile(temporary.newFile(name).apply { writeBytes(bytes) })
+                } else {
+                    Uri.parse("content://reader-attachment/$name").also {
+                        shadowOf(app.contentResolver).registerInputStream(it, bytes.inputStream())
+                    }
+                }
             val id =
                 db.bookDao().insert(
                     BookEntity(
@@ -188,7 +247,7 @@ class ReaderNavigatorAttachmentTest {
                                     "SHA-256",
                                 ).digest(bytes)
                                 .joinToString("") { "%02x".format(it) },
-                        format = BookFormat.EPUB,
+                        format = format,
                         title = "Attachment fixture",
                         sortTitle = "attachment fixture",
                         addedAt = Instant.EPOCH,
@@ -199,7 +258,7 @@ class ReaderNavigatorAttachmentTest {
                     bookId = id,
                     rootUri = "content://reader-attachment",
                     uri = uri.toString(),
-                    displayPath = "book.epub",
+                    displayPath = name,
                     size = bytes.size.toLong(),
                     lastModified = 0,
                     missing = false,
@@ -225,3 +284,24 @@ private const val OPEN_TIMEOUT_NANOS = 10_000_000_000L
 private const val BOOKMARK =
     """{"href":"EPUB/two.xhtml","type":"application/xhtml+xml",""" +
         """"locations":{"progression":0.0}}"""
+
+private fun zippedFictionBook(): ByteArray {
+    val bytes = java.io.ByteArrayOutputStream()
+    java.util.zip.ZipOutputStream(bytes).use {
+        it.putNextEntry(java.util.zip.ZipEntry("book.fb2"))
+        it.write(
+            (
+                """<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">""" +
+                    "<description><title-info><book-title>Fixture</book-title>" +
+                    "<lang>en</lang></title-info></description>" +
+                    "<body><section><title><p>Arrival</p></title><p>First paragraph.</p></section></body></FictionBook>"
+            ).toByteArray(),
+        )
+        it.closeEntry()
+    }
+    return bytes.toByteArray()
+}
+
+private const val STALE_LOCATION =
+    """{"href":"EPUB/chapter-1.xhtml","type":"application/xhtml+xml",""" +
+        """"locations":{"totalProgression":1.0,"deftConverterVersion":99}}"""
