@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 480" width="340" height="480">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3140"/><stop offset="1" stop-color="#141922"/></linearGradient><clipPath id="f"><rect x="14" y="14" width="312" height="452"/></clipPath></defs>
+<rect width="340" height="480" fill="#141922"/><rect x="14" y="14" width="312" height="452" fill="url(#g)"/>
+<g clip-path="url(#f)"><path d="M196 112 l-44 108 h36 l-30 96 l84 -124 h-40 l34 -80Z" fill="#f5e7b0"/>
+  <path d="M0 330 L50 280 L96 318 L150 262 L210 320 L262 276 L340 326 L340 480 L0 480Z" fill="#46536a"/><path d="M0 366 L70 336 L140 362 L210 330 L290 360 L340 346 L340 480 L0 480Z" fill="#313c50"/>
+  <path d="M236 372 v-48 h28 v48Z M230 324 h40 v-8 h-8 v8 h-8 v-8 h-8 v8 h-8 v-8 h-8Z" fill="#141922"/><rect x="246" y="336" width="8" height="12" fill="#f5e7b0"/>
+  <path d="M0 396 C90 384 200 404 340 388 L340 480 L0 480Z" fill="#1c2330"/></g>
+<rect x="14" y="14" width="312" height="452" fill="none" stroke="#e8ecef" stroke-opacity=".55" stroke-width="1.5"/>
+<rect x="20" y="20" width="300" height="440" fill="none" stroke="#e8ecef" stroke-opacity=".25"/>
+<text x="170" y="66" font-size="31" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#e8ecef" >Frankenstein</text>
+<text x="170" y="446" font-size="13" letter-spacing="2.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#e8ecef" fill-opacity=".85">MARY SHELLEY</text>
+</svg>

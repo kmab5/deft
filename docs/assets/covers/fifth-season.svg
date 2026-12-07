@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 480" width="340" height="480">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3344"/><stop offset="1" stop-color="#161a26"/></linearGradient><clipPath id="f"><rect x="14" y="14" width="312" height="452"/></clipPath></defs>
+<rect width="340" height="480" fill="#161a26"/><rect x="14" y="14" width="312" height="452" fill="url(#g)"/>
+<g clip-path="url(#f)"><circle cx="170" cy="196" r="40" fill="#e2733f"/><circle cx="170" cy="196" r="58" fill="none" stroke="#e2733f" stroke-opacity=".4" stroke-width="2"/>
+  <path d="M0 268 l60 -10 l70 14 l80 -12 l70 10 l60 -8 V480 H0Z" fill="#6b4a3c"/><path d="M0 304 l60 -10 l70 14 l80 -12 l70 10 l60 -8 V480 H0Z" fill="#8a5a3e"/><path d="M0 340 l60 -10 l70 14 l80 -12 l70 10 l60 -8 V480 H0Z" fill="#5a3d36"/><path d="M0 376 l60 -10 l70 14 l80 -12 l70 10 l60 -8 V480 H0Z" fill="#a56b45"/><path d="M0 412 l60 -10 l70 14 l80 -12 l70 10 l60 -8 V480 H0Z" fill="#463133"/>
+  <path d="M176 240 l-14 34 l20 26 l-22 40 l16 30 l-18 44 l12 52" stroke="#f5c451" stroke-width="5" fill="none" stroke-linejoin="round"/>
+  <path d="M176 240 l-14 34 l20 26 l-22 40 l16 30 l-18 44 l12 52" stroke="#161a26" stroke-width="1.5" fill="none"/></g>
+<rect x="14" y="14" width="312" height="452" fill="none" stroke="#f0e2cf" stroke-opacity=".55" stroke-width="1.5"/>
+<rect x="20" y="20" width="300" height="440" fill="none" stroke="#f0e2cf" stroke-opacity=".25"/>
+<text x="170" y="66" font-size="38" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#f0e2cf" >The Fifth</text><text x="170" y="108" font-size="38" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#f0e2cf" font-style="italic">Season</text>
+<text x="170" y="446" font-size="13" letter-spacing="2.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" fill="#f0e2cf" fill-opacity=".85">N. K. JEMISIN</text>
+</svg>
