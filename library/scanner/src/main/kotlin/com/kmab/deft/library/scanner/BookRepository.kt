@@ -26,6 +26,7 @@ class BookRepository
         private val db: AppDatabase,
         private val coordination: ScanCoordination = ScanCoordination(),
         private val time: TimeSource = SystemTimeSource,
+        private val derivedFiles: DerivedBookFiles = DerivedBookFiles.None,
     ) {
         fun observeBooks(
             includeMissing: Boolean,
@@ -109,11 +110,19 @@ class BookRepository
             ignored: Boolean,
         ) = db.bookDao().setIgnored(id, ignored)
 
-        /** The caller confirms forgetting. Source files are deliberately never opened or removed here. */
-        suspend fun forget(id: Long) =
+        /**
+         * The caller confirms forgetting. Source files are deliberately never opened or removed here; only the
+         * private files Deft derived from the book go, once its history is gone.
+         */
+        suspend fun forget(id: Long) {
             coordination.mutex.withLock {
-                db.withTransaction { db.bookDao().forget(id) }
+                val book =
+                    db.withTransaction {
+                        db.bookDao().getById(id).also { db.bookDao().forget(id) }
+                    }
+                if (book != null) derivedFiles.remove(book)
             }
+        }
 
         fun observeBookmarks(id: Long) = db.bookmarkDao().observeForBook(id)
 
