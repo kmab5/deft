@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.readium.r2.shared.publication.Publication
@@ -47,10 +48,11 @@ internal fun ReaderImageViewer(
     publication: Publication,
     href: Url,
     close: () -> Unit,
+    loading: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val result by produceState<ReaderImageResult?>(null, publication, href) {
         value = null
-        value = ReaderImageResult(withContext(Dispatchers.IO) { loadReaderImage(publication, href) })
+        value = ReaderImageResult(withContext(loading) { loadReaderImage(publication, href) })
     }
     Dialog(
         onDismissRequest = close,
