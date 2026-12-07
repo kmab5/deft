@@ -3,73 +3,305 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#252030">
-  <meta name="description" content="Bring your books to Deft, the offline Android ebook reader with notes, read-aloud and a personal reading calendar. Try a short sample in your browser.">
-  <title>Deft · Your offline reading room</title>
+  <meta name="theme-color" content="#0e0e11">
+  <meta name="description" content="Deft is an offline Android ebook reader that keeps time while you read. Try the reader, the reading clock and the calendar in your browser.">
+  <title>Deft · read like you mean it</title>
   <link rel="icon" href="assets/mark.svg">
   <link rel="stylesheet" href="style.css">
-  <script src="room.js" defer></script>
+  <script src="site.js" defer></script>
 </head>
 <body>
-  <div class="scroll-progress" aria-hidden="true"></div>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="mast"><div class="wrap nav">
-    <a class="brand" href="#main" aria-label="Deft home"><img src="assets/mark.svg" width="36" height="36" alt="">deft</a>
-    <nav aria-label="Main navigation"><a href="#tour">Inside Deft</a><a href="#install">Install</a><a href="https://github.com/kmab5/deft">GitHub ↗</a></nav>
-    <button id="motion" class="motion" aria-pressed="false" aria-label="Pause motion" title="Pause motion" hidden>Ⅱ</button>
-  </div></header>
+  <div class="lamp" id="lamp" aria-hidden="true"></div>
+
+  <header class="bar">
+    <a class="brand" href="#cover" aria-label="Deft, back to the cover"><img src="assets/mark.svg" width="30" height="30" alt="">deft</a>
+    <a class="session" id="session" href="#clock" title="This page keeps time the way Deft does. See the clock.">
+      <i class="dot" aria-hidden="true"></i>
+      <span class="mono" id="session-time">0:00</span>
+      <span class="session-state" id="session-state">reading this page</span>
+    </a>
+    <div class="bar-actions">
+      <button class="icon-button enhanced" id="theme" aria-pressed="false" aria-label="Use the Paper theme" title="Switch theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sun" d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle class="sun" cx="12" cy="12" r="4"/><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg>
+      </button>
+      <button class="icon-button enhanced" id="motion" aria-pressed="false" aria-label="Pause motion" title="Pause motion">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 6v12M15 6v12"/><path class="play" d="M8 5.5v13l11-6.5Z"/></svg>
+      </button>
+      <a class="get" href="#install">get deft</a>
+    </div>
+  </header>
+
   <main id="main">
-    <section class="hero" aria-labelledby="headline">
-      <div class="wrap hero-grid">
-        <div class="lead">
-          <p class="eyebrow"><span class="pilot"></span> Offline reader for Android</p>
-          <h1 id="headline">One more<br><em>page.</em></h1>
-          <p class="intro">Bring your own books. Keep the passages you love. Deft remembers where you left off and the time you spent reading.</p>
-          <div class="actions"><a class="primary" href="https://github.com/kmab5/deft/releases/latest">Get Deft for Android <span>↓</span></a><a class="quiet" href="#tour">Explore the app <span>↘</span></a></div>
+    <section class="chapter cover" id="cover" data-chapter="cover" aria-labelledby="headline">
+      <canvas class="motes" id="motes" aria-hidden="true"></canvas>
+      <div class="wrap cover-grid">
+        <div class="cover-copy">
+          <h1 id="headline"><span class="word">read</span> <span class="word">like</span> <span class="word">you</span> <span class="word">mean</span> <span class="word">it.</span></h1>
+          <p class="lead">Deft is an offline Android reader that keeps time while you read. Your books, your notes and your reading history stay on your phone.</p>
+          <div class="actions">
+            <a class="button primary" href="https://github.com/kmab5/deft/releases/latest">download the apk</a>
+            <a class="button" href="#reader">open a sample book</a>
+          </div>
+          <p class="fine">Free and open source. No account. Android 8.0 and later.</p>
         </div>
-        <div class="exhibit" id="exhibit">
-          <div class="orbits" aria-hidden="true"><i></i><i></i><i></i><b></b><b></b></div>
-          <div class="shelf-stage" id="stage">
-            <div class="jacket back far" aria-hidden="true"><img id="far" src="assets/hours.webp" alt=""></div>
-            <div class="jacket back near" aria-hidden="true"><img id="near" src="assets/tide.webp" alt=""></div>
-            <button id="jacket" class="jacket front" aria-label="Read The Night Garden"><img id="cover" width="680" height="960" src="assets/garden.webp" alt="The Night Garden, an illustrated book jacket with flowers beneath a golden moon"><span class="cover-open" aria-hidden="true">Open book ↗</span></button>
+        <div class="ring-area" id="ring-area">
+          <div class="ring" id="ring" aria-label="Sample shelf. Drag to turn it, or use the arrow buttons."></div>
+          <div class="ring-nav enhanced">
+            <button class="round" id="ring-prev" aria-label="Previous sample book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <a class="ring-title" id="ring-open" href="#reader"><small>on the sample shelf</small><span id="ring-title">The Night Garden</span></a>
+            <button class="round" id="ring-next" aria-label="Next sample book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
           </div>
-          <div class="shelf-nav enhanced"><button class="round" id="previous-book" aria-label="Previous sample book">←</button>
-            <div class="shelf-label"><small>On the sample shelf</small><span id="shelf-title" aria-live="polite">The Night Garden</span></div>
-            <button class="round" id="next-book" aria-label="Next sample book">→</button>
+          <noscript><p class="fine">The sample shelf needs JavaScript. Everything else on this page reads without it.</p></noscript>
+        </div>
+      </div>
+      <div class="formats" aria-label="Formats Deft opens">
+        <div class="formats-track" id="formats"><span>EPUB</span><span>PDF</span><span>DjVu</span><span>CBZ</span><span>MOBI</span><span>AZW</span><span>AZW3</span><span>FB2</span><span>TXT</span></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="reader" data-chapter="reader" aria-labelledby="reader-title">
+      <div class="wrap split">
+        <div class="split-copy">
+          <p class="chapter-no mono">chapter 1</p>
+          <h2 id="reader-title">the reader</h2>
+          <p class="lead">Set the type once and it stays set. Mark a passage by selecting it. When your eyes are tired, let an installed voice read to you.</p>
+          <ul class="try">
+            <li><b>Select some text</b> in the page to highlight it in one of four colours.</li>
+            <li><b>Open Aa</b> to change the theme, the typeface and the size.</li>
+            <li><b>Press play</b> to hear the page read aloud.</li>
+          </ul>
+          <div class="shelf-tabs enhanced" id="shelf-tabs" role="tablist" aria-label="Sample books"></div>
+          <p class="fine" id="reader-status" role="status"></p>
+        </div>
+        <div class="device-stage">
+          <div class="device" id="device" data-theme="light">
+            <div class="dv-top">
+              <span class="dv-title" id="rd-title">The Night Garden</span>
+              <button class="dv-button" id="rd-aloud" aria-pressed="false" aria-label="Read this page aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M8 5.5v13l11-6.5Z"/><path class="pause" d="M9 6v12M15 6v12"/></svg></button>
+              <button class="dv-button" id="rd-mark" aria-pressed="false" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4Z"/></svg></button>
+              <button class="dv-button" id="rd-aa" aria-expanded="false" aria-controls="rd-sheet" aria-label="Reader settings">Aa</button>
+            </div>
+            <div class="dv-page" id="rd-page" tabindex="0" aria-label="Sample page. Left and right arrow keys turn the page.">
+              <p class="dv-chapter" id="rd-chapter"></p>
+              <div class="dv-text" id="rd-text"><p>At dusk the little iron gate began to tick. Mara had always thought it was the latch cooling in the evening air. Tonight, with her ear against the metal, she could hear footsteps on the other side.</p><p>She pushed it open. Every flower in the garden had turned toward the moon.</p></div>
+            </div>
+            <div class="dv-hl" id="rd-hl" role="toolbar" aria-label="Highlight colour" hidden>
+              <button data-color="purple" aria-label="Highlight purple"></button>
+              <button data-color="green" aria-label="Highlight green"></button>
+              <button data-color="amber" aria-label="Highlight amber"></button>
+              <button data-color="gray" aria-label="Highlight gray"></button>
+              <button data-color="none" aria-label="Remove highlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="dv-sheet" id="rd-sheet" hidden>
+              <div class="sheet-row"><span>theme</span>
+                <div class="swatches" role="radiogroup" aria-label="Reader theme">
+                  <button role="radio" aria-checked="true" data-theme="light" aria-label="Light"></button>
+                  <button role="radio" aria-checked="false" data-theme="sepia" aria-label="Sepia"></button>
+                  <button role="radio" aria-checked="false" data-theme="dark" aria-label="Dark"></button>
+                  <button role="radio" aria-checked="false" data-theme="black" aria-label="Black"></button>
+                </div>
+              </div>
+              <div class="sheet-row"><span>typeface</span>
+                <div class="faces" role="radiogroup" aria-label="Typeface">
+                  <button role="radio" aria-checked="true" data-face="Literata">Literata</button>
+                  <button role="radio" aria-checked="false" data-face="Bitter">Bitter</button>
+                  <button role="radio" aria-checked="false" data-face="Lato">Lato</button>
+                  <button role="radio" aria-checked="false" data-face="OpenDyslexic">OpenDyslexic</button>
+                </div>
+              </div>
+              <label class="sheet-row"><span>size</span><input type="range" id="rd-size" min="85" max="150" step="5" value="100"></label>
+              <label class="sheet-row"><span>line spacing</span><input type="range" id="rd-leading" min="130" max="200" step="5" value="160"></label>
+            </div>
+            <div class="dv-foot">
+              <button class="dv-button" id="rd-prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <div class="dv-progress"><span id="rd-where">page 1 of 3</span><i><b id="rd-bar"></b></i></div>
+              <button class="dv-button" id="rd-next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
           </div>
-          <noscript><p class="no-script">The Night Garden · An illustration from the Deft sample shelf.</p></noscript>
+          <button class="auto-chip enhanced" id="rd-auto" aria-pressed="true"><i aria-hidden="true"></i><span>turning pages on its own</span></button>
         </div>
       </div>
     </section>
-    <div class="formats"><div class="wrap format-list"><strong>Bring your books</strong><span>EPUB</span><span>PDF</span><span>DjVu</span><span>CBZ</span><span>MOBI</span><span>AZW</span><span>AZW3</span><span>FB2</span><span>TXT</span></div></div>
-    <section class="tour wrap" id="tour" aria-labelledby="tour-title">
-      <div class="tour-head"><div><p class="eyebrow">Inside Deft</p><h2 id="tour-title">A closer <em>look.</em></h2></div><p>From the shelf to the last page, your library and reading history live together on your phone.</p></div>
-      <div class="tour-grid">
-        <div class="choices" aria-label="Explore app screens">
-          <button class="choice" data-view="0" aria-expanded="true" aria-controls="tour-image"><strong>Library</strong><span>Browse your shelves, sort your editions and find your next read.</span><i aria-hidden="true">↗</i></button>
-          <button class="choice" data-view="1" aria-expanded="false" aria-controls="tour-image"><strong>Reader</strong><span>Set the type, save a passage and read reflowable books aloud with an installed Android voice.</span><i aria-hidden="true">↗</i></button>
-          <button class="choice" data-view="2" aria-expanded="false" aria-controls="tour-image"><strong>Book details</strong><span>Return to a saved position, rate a read-through and keep the history of a reread.</span><i aria-hidden="true">↗</i></button>
-          <button class="choice" data-view="3" aria-expanded="false" aria-controls="tour-image"><strong>Reading calendar</strong><span>See time spent reading, revisit a day and follow a streak as it grows.</span><i aria-hidden="true">↗</i></button>
+
+    <section class="chapter" id="clock" data-chapter="clock" aria-labelledby="clock-title">
+      <div class="wrap">
+        <p class="chapter-no mono">chapter 2</p>
+        <h2 id="clock-title">the clock</h2>
+        <div class="clock-grid">
+          <div>
+            <p class="lead">Opening a book starts the clock and leaving stops it. Sit still for too long and Deft stops counting, so the time it shows is time you spent reading.</p>
+            <p>This page has been timing your visit the same way. Stop moving and scrolling, and watch it pause.</p>
+            <div class="idle-setting enhanced">
+              <span id="idle-label">pause after</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="idle-label" id="idle-choices">
+                <button role="radio" aria-checked="false" data-idle="5">5 s</button>
+                <button role="radio" aria-checked="true" data-idle="10">10 s</button>
+                <button role="radio" aria-checked="false" data-idle="20">20 s</button>
+                <button role="radio" aria-checked="false" data-idle="0">off</button>
+              </div>
+            </div>
+            <p class="fine">In the app the pause is 1 to 60 minutes, or off. It is shorter here so you can see it happen.</p>
+          </div>
+          <div class="clock-panel" id="clock-panel">
+            <div class="still-meter">
+              <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="fill" id="still-ring" cx="60" cy="60" r="52" pathLength="100"/></svg>
+              <div><strong class="mono" id="clock-big">0:00</strong><span id="clock-state">reading</span></div>
+            </div>
+            <dl class="tiles">
+              <div><dt>time read</dt><dd class="mono" id="t-active">0:00</dd></div>
+              <div><dt>idle, not counted</dt><dd class="mono" id="t-idle">0:00</dd></div>
+              <div><dt>sessions</dt><dd class="mono" id="t-sessions">1</dd></div>
+            </dl>
+            <div class="timeline" id="timeline" role="img" aria-label="Your visit so far. Purple is time read, hatched grey is idle time."></div>
+            <div class="timeline-key"><span><i class="k-read"></i>read</span><span><i class="k-idle"></i>idle</span></div>
+          </div>
         </div>
-        <figure class="screen-display" id="tour-image"><div class="screen-lines" aria-hidden="true"></div><a id="screenshot-link" href="assets/library.png" aria-label="View full library screenshot"><img id="screen" src="assets/library.png" width="393" height="852" loading="lazy" alt="Deft library in Ink with book covers in a grid"></a><figcaption id="caption" aria-live="polite">Library · Ink</figcaption></figure>
       </div>
-      <noscript><p><a href="assets/reader.png">Reader screenshot</a> · <a href="assets/book.png">Book details</a> · <a href="assets/statistics.png">Reading calendar</a></p></noscript>
     </section>
-    <section class="install" id="install"><div class="wrap install-grid">
-      <div><p class="eyebrow">Android 8.0 and later</p><h2>Make room<br>for <em>Deft.</em></h2><a class="primary" href="https://github.com/kmab5/deft/releases/latest">Download the APK <span>↓</span></a></div>
-      <div class="guides">
-        <details open><summary>Which APK should I choose?</summary><p>The universal APK works across supported Android devices. Choose an architecture-specific APK if you know your processor. Every official build is signed.</p></details>
-        <details><summary>How do I add my books?</summary><p>Open the APK and follow Android’s installation prompts. In Deft, open Library settings, choose a folder in Android’s picker and scan it. Your original files stay intact.</p></details>
-        <details><summary>What stays on my phone?</summary><p>Books, reading time and notes stay local. Deft has no account or analytics. An edition lookup contacts Open Library when you request it. You choose whether to include notes, reviews and quotations in an export.</p></details>
-        <details><summary>How do updates work?</summary><p>Install the next official release over your current copy to keep your library. Settings also lets you make a local backup or export your reading history.</p></details>
+
+    <section class="chapter" id="calendar" data-chapter="calendar" aria-labelledby="calendar-title">
+      <div class="wrap">
+        <p class="chapter-no mono">chapter 3</p>
+        <h2 id="calendar-title">the calendar</h2>
+        <p class="lead narrow">Every session lands on a day. Deft turns those days into streaks, goals and a year in review. This is a sample year: click or drag across days to log some reading.</p>
+        <div class="cal-panel" id="cal-panel">
+          <dl class="tiles cal-tiles">
+            <div><dt>time read</dt><dd class="mono" id="c-time">0h</dd></div>
+            <div><dt>days read</dt><dd class="mono" id="c-days">0</dd></div>
+            <div class="streak"><dt>current streak</dt><dd class="mono" id="c-streak">0</dd></div>
+            <div class="best"><dt>personal best</dt><dd class="mono" id="c-best">0</dd></div>
+          </dl>
+          <div class="cal-scroll">
+            <div class="cal-months mono" id="cal-months" aria-hidden="true"></div>
+            <div class="cal-grid" id="cal-grid" role="grid" aria-label="Sample reading year. Arrow keys move, Enter adds reading to a day."></div>
+          </div>
+          <div class="cal-foot">
+            <div class="cal-key" aria-hidden="true"><span>less</span><i data-l="0"></i><i data-l="1"></i><i data-l="2"></i><i data-l="3"></i><i data-l="4"></i><span>more</span></div>
+            <p class="cal-day mono" id="cal-day" role="status">hover a day</p>
+            <button class="button small enhanced" id="cal-reset">start the year over</button>
+          </div>
+          <div class="celebrate" id="celebrate" aria-hidden="true"><b></b><b></b><strong id="celebrate-text">7 day streak</strong></div>
+        </div>
       </div>
-    </div></section>
+    </section>
+
+    <section class="chapter" id="library" data-chapter="library" aria-labelledby="library-title">
+      <div class="wrap">
+        <p class="chapter-no mono">chapter 4</p>
+        <h2 id="library-title">the library</h2>
+        <p class="lead narrow">Point Deft at a folder and it builds the shelf for you. Books keep their reading state, their rating and their history, even when a file is moved or goes missing.</p>
+        <div class="lib-controls enhanced">
+          <div class="chips" role="radiogroup" aria-label="Filter by reading state" id="lib-filter">
+            <button role="radio" aria-checked="true" data-state="all">all</button>
+            <button role="radio" aria-checked="false" data-state="reading">reading</button>
+            <button role="radio" aria-checked="false" data-state="finished">finished</button>
+            <button role="radio" aria-checked="false" data-state="paused">paused</button>
+            <button role="radio" aria-checked="false" data-state="unread">not read</button>
+          </div>
+          <div class="chips" role="radiogroup" aria-label="Sort" id="lib-sort">
+            <button role="radio" aria-checked="true" data-sort="title">title</button>
+            <button role="radio" aria-checked="false" data-sort="author">author</button>
+            <button role="radio" aria-checked="false" data-sort="progress">progress</button>
+          </div>
+        </div>
+        <ul class="lib-grid" id="lib-grid" aria-live="off"></ul>
+        <p class="fine" id="lib-note">The sample shelf reads on while you watch. A book that reaches the end turns green.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="privacy" data-chapter="privacy" aria-labelledby="privacy-title">
+      <div class="wrap privacy-grid">
+        <div>
+          <p class="chapter-no mono">chapter 5</p>
+          <h2 id="privacy-title">what stays on your phone</h2>
+          <p class="lead">Everything. Deft has no account and no analytics, and it never changes your book files.</p>
+        </div>
+        <div class="privacy-panel">
+          <p class="counter"><strong class="mono" id="net-count">0</strong><span>other servers this page has contacted since you opened it</span></p>
+          <ul class="facts">
+            <li><b>Reading works offline.</b> So do tracking, notes, exports and backups.</li>
+            <li><b>One request, when you ask.</b> Matching a book to its published edition contacts Open Library, and only after you choose to.</li>
+            <li><b>Your data leaves when you send it.</b> Export a Reading Profile or a CSV for Goodreads, StoryGraph or Hardcover, and choose whether notes and reviews go with it.</li>
+            <li><b>Backups are a zip you keep.</b> Restore on a new phone and your history reattaches to the same files.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="install" data-chapter="install" aria-labelledby="install-title">
+      <div class="wrap install-grid">
+        <div>
+          <p class="chapter-no mono">chapter 6</p>
+          <h2 id="install-title">get deft</h2>
+          <p class="lead">Deft is a signed APK on GitHub Releases. Install a newer release over your current copy to keep your library.</p>
+          <a class="button primary" href="https://github.com/kmab5/deft/releases/latest">download the apk</a>
+          <div class="apk enhanced">
+            <span id="apk-label">which file?</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="apk-label" id="apk-choices">
+              <button role="radio" aria-checked="true" data-apk="universal">not sure</button>
+              <button role="radio" aria-checked="false" data-apk="arm64-v8a">newer phone</button>
+              <button role="radio" aria-checked="false" data-apk="armeabi-v7a">older phone</button>
+              <button role="radio" aria-checked="false" data-apk="x86_64">emulator</button>
+            </div>
+            <p class="apk-advice" id="apk-advice" role="status"><b class="mono">deft-&lt;version&gt;.apk</b> The universal file works on every supported phone.</p>
+          </div>
+        </div>
+        <div>
+          <ol class="steps">
+            <li><span><b>Download the APK</b> and open it. Android asks once whether your browser may install apps.</span></li>
+            <li><span><b>Choose a folder</b> in Android's picker. Deft only gets read access to the folders you pick.</span></li>
+            <li><span><b>Open a book.</b> The clock starts when the first page appears.</span></li>
+          </ol>
+          <div class="guides">
+            <details><summary>Does it open protected books?</summary><p>No. Deft lists DRM-protected files and labels them, but it cannot open them. You can still rate and organise them.</p></details>
+            <details><summary>What happens if I move or delete a file?</summary><p>The book is marked missing and keeps its history. If the same file reappears anywhere in your folders, Deft reattaches it.</p></details>
+            <details><summary>Can I bring my history from another app?</summary><p>Yes. Import a Goodreads, StoryGraph or Hardcover CSV, or a Deft Reading Profile, and review the matches before anything changes.</p></details>
+          </div>
+        </div>
+      </div>
+      <div class="wrap receipt-wrap enhanced">
+        <div class="receipt" id="receipt" aria-labelledby="receipt-title">
+          <h3 id="receipt-title">your visit</h3>
+          <dl>
+            <div><dt>time read</dt><dd class="mono" id="r-active">0:00</dd></div>
+            <div><dt>idle, not counted</dt><dd class="mono" id="r-idle">0:00</dd></div>
+            <div><dt>chapters opened</dt><dd class="mono" id="r-chapters">1 of 7</dd></div>
+            <div><dt>passages marked</dt><dd class="mono" id="r-marks">0</dd></div>
+            <div class="best"><dt>personal best, longest visit</dt><dd class="mono" id="r-best">0:00</dd></div>
+          </dl>
+          <p class="fine">Kept in this browser only.</p>
+        </div>
+      </div>
+    </section>
   </main>
-  <footer class="wrap foot"><a class="brand" href="#main"><img src="assets/mark.svg" width="29" height="29" alt="">deft</a><span>Offline. Open source.</span><a href="https://github.com/kmab5/deft">Source ↗</a><a href="https://github.com/kmab5/deft/blob/main/LICENSE">GPL-3.0 ↗</a></footer>
-  <dialog id="reader" aria-labelledby="book-title">
-    <div class="reader-toolbar"><span>Sample reader</span><button id="theme" aria-pressed="false">Ink</button><button id="type" aria-pressed="false" aria-label="Larger text">Aa</button><button id="close" aria-label="Close sample reader">×</button></div>
-    <article class="sheet"><p class="eyebrow" id="book-section"></p><h2 id="book-title"></h2><div id="passage"></div></article>
-    <div class="reader-foot"><button id="bookmark" aria-pressed="false">Bookmark</button><div><button id="prev" aria-label="Previous page">←</button><span id="page-number" aria-live="polite"></span><button id="next" aria-label="Next page">→</button></div></div>
-  </dialog>
-</body></html>
+
+  <footer class="foot">
+    <div class="wrap foot-grid">
+      <a class="brand" href="#cover"><img src="assets/mark.svg" width="26" height="26" alt="">deft</a>
+      <span>Offline. Open source.</span>
+      <a href="https://github.com/kmab5/deft">Source on GitHub</a>
+      <a href="https://github.com/kmab5/deft/blob/main/LICENSE">GPL-3.0</a>
+      <a href="https://github.com/kmab5/deft/tree/main/docs/licenses">Font licences</a>
+    </div>
+  </footer>
+
+  <nav class="rail enhanced" aria-label="Page position">
+    <button class="rail-chapter" id="rail-chapter" aria-expanded="false" aria-controls="rail-toc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg><span id="rail-name">cover</span></button>
+    <div class="rail-track">
+      <div class="rail-ticks" id="rail-ticks" aria-hidden="true"></div>
+      <input type="range" id="rail-range" min="0" max="1000" value="0" aria-label="Scroll position">
+    </div>
+    <span class="rail-pct mono" id="rail-pct">0%</span>
+    <ol class="rail-toc" id="rail-toc" hidden>
+      <li><a href="#cover">cover</a></li>
+      <li><a href="#reader">the reader</a></li>
+      <li><a href="#clock">the clock</a></li>
+      <li><a href="#calendar">the calendar</a></li>
+      <li><a href="#library">the library</a></li>
+      <li><a href="#privacy">what stays on your phone</a></li>
+      <li><a href="#install">get deft</a></li>
+    </ol>
+  </nav>
+</body>
+</html>
