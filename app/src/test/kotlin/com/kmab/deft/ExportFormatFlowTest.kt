@@ -93,6 +93,9 @@ class ExportFormatFlowTest {
 
     @Test fun editingAGroupChangesTheRepresentativeInTheSavedProfile() {
         openExportWithOneMatch(anotherEdition = true)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("group similar editions").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("group similar editions").performScrollTo().performClick()
         compose.onNodeWithText("edit").performClick()
         compose.onNodeWithText("use as representative").performClick()
