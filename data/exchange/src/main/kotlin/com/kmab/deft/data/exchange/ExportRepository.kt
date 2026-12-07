@@ -143,7 +143,8 @@ class ExportRepository internal constructor(
         database.openHelper.readableDatabase
             .query(
                 """
-                SELECT h.bookId, h.note, h.text, h.locator, b.format, h.color
+                SELECT h.bookId, h.note, h.text, h.locator, b.format, h.color, b.contentHash, h.id, h.createdAt,
+                       h.totalProgression, h.underline
                 FROM highlights h JOIN books b ON b.id = h.bookId
                 ORDER BY h.bookId, h.totalProgression, h.id
                 """.trimIndent(),
@@ -169,12 +170,27 @@ class ExportRepository internal constructor(
                             page,
                             locations?.pagePoint()?.takeIf { fixedNote },
                             row.getString(5).takeUnless { it == "NONE" },
+                            locator?.let { row.anchor(it) },
                         ),
                     )
                 }
             }
         return result
     }
+}
+
+@Suppress("MagicNumber")
+private fun Cursor.anchor(locator: JSONObject): String? {
+    val safe = AnnotationAnchors.coordinates(locator) ?: return null
+    val hash = getString(6)
+    return JSONObject()
+        .put("bookHash", hash)
+        .put("id", AnnotationAnchors.key(hash, getLong(7), Instant.ofEpochMilli(getLong(8))))
+        .put("locator", safe)
+        .put("progression", getDouble(9))
+        .put("color", getString(5))
+        .put("underline", getInt(10) != 0)
+        .toString()
 }
 
 private fun JSONObject.pagePoint(): Pair<Double, Double>? {

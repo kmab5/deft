@@ -1,0 +1,19 @@
+# Reading Profile and catalog exchange
+
+Deft exports a UTF-8 JSON Reading Profile for sharing selected reading data. The version 1 [schema](deft-profile.schema.json) defines the fields. The [sample](deft-profile.sample.json) shows a PDF with an optional page note.
+
+## Export privacy
+
+Reviews, notes and quoted passages have independent switches, all off by default. Enabling notes includes note text. Enabling quotes includes selected passages. A notes-only export omits the surrounding book text, including the text originally selected to create a note. Category and edition identifiers can also be omitted. Readers can identify an edition from its SHA-256 content hash even when catalog identifiers are omitted.
+
+When the reader has a supported location for an included annotation, the export also includes an optional `anchor`. It contains an opaque annotation identifier, the source file hash, styling and structural coordinates. A fixed-layout anchor records the page and any pin position. A reflowable anchor records the relative resource name and the start and end of the text range. Raw reader locators, private page-note IDs, filesystem paths and text around the selection are excluded.
+
+## Import and matching
+
+In Settings, open Backup & export, then **import reading data**. Choose a Reading Profile JSON or a Goodreads, StoryGraph or Hardcover library CSV. Review the preview and choose **import selected** to apply it. The importer reads the file locally and updates the library in one transaction.
+
+A unique file hash takes priority, followed by a unique Open Library edition ID or valid ISBN. Title and author suggestions require a choice. Entries without a local match can be skipped or assigned manually. The default conflict choice preserves local data. Each selected entry offers a choice to use incoming values for that book.
+
+A profile can restore reading history, main and per-read ratings, favorites, reviews, category membership and list positions. Deft keeps session durations, streaks, reading positions, reader settings, category types and category ratings local. For CSVs, supported columns depend on the catalog. Fractional ratings round to the nearest half star. If a shelf needs a new read-through and the file supplies no date, Deft uses the import date. An aggregate count alone cannot reconstruct individual reads.
+
+Anchored annotations can be restored only when the original annotation, the profile entry and the chosen local book share the same file hash. A different edition can receive the other selected reading data. Grouped profiles preserve the source edition on each annotation. Deft skips annotations from other grouped editions and older annotations without portable coordinates. Reimporting the same anchored note preserves its identity, including after a subsequent profile export. A backup remains the format for a full device transfer.

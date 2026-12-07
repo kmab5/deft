@@ -104,6 +104,7 @@ class ProfileExporter(
             put("quote", includedQuote)
             put("chapter", chapter)
             put("page", page)
+            anchor?.let { put("anchor", JSONObject(it)) }
             if (includedNote != null && point != null) {
                 put("point", JSONObject().put("x", point.first).put("y", point.second))
                 put("pinColor", pinColor)

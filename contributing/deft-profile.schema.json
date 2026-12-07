@@ -275,6 +275,9 @@
       "additionalProperties": false,
       "required": [],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/annotationAnchor"
+        },
         "note": {
           "type": "string"
         },
@@ -324,6 +327,172 @@
           ]
         }
       ]
+    },
+    "annotationAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bookHash",
+        "id",
+        "locator",
+        "progression",
+        "color",
+        "underline"
+      ],
+      "properties": {
+        "bookHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[0-7][0-9a-f]{15}$"
+        },
+        "locator": {
+          "$ref": "#/$defs/annotationLocator"
+        },
+        "progression": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "color": {
+          "enum": [
+            "PURPLE",
+            "GREEN",
+            "AMBER",
+            "GRAY",
+            "NONE"
+          ]
+        },
+        "underline": {
+          "type": "boolean"
+        }
+      }
+    },
+    "annotationLocator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "href",
+        "locations"
+      ],
+      "properties": {
+        "href": {
+          "type": "string",
+          "format": "uri-reference",
+          "description": "A book-relative resource path or page/N."
+        },
+        "type": {
+          "const": "application/xhtml+xml"
+        },
+        "locations": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "page"
+              ],
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "dependentRequired": {
+                "x": [
+                  "y"
+                ],
+                "y": [
+                  "x"
+                ]
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "domRange"
+              ],
+              "properties": {
+                "domRange": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "properties": {
+                    "start": {
+                      "$ref": "#/$defs/textPoint"
+                    },
+                    "end": {
+                      "$ref": "#/$defs/textPoint"
+                    }
+                  }
+                },
+                "progression": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "totalProgression": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "deftConverterVersion": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                },
+                "deftPassageNeedsLocating": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "textPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cssSelector",
+        "textNodeIndex",
+        "charOffset"
+      ],
+      "properties": {
+        "cssSelector": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "textNodeIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "charOffset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     },
     "category": {
       "type": "object",

@@ -52,6 +52,7 @@ import java.time.LocalDate
 fun BackupScreen(
     onBack: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
 ) {
     val vm = hiltViewModel<BackupViewModel>()
     val context = LocalContext.current
@@ -99,6 +100,12 @@ fun BackupScreen(
                     )
                     WeeklyPanel(vm)
                     BackupPanel {
+                        BackupLink(
+                            "import reading data",
+                            "Review reading history and match it to your library.",
+                            DeftActionIcons.History,
+                            onImport,
+                        )
                         BackupLink(
                             "export CSV or Reading Profile",
                             "Share books, ratings and reading history.",
