@@ -1,34 +1,19 @@
-# deft - read like you mean it!
+# Deft
 
-Deft is an offline Android ebook reader with a reading tracker built in. Open a book and the clock starts; finish it and it's recorded. No accounts, no cloud, no forgotten timers.
+Deft is an offline Android ebook reader with a reading tracker. Open your own books, highlight a passage, or pick up where you left off. The reader records time while you read. Reading history stays on your device and survives missing or moved files.
 
-The full 1.0 roadmap includes:
+[Download the signed APK from GitHub Releases](https://github.com/kmab5/deft/releases/latest). Choose the universal APK if you are unsure which architecture your phone uses. Install newer releases over your current copy to keep your library.
 
-- **Reader:** EPUB, MOBI, AZW, AZW3, FB2, TXT, PDF, DjVu (`.djvu`/`.djv`), CBZ. Themes, fonts, size, line spacing, margins, alignment, bookmarks, table of contents, highlights and notes.
-- **Library:** built from the folders you choose. Your own categories (series, TBR, book clubs, anything), automatic authors, five reading states, half-star ratings and favorites.
-- **Tracker:** accurate reading time, sessions, streaks, goals, per-book/category/author stats, and a year in review.
-- **Portable:** optional edition matching, export to Goodreads/StoryGraph/Hardcover CSV, and local zip backups.
+## Reading and tracking
 
-Latest accepted version: **0.9.1**, build `v0.9.1-1` ([releases](https://github.com/kmab5/deft/releases)). M1–M9 are merged: EPUB reading/search, folder scanning, automatic reading sessions, states, ratings, favorites, categories with bulk actions, category creation from selected books, series and authors. The reader opens TXT, FB2 and unprotected Kindle books alongside EPUB. See the [0.9.1 device checklist](plans/m9-test-checklist.md). The signed APK is built and published by GitHub Actions using the persistent release key.
+- Read EPUB, PDF, DjVu and CBZ. Open supported DRM-free MOBI, AZW, AZW3, FB2 and plain text through local conversion. Protected books remain labeled in the library.
+- Organize books into categories, save notes and highlights, and track repeat reads. A read-through can have its own rating. The book uses the latest rated read-through unless you choose a custom rating.
+- See your reading calendar, goals and year in review. Read aloud in reflowable books using an installed offline Android voice.
+- Back up your library database, or exchange reading data through a Reading Profile or CSV. Preview matches before importing and choose which editions to group for an export.
 
-M5 adds persistent EPUB highlights/notes in both reading modes, global and per-book Notes, selection actions and Markdown sharing. See [the M5 checklist](plans/m5-test-checklist.md).
+## Privacy
 
-M6 adds reading statistics, goals, personal records, a shareable year in review and optional automatic reading. Stats shows individual days across seven scrollable weekday rows. Year in review offers a compact 100-cell recap. See the [M6 device checklist](plans/m6-test-checklist.md).
-
-M8 adds fixed-layout reading for PDF, DjVu and CBZ. The [M8 checklist](plans/m8-test-checklist.md) covers opening, navigation, tracking and notes.
-
-M7 adds edition matching, scoped exports and local backups. Use **match edition** on a book, **match selected** on a selection, or **match library** from the Books menu. Settings → **backup & export** provides CSV exports, the Deft Reading Profile and local ZIP backup. See the [M7 checklist](plans/m7-test-checklist.md).
-
-The remaining order is:
-
-| Milestone | Scope | Initial version |
-|---|---|---|
-| M9 | TXT, FB2 and MOBI/AZW/AZW3 conversion | 0.9.1 |
-| M10 | Final polish, accessibility, performance and signed GitHub release | 1.0.0 |
-
-See the [roadmap](plans/2026-11-13-deft-roadmap.md), [documentation index](plans/README.md) and [accepted M4 checklist](plans/m4-test-checklist.md).
-
-Distribution: [GitHub Releases](https://github.com/kmab5/deft/releases). GitHub Actions builds, verifies and publishes the signed release APK on every version tag; branch builds do not publish APKs. F-Droid is planned.
+Deft has no account or analytics. Android’s folder picker grants read access to folders you choose. Deft never modifies your book files. Edition matching contacts Open Library when you request it. You control which reading data leaves your device through export or sharing.
 
 ## Building
 
@@ -40,7 +25,7 @@ python scripts/setup-signing.py
 python scripts/verify-release.py
 ```
 
-The first command creates the persistent private release identity once; subsequent runs preserve it. Back it up securely. See [release signing](plans/release-signing.md) for local and CI setup. The signed, R8-minified and resource-shrunk APK is `app/build/outputs/apk/release/app-release.apk`.
+The first command creates the persistent private release identity once; subsequent runs preserve it. Back it up securely. See [release signing](contributing/release-signing.md) for local and CI setup. The signed, R8-minified and resource-shrunk APK is `app/build/outputs/apk/release/app-release.apk`.
 
 After `check`, real-browser EPUB regressions can run with the already-installed Chromium and Node 22+ (no downloads):
 
@@ -58,5 +43,3 @@ Component screenshot tests compare ink/paper galleries, dialogs and sheets with 
 ## License
 
 [GPL-3.0](LICENSE)
-
-### made with love 💖 [kmab](https://kmab5.github.io)

@@ -35,8 +35,11 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# Local feedback files
-plans/feedback/
+# Private development and device-review records
+/plans/
+/m[0-9]*-tests*/
+/hs_err_pid*.log
+/replay_pid*.log
 
 # Local agent scratch files and tool diagnostics
 /.superpowers/
