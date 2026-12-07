@@ -26,7 +26,7 @@ class OrganizationMigrationTest {
                     AppDatabase::class.java,
                 ).build()
         try {
-            assertEquals(13, db.openHelper.writableDatabase.version)
+            assertEquals(14, db.openHelper.writableDatabase.version)
         } finally {
             db.close()
         }
@@ -38,18 +38,7 @@ class OrganizationMigrationTest {
             val name = "organization-migration.db"
             context.deleteDatabase(name)
             createVersionSix(context, name)
-            val db =
-                Room
-                    .databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(
-                        DatabaseMigrations.FROM_6_TO_7,
-                        DatabaseMigrations.FROM_7_TO_8,
-                        DatabaseMigrations.FROM_8_TO_9,
-                        DatabaseMigrations.FROM_9_TO_10,
-                        DatabaseMigrations.FROM_10_TO_11,
-                        DatabaseMigrations.FROM_11_TO_12,
-                        DatabaseMigrations.FROM_12_TO_13,
-                    ).build()
+            val db = DatabaseModule.open(context, name)
             try {
                 val book = db.bookDao().getById(1)!!
                 assertEquals("kept-locator", book.currentLocator)

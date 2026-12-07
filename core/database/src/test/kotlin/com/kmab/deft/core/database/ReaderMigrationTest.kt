@@ -34,6 +34,7 @@ class ReaderMigrationTest {
                 assertTrue(book.ignored)
                 assertEquals(Instant.ofEpochMilli(1234), book.lastReadAt)
                 assertEquals(Instant.ofEpochMilli(1200), book.lastOpenedAt)
+                assertNull(book.converterMetadataVersion)
                 assertNull(book.currentLocator)
                 assertEquals(0.0, book.totalProgression, 0.0)
                 migrated.bookDao().savePosition(1, """{"href":"one.xhtml"}""", 0.4, Instant.ofEpochMilli(1300))
@@ -93,6 +94,7 @@ class ReaderMigrationTest {
             DatabaseMigrations.FROM_10_TO_11,
             DatabaseMigrations.FROM_11_TO_12,
             DatabaseMigrations.FROM_12_TO_13,
+            DatabaseMigrations.FROM_13_TO_14,
         ).build()
 
     private fun createVersionThree(
