@@ -17,6 +17,9 @@ internal fun validateRestoredValues(db: SupportSQLiteDatabase) {
     validateEnum<CategoryOrder>(db, "categories", "orderMode")
     validateEnum<HighlightColor>(db, "highlights", "color")
     validateEnum<ReadThroughOutcome>(db, "read_throughs", "outcome")
+    validateRatings(db, "books", "rating")
+    validateRatings(db, "books", "ratingOverride")
+    validateRatings(db, "read_throughs", "rating")
     val maxOffset = ZoneOffset.MAX.totalSeconds
     val invalidSession =
         """
@@ -42,6 +45,20 @@ internal fun validateRestoredValues(db: SupportSQLiteDatabase) {
     db.query("SELECT candidates FROM matching_queue").use { rows ->
         while (rows.moveToNext()) validateCandidates(JSONArray(rows.getString(0)))
     }
+}
+
+private fun validateRatings(
+    db: SupportSQLiteDatabase,
+    table: String,
+    column: String,
+) {
+    val invalid =
+        """
+        SELECT 1 FROM $table WHERE $column IS NOT NULL AND
+        (typeof($column) NOT IN ('integer', 'real') OR $column NOT BETWEEN 0.5 AND 5
+        OR $column * 2 != CAST($column * 2 AS INTEGER)) LIMIT 1
+        """.trimIndent()
+    db.query(invalid).use { require(!it.moveToFirst()) { "Invalid rating in backup." } }
 }
 
 private fun validateBookPreferences(

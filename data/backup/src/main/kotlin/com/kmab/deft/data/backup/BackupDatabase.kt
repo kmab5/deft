@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.dao.REFRESH_BOOK_RATINGS
 import com.kmab.deft.core.database.DatabaseModule
 import java.io.File
 
@@ -58,6 +59,7 @@ internal fun prepareDatabase(
         require(db.bookCount() == info.books) { "The backup book count is inconsistent." }
         db.query("PRAGMA foreign_key_check").use { require(!it.moveToFirst()) { "The backup has broken references." } }
         validateRestoredValues(db)
+        db.execSQL(REFRESH_BOOK_RATINGS)
         val list = File(stage, DEFERRED_FOLDERS)
         val folders = allFolders(db, readFolders(list))
         writeFolders(list, folders)

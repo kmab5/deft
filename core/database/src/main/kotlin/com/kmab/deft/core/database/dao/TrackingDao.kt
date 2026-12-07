@@ -109,11 +109,7 @@ interface TrackingDao {
         value: Double?,
     )
 
-    @Query(
-        "UPDATE books SET rating = COALESCE(ratingOverride, (SELECT rating FROM read_throughs " +
-            "WHERE bookId = :bookId AND rating IS NOT NULL ORDER BY startedAt DESC, id DESC LIMIT 1)) " +
-            "WHERE id = :bookId",
-    )
+    @Query(REFRESH_BOOK_RATINGS + " WHERE id = :bookId")
     suspend fun refreshRating(bookId: Long)
 
     @Query("UPDATE books SET rating = :rating, favorite = :favorite, review = :review WHERE id = :bookId")
@@ -124,3 +120,8 @@ interface TrackingDao {
         review: String?,
     )
 }
+
+/** Rebuild the cached rating after a history edit or a staged backup restore. */
+const val REFRESH_BOOK_RATINGS =
+    "UPDATE books SET rating = COALESCE(ratingOverride, (SELECT rating FROM read_throughs " +
+        "WHERE bookId = books.id AND rating IS NOT NULL ORDER BY startedAt DESC, id DESC LIMIT 1))"

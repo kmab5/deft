@@ -71,6 +71,9 @@ class BackupValidationTest {
         val db = DatabaseModule.open(context, File(staged, "deft.db").path)
         try {
             val sql = db.openHelper.writableDatabase
+            sql.execSQL("UPDATE books SET ratingOverride=2.7")
+            assertThrows(IllegalArgumentException::class.java) { validateRestoredValues(sql) }
+            sql.execSQL("UPDATE books SET ratingOverride=NULL")
             sql.execSQL("UPDATE books SET format='invalid'")
             assertThrows(IllegalArgumentException::class.java) { validateRestoredValues(sql) }
             sql.execSQL("UPDATE books SET format='EPUB'")
