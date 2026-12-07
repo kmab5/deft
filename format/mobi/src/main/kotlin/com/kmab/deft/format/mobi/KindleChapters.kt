@@ -47,7 +47,7 @@ internal class KindleChapters(
                         ?.let(doc::getElementById)
                         ?.let(::blockStart)
                 }.toSet()
-        val sections = divideAt(doc, boundaries)
+        val sections = if (boundaries.isEmpty()) listOf(doc) else divideAt(doc, boundaries)
         return sections.mapIndexed { index, section ->
             if (sections.size > 1) trimChapterEdges(section)
             val path = if (index == 0) name else "${name.substringBeforeLast('.')}-${index + 1}.xhtml"
@@ -83,6 +83,7 @@ internal class KindleChapters(
             }
         }
     }
+
     private fun inferContents(
         name: String,
         doc: Document,
@@ -103,6 +104,15 @@ internal class KindleChapters(
                     ).text(anchor.text())
             }
         }
+        return outlineFromHeadings(name, doc, list, links)
+    }
+
+    private fun outlineFromHeadings(
+        name: String,
+        doc: Document,
+        list: Element,
+        links: List<Element>,
+    ): List<Element> {
         val afterBreak = pageTitles(doc)
         val headings =
             doc.select("h1,h2,h3,p").filter {
@@ -110,15 +120,16 @@ internal class KindleChapters(
                     (it.normalName() != "p" || it in afterBreak || CHAPTER.matches(it.text()))
             }
         if (headings.size < 2) {
-            if (links.isNotEmpty()) return links
-            val label = headings.firstOrNull()?.text() ?: doc.title()
-            return listOf(
-                list
-                    .appendElement("li")
-                    .appendElement("a")
-                    .attr("href", name)
-                    .text(label),
-            )
+            return links.ifEmpty {
+                val label = headings.firstOrNull()?.text() ?: doc.title()
+                listOf(
+                    list
+                        .appendElement("li")
+                        .appendElement("a")
+                        .attr("href", name)
+                        .text(label),
+                )
+            }
         }
         val parent = links.singleOrNull()?.parent()
         val outline = parent?.appendElement("ol") ?: list
@@ -160,8 +171,8 @@ private fun linkedContents(
     name: String,
     href: String,
 ): List<Element> {
-    val id = href.substringAfter('#', "").takeIf(String::isNotBlank) ?: return emptyList()
-    val start = doc.getElementById(id) ?: return emptyList()
+    val id = href.substringAfter('#', "").takeIf(String::isNotBlank)
+    val start = id?.let(doc::getElementById) ?: return emptyList()
     val links = linkedMapOf<String, Element>()
     for (node in doc
         .body()
@@ -171,9 +182,9 @@ private fun linkedContents(
         if (node.hasClass("deft-pagebreak") || node.id() in links) break
         val path = node.attr("href")
         val target = path.substringAfter('#', "")
-        if (node.normalName() == "a" && node.hasText() && target.isNotEmpty() &&
-            path.substringBefore('#') in setOf("", name) && doc.getElementById(target) != null
-        ) {
+        val localTarget = target.isNotEmpty() && path.substringBefore('#') in setOf("", name)
+        val namedLink = node.normalName() == "a" && node.hasText()
+        if (localTarget && namedLink && doc.getElementById(target) != null) {
             links.putIfAbsent(target, node)
         }
     }
@@ -183,8 +194,8 @@ private fun linkedContents(
 private fun pageTitles(doc: Document): Set<Element> {
     val titles = mutableSetOf<Element>()
     for (marker in doc.select(".deft-pagebreak")) {
-        val next = marker.nextElementSiblings().firstOrNull { it.hasText() } ?: continue
-        val heading = if (next.normalName() == "p") next else next.selectFirst("p") ?: continue
+        val next = marker.nextElementSiblings().firstOrNull { it.hasText() }
+        val heading = next?.takeIf { it.normalName() == "p" } ?: next?.selectFirst("p") ?: continue
         if (heading.text().length <= MAX_HEADING_LENGTH &&
             (heading.attr("align").equals("center", true) || heading.selectFirst("b,strong") != null)
         ) {
@@ -247,7 +258,6 @@ private fun divideAt(
     doc: Document,
     boundaries: Set<Element>,
 ): List<Document> {
-    if (boundaries.isEmpty()) return listOf(doc)
     val ancestors = boundaries.flatMap { it.parents() }.toSet()
     val children = doc.body().childNodes().toList()
     children.forEach { it.remove() }
@@ -279,16 +289,16 @@ private fun divideAt(
             node.childNodes().toList().forEach { visit(it, node) }
         } else {
             container(parent).appendChild(node)
-            hasContent = hasContent ||
-                when (node) {
-                    is TextNode -> !node.isBlank
-                    is Element ->
-                        node.hasText() || node.`is`("img,svg,video") ||
-                            node.selectFirst("img,svg,video") != null
-                    else -> false
-                }
+            hasContent = hasContent || node.hasReadingContent()
         }
     }
     children.forEach { visit(it, doc.body()) }
     return sections
 }
+
+private fun Node.hasReadingContent(): Boolean =
+    when (this) {
+        is TextNode -> !isBlank
+        is Element -> hasText() || `is`("img,svg,video") || selectFirst("img,svg,video") != null
+        else -> false
+    }

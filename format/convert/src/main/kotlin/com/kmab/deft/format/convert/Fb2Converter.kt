@@ -15,8 +15,10 @@ import java.io.InputStream
 import java.util.Base64
 import java.util.zip.ZipInputStream
 
+private const val CONVERSION_REVISION = 3
+
 object Fb2Converter : BookConverter {
-    override val version = 3
+    override val version = CONVERSION_REVISION
     override val formats = setOf(BookFormat.FB2)
 
     override fun extract(

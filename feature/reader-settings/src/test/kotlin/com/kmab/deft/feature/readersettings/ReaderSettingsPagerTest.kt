@@ -53,7 +53,11 @@ class ReaderSettingsPagerTest {
             compose.onNodeWithText(format.displayName).performScrollTo().performClick()
             compose.onNodeWithText("opening mode").performScrollTo().assertIsDisplayed()
             if (format == BookFormat.TXT) {
-                compose.onAllNodesWithText("scroll").onLast().performScrollTo().performClick()
+                compose
+                    .onAllNodesWithText("scroll")
+                    .onLast()
+                    .performScrollTo()
+                    .performClick()
                 compose.onNodeWithText("join wrapped lines").performScrollTo().performClick()
                 compose.onNodeWithText("encoding · automatic").performScrollTo().performClick()
                 compose.onNodeWithText("UTF-8").performClick()

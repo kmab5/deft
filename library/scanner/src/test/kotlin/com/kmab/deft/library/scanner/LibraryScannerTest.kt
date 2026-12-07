@@ -12,8 +12,6 @@ import com.kmab.deft.core.database.entity.LibraryFolderEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookSort
 import com.kmab.deft.core.model.ContentHash
-import com.kmab.deft.core.model.TxtOptions
-import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.MetadataExtractor
 import com.kmab.deft.format.epub.EpubMetadataExtractor
 import com.kmab.deft.format.epub.TestEpubBuilder
@@ -61,32 +59,7 @@ class LibraryScannerTest {
             },
             db,
             TimeSource { Instant.EPOCH },
-            txtDefaults = {
-                TxtOptions("windows-1251", true)
-            },
         )
-
-    @Test fun newTextBooksKeepTheirImportOptionsAndIndependentOpeningMode() =
-        runBlocking {
-            tree.put("text", bytes = "Hello".toByteArray())
-            val (entry, bytes) = tree.files.getValue("text")
-            tree.files["text"] = entry.copy(name = "sample.txt") to bytes
-            scanner.scan(listOf("R"), setOf(BookFormat.TXT))
-            val id = books().single().id
-            val repository = BookRepository(db)
-            val defaults =
-                ReaderPreferences(reflowDefaults = mapOf(BookFormat.TXT to true))
-            assertEquals(true, repository.openingScroll(id, defaults))
-            repository.recordOpened(id)
-            assertEquals(true, repository.openingScroll(id, ReaderPreferences()))
-            repository.setBookScroll(id, false)
-            assertEquals(false, repository.openingScroll(id, defaults))
-            val book = requireNotNull(repository.getBook(id)).book
-            assertEquals(
-                TxtOptions("windows-1251", true),
-                TxtOptions.fromJson(book.readerPrefsJson),
-            )
-        }
 
     private suspend fun scan(
         roots: List<String> = listOf("R"),

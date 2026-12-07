@@ -13,8 +13,10 @@ import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.Charset
 
+private const val CONVERSION_REVISION = 3
+
 object TxtConverter : TxtBookConverter {
-    override val version = 3
+    override val version = CONVERSION_REVISION
     override val formats = setOf(BookFormat.TXT)
 
     override fun extract(

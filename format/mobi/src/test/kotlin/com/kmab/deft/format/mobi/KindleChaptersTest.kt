@@ -49,6 +49,7 @@ class KindleChaptersTest {
             assertEquals(3, sections.size)
         }
     }
+
     @Test fun legacyParagraphsAndChapterBreaksUseReflowableSpacing() {
         val markup = """<a id="one"></a><p width="1em" height="0pt">One</p><mbp:pagebreak/>
             <a id="two"></a><br/><br/><br/><br/><br/><p>Chapter 2</p><pre>line one
@@ -97,6 +98,7 @@ class KindleChaptersTest {
             assertTrue(sections.last().getElementById("line") != null)
         }
     }
+
     @Test fun derivesMissingNavigationFromThePublishersLinkedContents() {
         val markup = """<guide><reference type="toc" href="#contents"/></guide><a id="contents"></a>
             <p><a href="#one">Arrival</a></p><p><a href="#two">Departure</a></p><mbp:pagebreak/>

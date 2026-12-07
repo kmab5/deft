@@ -78,13 +78,7 @@ internal class MobiEpub(
         val missingOutline = list.select("a").size <= 1
         for (name in markup) {
             val sections = chapters.prepare(name, list, missingOutline && name in readingOrder)
-            val item = items.values.firstOrNull { it.attr("href") == name } ?: continue
-            val ref = pkg.select("spine > itemref").firstOrNull { it.attr("idref") == item.id() } ?: continue
-            sections.drop(1).asReversed().forEach { path ->
-                val id = path.substringBeforeLast('.')
-                item.after(item.clone().attr("id", id).attr("href", path))
-                ref.after(ref.clone().attr("idref", id))
-            }
+            extendSpine(name, sections, pkg, items)
         }
         chapters.write { path, doc -> resource(path, serialize(doc)) }
         for (a in list.select("a")) a.attr("href", chapters.destination("", a.attr("href")))
@@ -105,6 +99,21 @@ internal class MobiEpub(
             .attr("media-type", "application/xhtml+xml")
         resource("nav.xhtml", serialize(nav))
         resource("content.opf", serialize(pkg))
+    }
+
+    private fun extendSpine(
+        name: String,
+        sections: List<String>,
+        pkg: Document,
+        items: Map<String, Element>,
+    ) {
+        val item = items.values.firstOrNull { it.attr("href") == name } ?: return
+        val ref = pkg.select("spine > itemref").firstOrNull { it.attr("idref") == item.id() } ?: return
+        sections.drop(1).asReversed().forEach { path ->
+            val id = path.substringBeforeLast('.')
+            item.after(item.clone().attr("id", id).attr("href", path))
+            ref.after(ref.clone().attr("idref", id))
+        }
     }
 
     private fun appendNavigation(

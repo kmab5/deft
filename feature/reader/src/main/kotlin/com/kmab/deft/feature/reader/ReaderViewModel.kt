@@ -56,7 +56,9 @@ internal data class ReaderSession(
 ) {
     val chapters by lazy { ChapterLabels(opened.publication.tableOfContents, opened.publication.readingOrder) }
     val chapterTicks by lazy {
-        positions.distinctBy { it.href }.filter { chapters.startsChapter(it.href) }
+        positions
+            .distinctBy { it.href }
+            .filter { chapters.startsChapter(it.href) }
             .mapNotNull { it.locations.totalProgression?.toFloat() }
     }
     val reflowable: Boolean get() = opened.publication.metadata.layout != org.readium.r2.shared.publication.Layout.FIXED
