@@ -1,0 +1,10 @@
+libmobi 0.12, copyright Bartek Fabiszewski and contributors.
+https://github.com/bfabiszewski/libmobi/tree/85dcfe803fc2a21020ddcf15c3eb66b93d388add
+Library and upstream test samples are distributed under LGPL-3.0-or-later.
+The accompanying license is libmobi-LGPL-3.0.txt. The included miniz source
+carries its upstream permissive license in its header. Android uses system zlib.
+
+The checked-in archive contains source only. To regenerate from an upstream
+Git checkout run "python format/mobi/vendor/bundle.py <checkout>". The allowlist
+omits encryption sources and command-line tools. The Android NDK builds the
+shared library for each supported ABI directly from this archive.
