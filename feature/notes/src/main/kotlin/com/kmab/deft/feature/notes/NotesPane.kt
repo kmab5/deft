@@ -27,6 +27,7 @@ import com.kmab.deft.library.notes.NoteFilter
 import com.kmab.deft.library.notes.NoteType
 import com.kmab.deft.library.notes.passageNeedsLocating
 import com.kmab.deft.library.notes.requestPassageLocation
+import org.json.JSONObject
 
 /** Hosts the notes pane and exposes its unfiltered count to the book's tabs. */
 @Composable
@@ -97,17 +98,7 @@ internal fun NotesScreen(
             onOpen = { entry ->
                 val reason = entry.openBlockReason()
                 if (reason == null) {
-                    val target =
-                        when {
-                            passageNeedsLocating(entry.locator) -> requestPassageLocation(entry.locator, entry.id)
-                            entry.bookFormat.needsConversion && entry.type != NoteType.BOOKMARK ->
-                                org.json
-                                    .JSONObject(entry.locator)
-                                    .put("deftSourceHighlight", entry.id)
-                                    .toString()
-                            else -> entry.locator
-                        }
-                    onOpen(entry.bookId, target)
+                    onOpen(entry.bookId, entry.readerTarget())
                 } else {
                     notices?.show(reason)
                 }
@@ -132,6 +123,14 @@ internal fun NotesScreen(
         }
     }
 }
+
+private fun NoteEntry.readerTarget(): String =
+    when {
+        passageNeedsLocating(locator) -> requestPassageLocation(locator, id)
+        bookFormat.needsConversion && type != NoteType.BOOKMARK ->
+            JSONObject(locator).put("deftSourceHighlight", id).toString()
+        else -> locator
+    }
 
 private fun markdownSendIntent(): Intent = Intent(Intent.ACTION_SEND).setType("text/markdown")
 
