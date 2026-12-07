@@ -34,6 +34,32 @@ import java.util.zip.ZipOutputStream
 class OfflineEpubEngineTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
+    @Test fun reconversionVerifiesTheSavedRangeThenRecoversOnlyUnambiguousQuotes() =
+        runTest {
+            val source = epub()
+            register(source)
+            OfflineEpubEngine(context).open(URI, hash(source.readBytes()), emptyList()).use { opened ->
+                val pub = opened.publication
+                val first = requireNotNull(pub.locatorFromLink(pub.readingOrder.first()))
+                val quote =
+                    org.readium.r2.shared.publication.Locator
+                        .Text(highlight = "A readable")
+                val ambiguous = first.copy(text = quote)
+                val moved = first.copy(text = quote.copy(after = " second chapter."))
+                val missing = first.copy(text = quote.copy(highlight = "absent"))
+                val reflowed = first.copy(text = quote.copy(highlight = "A   readable", after = " first chapter."))
+                val recovered = pub.recoverPassages(listOf(ambiguous, moved, missing, reflowed))
+                assertEquals(first.href, recovered[reflowed]?.href)
+                assertNull(recovered[ambiguous])
+                assertNull(recovered[missing])
+                val anchor = requireNotNull(recovered[moved])
+                assertTrue(anchor.href.toString().endsWith("two.xhtml"))
+                // Even with matching quotes elsewhere, the verified stored DOM range wins.
+                val exact = anchor.copy(text = quote)
+                assertEquals(anchor.href, pub.recoverPassages(listOf(exact))[exact]?.href)
+            }
+        }
+
     @Test fun bundledFontsUseThePublicationOriginAndServeTheOriginalAssetBytes() =
         runTest {
             val source = epub()
