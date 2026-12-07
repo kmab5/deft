@@ -1,7 +1,9 @@
 package com.kmab.deft.library.scanner
 
+import com.kmab.deft.core.model.BookConverter
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ExtractedMetadata
+import com.kmab.deft.core.model.FilenameMetadata
 import com.kmab.deft.core.model.MetadataException
 import com.kmab.deft.core.model.MetadataExtractor
 import java.io.FilterInputStream
@@ -21,6 +23,10 @@ class MetadataExtractorRegistry(
                 }
             }
         }
+
+    internal val converters = extractors.filterIsInstance<BookConverter>()
+
+    fun converter(format: BookFormat): BookConverter? = byFormat[format] as? BookConverter
 
     fun supports(format: BookFormat): Boolean = format in byFormat
 

@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /** Serializes scans on this instance. Files are only ever opened for reading. */
+@Suppress("LongParameterList") // Read-only scan inputs and the post-index preparation callback.
 class LibraryScanner(
     private val tree: DocumentTree,
     private val hasher: ContentHasher,
@@ -26,6 +27,7 @@ class LibraryScanner(
     private val coverStore: CoverStore,
     private val db: AppDatabase,
     private val time: TimeSource,
+    private val enqueuePreparation: suspend (Long) -> Unit = {},
 ) {
     private val mutex = Mutex()
     private val files get() = db.bookFileDao()
@@ -50,7 +52,7 @@ class LibraryScanner(
                         selected - accessible.toSet(),
                         onProgress,
                         shouldYield,
-                        books.fixedBooksWithoutMetadata().toMutableSet(),
+                        missingMetadata(),
                     )
                 try {
                     accessible.forEach { session.scanRoot(it) }
@@ -60,6 +62,19 @@ class LibraryScanner(
                 session.finish(removedRoots.distinct().filterNot { it in selected })
             }
         }
+
+    private suspend fun missingMetadata(): MutableSet<Long> =
+        books.fixedBooksWithoutMetadata().toMutableSet().apply {
+            for (converter in registry.converters) {
+                addAll(books.booksNeedingConverterMetadata(converter.formats, converter.version))
+            }
+        }
+
+    private suspend fun queueIfConvertible(book: BookEntity) {
+        if (book.converterMetadataVersion != null && !book.drmProtected && book.metadataError == null) {
+            enqueuePreparation(book.id)
+        }
+    }
 
     private suspend fun isAccessible(root: String): Boolean =
         try {
@@ -188,6 +203,9 @@ class LibraryScanner(
             val refresh = existing?.bookId in needsMetadata && registry.supports(format)
             if (existing != null && !refresh && fingerprintMatches(existing, entry)) {
                 useUnchanged(existing, entry)
+                if (existing.missing && registry.converter(format) != null) {
+                    books.getById(existing.bookId)?.let { queueIfConvertible(it) }
+                }
                 return true
             }
             return try {
@@ -243,11 +261,12 @@ class LibraryScanner(
                 if (known == null) {
                     extractBook(entry, format, hash, existing)
                 } else {
-                    if (known.id in needsMetadata && registry.supports(format)) {
+                    if (known.id in needsMetadata && known.format == format && registry.supports(format)) {
                         extractBook(entry, format, hash, existing, known.id)
                         needsMetadata.remove(known.id)
                     } else {
                         db.withTransaction { saveFile(existing, entry, known.id) }
+                        if (presentBefore[known.id].isNullOrEmpty() && known.id !in created) queueIfConvertible(known)
                     }
                     known.id
                 }
@@ -302,6 +321,7 @@ class LibraryScanner(
                     extractedSeriesIndex = metadata.seriesIndex,
                     drmProtected = metadata.drmProtected,
                     metadataError = metadataError,
+                    converterMetadataVersion = registry.converter(format)?.version,
                     addedAt = time.now(),
                 )
             val id =
@@ -317,6 +337,7 @@ class LibraryScanner(
                     saveFile(existing, entry, id)
                     id
                 }
+            queueIfConvertible(entity.copy(id = id))
             if (previousId == null) created += id
             return id
         }
@@ -342,6 +363,7 @@ class LibraryScanner(
                     extractedSeriesIndex = entity.extractedSeriesIndex,
                     drmProtected = entity.drmProtected,
                     metadataError = entity.metadataError,
+                    converterMetadataVersion = entity.converterMetadataVersion,
                 ),
             )
         }
@@ -422,10 +444,7 @@ class LibraryScanner(
     private fun fingerprintMatches(
         file: BookFileEntity,
         entry: DocumentEntry,
-    ): Boolean {
-        val usable = entry.size >= 0 && entry.lastModified > 0
-        return usable && file.size == entry.size && file.lastModified == entry.lastModified
-    }
+    ): Boolean = DocumentStamp(entry.size, entry.lastModified).matches(file.size, file.lastModified)
 
     private suspend fun saveFile(
         existing: BookFileEntity?,
