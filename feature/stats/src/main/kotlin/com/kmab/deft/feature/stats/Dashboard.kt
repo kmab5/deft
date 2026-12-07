@@ -196,9 +196,11 @@ internal fun PersonalBests(records: PersonalRecords) {
             "longest streak" to days(records.longestStreak),
             "books in one month" to records.mostBooksInMonth.toString(),
         )
+    // Personal bests are always purple, in Ink and Paper alike.
+    val purple = LocalDeftColors.current.accentText
     StatsPanel {
         SectionTitle("Personal bests", DeftActionIcons.Trophy)
-        rows.forEach { (label, value) -> ValueRow(label, value) }
+        rows.forEach { (label, value) -> ValueRow(label, value, purple) }
     }
 }
 

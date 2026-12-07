@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -60,6 +61,7 @@ internal fun SectionTitle(
 internal fun ValueRow(
     label: String,
     value: String,
+    valueColor: Color = LocalDeftColors.current.text,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -67,7 +69,7 @@ internal fun ValueRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(label, Modifier.weight(1f), style = DeftTypography.body, color = LocalDeftColors.current.muted)
-        Text(value, style = DeftTypography.mono, color = LocalDeftColors.current.text)
+        Text(value, style = DeftTypography.mono, color = valueColor)
     }
 }
 
