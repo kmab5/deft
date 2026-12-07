@@ -750,7 +750,14 @@ private fun ReaderSheets(
                     options = model.search::options,
                 )
             }
-            ReaderSheet.SETTINGS -> ReaderPreferencesPanel(Modifier.fillMaxWidth(), manageAssets = false)
+            ReaderSheet.SETTINGS -> {
+                val preferences by model.preferences.collectAsStateWithLifecycle()
+                ReaderPreferencesPanel(
+                    Modifier.fillMaxWidth(),
+                    currentMode = preferences.scroll,
+                    onReadingModeChange = model::changeReadingMode,
+                )
+            }
             ReaderSheet.CONTENTS -> {
                 val annotations by model.annotations.state.collectAsStateWithLifecycle()
                 ReaderContentsPanel(

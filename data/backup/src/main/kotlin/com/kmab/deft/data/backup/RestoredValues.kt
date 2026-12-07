@@ -5,8 +5,11 @@ import com.kmab.deft.core.database.fixedPreferences
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.CategoryOrder
 import com.kmab.deft.core.model.HighlightColor
+import com.kmab.deft.core.model.LayoutKind
 import com.kmab.deft.core.model.ReadThroughOutcome
+import com.kmab.deft.core.model.TxtOptions
 import org.json.JSONArray
+import org.json.JSONObject
 import java.time.ZoneOffset
 
 internal fun validateRestoredValues(db: SupportSQLiteDatabase) {
@@ -30,12 +33,7 @@ internal fun validateRestoredValues(db: SupportSQLiteDatabase) {
     db.query("SELECT DISTINCT format, readerPrefsJson FROM books WHERE readerPrefsJson IS NOT NULL").use { rows ->
         while (rows.moveToNext()) {
             val json = rows.getString(1)
-            if (rows.getString(0) == BookFormat.TXT.name) {
-                com.kmab.deft.core.model.TxtOptions
-                    .fromJson(json)
-            } else {
-                require(fixedPreferences(json) != null) { "Invalid fixed-layout preferences in backup." }
-            }
+            validateBookPreferences(BookFormat.valueOf(rows.getString(0)), json)
         }
     }
     db.query("SELECT canonicalAuthors FROM edition_matches").use { rows ->
@@ -44,6 +42,18 @@ internal fun validateRestoredValues(db: SupportSQLiteDatabase) {
     db.query("SELECT candidates FROM matching_queue").use { rows ->
         while (rows.moveToNext()) validateCandidates(JSONArray(rows.getString(0)))
     }
+}
+
+private fun validateBookPreferences(
+    format: BookFormat,
+    json: String,
+) {
+    // Earlier releases accepted a valid fixed-view payload for any non-TXT library entry.
+    if (format != BookFormat.TXT && fixedPreferences(json) != null) return
+    require(format.layout == LayoutKind.REFLOWABLE) { "Invalid fixed-layout preferences in backup." }
+    val scroll = JSONObject(json).opt("scroll")
+    require(scroll is Boolean || (format == BookFormat.TXT && scroll == null)) { "Invalid reading mode in backup." }
+    if (format == BookFormat.TXT) TxtOptions.fromJson(json)
 }
 
 private inline fun <reified T : Enum<T>> validateEnum(

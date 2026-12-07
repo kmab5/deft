@@ -142,7 +142,13 @@ internal fun <T> Choices(
 ) {
     val colors = LocalDeftColors.current
     Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = DeftTypography.body, color = if (enabled) colors.text else colors.muted)
+        if (label.isNotEmpty()) {
+            Text(
+                label,
+                style = DeftTypography.body,
+                color = if (enabled) colors.text else colors.muted,
+            )
+        }
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             values.forEach { value ->
                 val active = selected == value

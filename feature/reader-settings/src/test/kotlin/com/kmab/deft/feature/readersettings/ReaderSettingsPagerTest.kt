@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,8 +24,10 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.DeftTheme
+import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ReaderPreferences
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +44,26 @@ class ReaderSettingsPagerTest {
 
     @After fun resetScale() {
         RuntimeEnvironment.setFontScale(1f)
+    }
+
+    @Test fun generalSettingsOfferOpeningDefaultsForEveryFormat() {
+        show(manageAssets = true)
+        compose.onNodeWithText("page").performClick()
+        for (format in BookFormat.entries) {
+            compose.onNodeWithText(format.displayName).performScrollTo().performClick()
+            compose.onNodeWithText("opening mode").performScrollTo().assertIsDisplayed()
+            if (format == BookFormat.TXT) {
+                compose.onAllNodesWithText("scroll").onLast().performScrollTo().performClick()
+                compose.onNodeWithText("join wrapped lines").performScrollTo().performClick()
+                compose.onNodeWithText("encoding · automatic").performScrollTo().performClick()
+                compose.onNodeWithText("UTF-8").performClick()
+                compose.runOnIdle {
+                    assertEquals(mapOf(BookFormat.TXT to true), preferences.value.reflowDefaults)
+                    assertEquals("UTF-8", preferences.value.txtDefaults.encoding)
+                    assertTrue(preferences.value.txtDefaults.joinWrappedLines)
+                }
+            }
+        }
     }
 
     @Test fun fullSettingsSwipesAndTabClicksStaySynchronized() {

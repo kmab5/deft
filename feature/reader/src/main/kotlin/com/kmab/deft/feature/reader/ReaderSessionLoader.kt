@@ -5,6 +5,7 @@ import android.net.Uri
 import com.kmab.deft.core.database.model.BookDetails
 import com.kmab.deft.core.model.LayoutKind
 import com.kmab.deft.core.model.ReaderFont
+import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.feature.readersettings.ReaderFontRepository
 import com.kmab.deft.format.readium.OfflineEpubEngine
 import com.kmab.deft.format.readium.OpenedEpub
@@ -31,6 +32,7 @@ internal class ReaderSessionLoader(
     suspend fun load(
         bookId: Long,
         restored: String?,
+        defaults: ReaderPreferences,
         preparing: () -> Unit,
     ): ReaderSession {
         val details = books.getBook(bookId) ?: throw ReaderOpenException("This book is no longer in Deft.")
@@ -64,6 +66,7 @@ internal class ReaderSessionLoader(
                     initial,
                     version,
                     highlight.unresolved,
+                    openingScroll = books.openingScroll(bookId, defaults),
                 )
             retained = true
             return session

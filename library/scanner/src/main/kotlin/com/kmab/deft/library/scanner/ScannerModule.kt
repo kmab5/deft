@@ -6,6 +6,7 @@ import com.kmab.deft.core.common.ContentHasher
 import com.kmab.deft.core.common.SystemTimeSource
 import com.kmab.deft.core.common.TimeSource
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.datastore.ReaderSettingsRepository
 import com.kmab.deft.format.convert.Fb2Converter
 import com.kmab.deft.format.convert.TxtConverter
 import com.kmab.deft.format.epub.EpubMetadataExtractor
@@ -16,6 +17,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
 import javax.inject.Singleton
 
 @Module
@@ -68,6 +70,7 @@ object ScannerModule {
         time: TimeSource,
         registry: MetadataExtractorRegistry,
         scheduler: PreparationScheduler,
+        settings: ReaderSettingsRepository,
     ): LibraryScanner =
         LibraryScanner(
             tree,
@@ -77,5 +80,6 @@ object ScannerModule {
             db,
             time,
             scheduler::enqueue,
+            txtDefaults = { settings.preferences.first().txtDefaults },
         )
 }

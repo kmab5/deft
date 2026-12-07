@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kmab.deft.core.designsystem.DeftSheet
 import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.core.model.ReaderPreferences
+import com.kmab.deft.feature.readersettings.PlaybackIntervalSlider
 import kotlinx.coroutines.delay
 
 internal data class FixedPlaybackSettings(

@@ -12,6 +12,7 @@ import com.kmab.deft.core.model.ReaderMargins
 import com.kmab.deft.core.model.ReaderOrientation
 import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.ReaderTheme
+import com.kmab.deft.core.model.TxtOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -67,7 +68,14 @@ class ReaderSettingsRepositoryTest {
                     autoScrollEnabled = true,
                     autoScrollMeasured = true,
                     autoScrollSeconds = 3_600,
-                    fixedDefaults = mapOf(BookFormat.DJVU to FixedStart(false, FixedFit.HEIGHT)),
+                    reflowDefaults = mapOf(BookFormat.TXT to true, BookFormat.EPUB to false),
+                    txtDefaults = TxtOptions("windows-1251", true),
+                    fixedDefaults =
+                        mapOf(
+                            BookFormat.DJVU to FixedStart(false, FixedFit.HEIGHT, crop = true, inverted = true),
+                            BookFormat.CBZ to
+                                FixedStart(true, FixedFit.PAGE, rtl = false, horizontal = true, lineSweep = true),
+                        ),
                 )
             try {
                 first.upsertTheme(custom)

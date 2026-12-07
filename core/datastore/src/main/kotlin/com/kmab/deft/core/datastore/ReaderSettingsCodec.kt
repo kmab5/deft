@@ -2,6 +2,7 @@ package com.kmab.deft.core.datastore
 
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.FixedFit
+import com.kmab.deft.core.model.FixedPreferences
 import com.kmab.deft.core.model.FixedStart
 import com.kmab.deft.core.model.LayoutKind
 import com.kmab.deft.core.model.PageAnimation
@@ -11,6 +12,7 @@ import com.kmab.deft.core.model.ReaderOrientation
 import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.ReaderTheme
 import com.kmab.deft.core.model.ReaderThemes
+import com.kmab.deft.core.model.TxtOptions
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -47,6 +49,12 @@ internal object ReaderSettingsCodec {
                 autoScrollEnabled = json.optBoolean("autoScrollEnabled", defaults.autoScrollEnabled),
                 autoScrollMeasured = json.optBoolean("autoScrollMeasured", defaults.autoScrollMeasured),
                 autoScrollSeconds = json.optInt("autoScrollSeconds", defaults.autoScrollSeconds),
+                reflowDefaults = reflowStarts(json.optJSONObject("reflowDefaults")),
+                txtDefaults =
+                    TxtOptions(
+                        json.optString("txtEncoding").takeIf { it in TxtOptions.encodings },
+                        json.optBoolean("txtJoinWrappedLines"),
+                    ),
                 fixedDefaults = fixedStarts(json.optJSONObject("fixedDefaults")),
                 orientation =
                     ReaderOrientation.entries.find { it.name == json.optString("orientation") }
@@ -84,16 +92,37 @@ internal object ReaderSettingsCodec {
                 put("autoScrollMeasured", value.autoScrollMeasured)
                 put("autoScrollSeconds", value.autoScrollSeconds)
                 put("orientation", value.orientation.name)
+                put("txtEncoding", value.txtDefaults.encoding)
+                put("txtJoinWrappedLines", value.txtDefaults.joinWrappedLines)
+                put("reflowDefaults", JSONObject(value.reflowDefaults.mapKeys { it.key.name }))
                 put(
                     "fixedDefaults",
                     JSONObject().apply {
                         value.fixedDefaults.forEach { (format, start) ->
-                            val entry = JSONObject().put("continuous", start.continuous).put("fit", start.fit.name)
-                            put(format.name, entry)
+                            put(format.name, start.toJson())
                         }
                     },
                 )
             }.toString()
+
+    private fun FixedStart.toJson() =
+        JSONObject()
+            .put("continuous", continuous)
+            .put("fit", fit.name)
+            .put("inverted", inverted)
+            .put("crop", crop)
+            .put("rtl", rtl)
+            .put("horizontal", horizontal)
+            .put("animateScroll", animateScroll)
+            .put("lineSweep", lineSweep)
+            .put("sweepSeconds", sweepSeconds)
+
+    private fun reflowStarts(settings: JSONObject?): Map<BookFormat, Boolean> =
+        buildMap {
+            for (format in BookFormat.entries.filter { it.layout == LayoutKind.REFLOWABLE }) {
+                (settings?.opt(format.name) as? Boolean)?.let { put(format, it) }
+            }
+        }
 
     private fun fixedStarts(settings: JSONObject?): Map<BookFormat, FixedStart> =
         buildMap {
@@ -101,7 +130,25 @@ internal object ReaderSettingsCodec {
                 val value = settings?.optJSONObject(format.name) ?: continue
                 val fit = FixedFit.entries.find { it.name == value.optString("fit") }
                 val continuous = value.opt("continuous") as? Boolean
-                if (continuous != null && fit != null) put(format, FixedStart(continuous, fit))
+                if (continuous != null && fit != null) {
+                    put(
+                        format,
+                        FixedStart(
+                            continuous,
+                            fit,
+                            inverted = value.optBoolean("inverted"),
+                            crop = value.optBoolean("crop"),
+                            rtl = value.opt("rtl") as? Boolean,
+                            horizontal = value.optBoolean("horizontal"),
+                            animateScroll = value.optBoolean("animateScroll", true),
+                            lineSweep = value.optBoolean("lineSweep"),
+                            sweepSeconds =
+                                value
+                                    .optInt("sweepSeconds", FixedPreferences.DEFAULT_SWEEP_SECONDS)
+                                    .coerceIn(FixedPreferences.SWEEP_SECONDS_RANGE),
+                        ),
+                    )
+                }
             }
         }
 

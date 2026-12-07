@@ -8,6 +8,7 @@ import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.BookFileEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ContentHash
+import com.kmab.deft.core.model.TxtOptions
 import com.kmab.deft.core.model.sortTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,6 +29,7 @@ class LibraryScanner(
     private val db: AppDatabase,
     private val time: TimeSource,
     private val enqueuePreparation: suspend (Long) -> Unit = {},
+    private val txtDefaults: suspend () -> TxtOptions = { TxtOptions() },
 ) {
     private val mutex = Mutex()
     private val files get() = db.bookFileDao()
@@ -53,6 +55,7 @@ class LibraryScanner(
                         onProgress,
                         shouldYield,
                         missingMetadata(),
+                        txtDefaults(),
                     )
                 try {
                     accessible.forEach { session.scanRoot(it) }
@@ -103,6 +106,7 @@ class LibraryScanner(
         private val onProgress: suspend (ScanProgress) -> Unit,
         private val shouldYield: () -> Boolean,
         private val needsMetadata: MutableSet<Long>,
+        private val txtStart: TxtOptions,
     ) {
         private val existingFiles = before.associateBy { it.uri }
         private val presentBefore = before.filterNot { it.missing }.groupBy { it.bookId }
@@ -323,6 +327,7 @@ class LibraryScanner(
                     metadataError = metadataError,
                     converterMetadataVersion = registry.converter(format)?.version,
                     addedAt = time.now(),
+                    readerPrefsJson = if (format == BookFormat.TXT) txtStart.toJson(null) else null,
                 )
             val id =
                 db.withTransaction {

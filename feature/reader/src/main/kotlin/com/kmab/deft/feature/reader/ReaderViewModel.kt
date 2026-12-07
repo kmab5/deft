@@ -31,7 +31,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -50,6 +52,7 @@ internal data class ReaderSession(
     val initialLocator: Locator?,
     val converterVersion: Int? = null,
     val initialReattachment: Long? = null,
+    val openingScroll: Boolean? = null,
 ) {
     val reflowable: Boolean get() = opened.publication.metadata.layout != org.readium.r2.shared.publication.Layout.FIXED
 }
@@ -98,7 +101,11 @@ internal class ReaderViewModel
                 SharingStarted.Eagerly,
                 TrackingPreferences(),
             )
-        val preferences = settings.preferences.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderPreferences())
+        private val bookScroll = MutableStateFlow<Boolean?>(null)
+        val preferences =
+            combine(settings.preferences, bookScroll) { global, scroll ->
+                if (scroll == null) global else global.copy(scroll = scroll)
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderPreferences())
         val themes = settings.customThemes.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
         val advancedSearch =
             librarySettings.settings
@@ -136,10 +143,12 @@ internal class ReaderViewModel
                 try {
                     reattachment.restoreRequest(restored)
                     val snapshot = tracking.prepare(bookId)
+                    val defaults = settings.preferences.first()
                     val session =
-                        ReaderSessionLoader(context, books, fonts, preparation).load(bookId, restored) {
+                        ReaderSessionLoader(context, books, fonts, preparation).load(bookId, restored, defaults) {
                             mutableState.update { it.copy(preparing = true) }
                         }
+                    bookScroll.value = session.openingScroll
                     tracking.navigation(
                         session.positions.size,
                         session.opened.publication.metadata.layout == org.readium.r2.shared.publication.Layout.FIXED,
@@ -172,6 +181,17 @@ internal class ReaderViewModel
 
         fun measuredPace(bookId: Long) =
             stats.observe().map { history -> history.book(bookId).pagesPerHour ?: history.overallPagesPerHour }
+
+        fun changeReadingMode(scroll: Boolean) =
+            action {
+                val id = state.value.session?.bookId ?: return@action
+                if (bookScroll.value == null) {
+                    settings.update { it.copy(scroll = scroll) }
+                } else {
+                    books.setBookScroll(id, scroll)
+                    bookScroll.value = scroll
+                }
+            }
 
         fun saveAutoScrollPace(
             measured: Boolean,

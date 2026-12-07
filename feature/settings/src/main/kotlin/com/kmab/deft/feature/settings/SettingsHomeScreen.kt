@@ -58,7 +58,12 @@ fun SettingsHomeScreen(
                         onLibrary,
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
-                    SettingsCategory("reader", "Text, themes and page controls.", DeftIcons.Books, onReader)
+                    SettingsCategory(
+                        "reader",
+                        "Text, themes, page controls and defaults for new books.",
+                        DeftIcons.Books,
+                        onReader,
+                    )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
                     SettingsCategory(
                         "tracking",

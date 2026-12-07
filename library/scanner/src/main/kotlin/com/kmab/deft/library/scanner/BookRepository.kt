@@ -10,6 +10,7 @@ import com.kmab.deft.core.database.toJson
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookSort
 import com.kmab.deft.core.model.FixedPreferences
+import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.core.model.ReadingPosition
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.withLock
@@ -52,6 +53,31 @@ class BookRepository
                     )
                 }
             }
+
+        suspend fun openingScroll(
+            id: Long,
+            defaults: ReaderPreferences,
+        ): Boolean? =
+            db.withTransaction {
+                val book = requireNotNull(db.bookDao().getById(id))
+                val json = book.readerPrefsJson?.let(::JSONObject) ?: JSONObject()
+                val existing = json.opt("scroll") as? Boolean
+                if (existing != null || book.lastOpenedAt != null) return@withTransaction existing
+                defaults.reflowDefaults[book.format]?.also {
+                    db.bookDao().saveReaderPreferences(id, json.put("scroll", it).toString())
+                }
+            }
+
+        suspend fun setBookScroll(
+            id: Long,
+            scroll: Boolean,
+        ) {
+            db.withTransaction {
+                val book = requireNotNull(db.bookDao().getById(id))
+                val json = book.readerPrefsJson?.let(::JSONObject) ?: JSONObject()
+                db.bookDao().saveReaderPreferences(id, json.put("scroll", scroll).toString())
+            }
+        }
 
         suspend fun saveTxtOptions(
             id: Long,

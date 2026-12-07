@@ -42,6 +42,8 @@ fun ReaderSettingsScreen(onBack: () -> Unit) {
 fun ReaderPreferencesPanel(
     modifier: Modifier = Modifier,
     manageAssets: Boolean = false,
+    currentMode: Boolean? = null,
+    onReadingModeChange: ((Boolean) -> Unit)? = null,
 ) {
     val viewModel: ReaderSettingsViewModel = hiltViewModel()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
@@ -60,7 +62,7 @@ fun ReaderPreferencesPanel(
     LaunchedEffect(viewModel) { viewModel.errors.collect { notices.show(it, DeftNoticeKind.Error) } }
     Box(modifier) {
         ReaderPreferencesContent(
-            preferences,
+            if (currentMode == null) preferences else preferences.copy(scroll = currentMode),
             themes,
             fonts,
             viewModel::update,
@@ -71,6 +73,7 @@ fun ReaderPreferencesPanel(
             },
             onDeleteTheme = { themeToDelete = it },
             manageAssets = manageAssets,
+            changeReadingMode = onReadingModeChange ?: { mode -> viewModel.update { it.copy(scroll = mode) } },
         )
         DeftNoticeHost(notices, Modifier.align(Alignment.BottomCenter))
     }
