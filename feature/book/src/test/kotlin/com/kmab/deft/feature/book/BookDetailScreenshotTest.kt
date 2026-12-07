@@ -2,6 +2,7 @@ package com.kmab.deft.feature.book
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,6 +48,19 @@ class BookDetailScreenshotTest {
     @Test fun paper() = render(false, 1f, "paper")
 
     @Test fun inkLargeText() = render(true, 1.5f, "ink-large")
+
+    @Test fun preparingKeepsTheReadingActionInPlaceAndBackAvailable() {
+        val state = BookDetailState(bookFixture(), false, tracking = trackingFixture())
+        compose.setContent {
+            DeftTheme(darkTheme = true) {
+                BookDetailScreen(state, {}, {}, {}, {}, preparing = true)
+            }
+        }
+        compose.onNodeWithText("continue").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText("preparing your book").assertIsDisplayed()
+        compose.onNodeWithContentDescription("back").assertIsDisplayed()
+        capture("book-preparing-ink")
+    }
 
     @Test
     @Config(qualifiers = "w852dp-h393dp-420dpi")

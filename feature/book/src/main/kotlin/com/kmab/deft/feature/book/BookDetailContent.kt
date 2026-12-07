@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,7 +44,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
@@ -64,6 +65,7 @@ import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.designsystem.icons.DeftIcons
 import com.kmab.deft.core.designsystem.privateCoverFile
 import com.kmab.deft.feature.organization.BookAuthorLinks
+import com.kmab.deft.feature.organization.BookAuthorText
 import com.kmab.deft.feature.organization.BookOrganizationPanels
 import kotlin.math.roundToInt
 
@@ -100,16 +102,7 @@ internal fun BookDetailBody(
             AnimatedVisibility(personalRecord.isNotEmpty()) {
                 PersonalBestStrip(displayedRecord, onDismiss = clearRecord)
             }
-            BookIdentityPanel(details, busy, preparing, organization?.openAuthor, onRead)
-            if (preparing || backgroundPreparation) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(
-                        if (preparing) "Preparing your book. You can leave this page." else "Preparing in background",
-                        style = DeftTypography.label,
-                    )
-                }
-            }
+            BookIdentityPanel(details, busy, preparing, backgroundPreparation, organization?.openAuthor, onRead)
             if (organization != null && !details.book.ignored) {
                 BookOrganizationPanels(details.book.id, organization.openCategory, organization.openBook)
             }
@@ -128,6 +121,7 @@ private fun BookIdentityPanel(
     details: BookDetails,
     busy: Boolean,
     preparing: Boolean,
+    backgroundPreparation: Boolean,
     openAuthor: ((Long) -> Unit)?,
     onRead: () -> Unit,
 ) {
@@ -157,19 +151,24 @@ private fun BookIdentityPanel(
                     }
                 } else {
                     Row(
-                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Bottom,
+                        verticalAlignment = Alignment.Top,
                     ) {
                         DetailCover(details, Modifier.width(104.dp))
-                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 156.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             BookIdentity(details, openAuthor)
-                            Spacer(Modifier.weight(1f).height(12.dp))
-                            Box(Modifier.align(Alignment.End)) { BookReadAction(details, busy, preparing, onRead) }
+                            Box(Modifier.align(Alignment.End).padding(top = 12.dp)) {
+                                BookReadAction(details, busy, preparing, onRead)
+                            }
                         }
                     }
                 }
                 SavedProgress(details)
+                if (preparing || backgroundPreparation) PreparationStatus(preparing)
             }
         }
     }
@@ -186,7 +185,7 @@ private fun BookIdentity(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(details.displayTitle(), style = DeftTypography.headline, color = colors.text)
         if (openAuthor == null || details.book.ignored) {
-            Text(details.displayAuthors(), style = DeftTypography.body, color = colors.muted)
+            BookAuthorText(details.displayAuthors())
         } else {
             BookAuthorLinks(details.book.id, details.displayAuthors(), openAuthor)
         }
@@ -227,15 +226,39 @@ private fun BookReadAction(
     onRead: () -> Unit,
 ) {
     DeftButton(
-        when {
-            preparing -> "preparing book…"
-            details.book.currentLocator == null -> "read"
-            else -> "continue"
-        },
+        if (details.book.currentLocator == null) "read" else "continue",
         onRead,
         enabled = !busy && !preparing,
         icon = DeftIcons.Books,
     )
+}
+
+@Composable
+private fun PreparationStatus(foreground: Boolean) {
+    val colors = LocalDeftColors.current
+    Surface(color = colors.surface2, shape = DeftShapes.small) {
+        Column(
+            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column {
+                Text(
+                    if (foreground) "preparing your book" else "preparing in background",
+                    style = DeftTypography.label,
+                    color = colors.text,
+                )
+                if (foreground) {
+                    Text("You can leave this page.", style = DeftTypography.body, color = colors.muted)
+                }
+            }
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = colors.accent,
+                trackColor = colors.line2,
+                gapSize = 0.dp,
+            )
+        }
+    }
 }
 
 @Composable
