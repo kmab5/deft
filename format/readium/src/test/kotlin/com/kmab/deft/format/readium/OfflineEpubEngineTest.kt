@@ -20,6 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.util.Url
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -58,7 +59,7 @@ class OfflineEpubEngineTest {
                 val json = anchor.copy(text = quote).toJSON()
                 val range = json.getJSONObject("locations").getJSONObject("domRange")
                 range.getJSONObject("start").put("childOffset", 0)
-                val exact = requireNotNull(org.readium.r2.shared.publication.Locator.fromJSON(json))
+                val exact = requireNotNull(Locator.fromJSON(json))
                 assertEquals(anchor.href, pub.recoverPassages(listOf(exact))[exact]?.href)
             }
         }

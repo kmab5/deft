@@ -155,13 +155,26 @@ private class ChapterPassages(
         return if (index >= 0 && offset in 0..nodes[index].wholeText.length) offsets[index] + offset else null
     }
 
-    private fun elementOffset(element: Element, childOffset: Int): Int? {
+    private fun elementOffset(
+        element: Element,
+        childOffset: Int,
+    ): Int? {
         if (childOffset !in 0..element.childNodeSize()) return null
-        val first = element.nodeStream().filter { it is TextNode && it.wholeText.isNotEmpty() }.findFirst().orElse(null)
+        val first =
+            element
+                .nodeStream()
+                .filter { it is TextNode && it.wholeText.isNotEmpty() }
+                .findFirst()
+                .orElse(null)
         val index = nodes.indexOf(first)
-        val preceding = element.childNodes().take(childOffset).sumOf { child ->
-            child.nodeStream().filter { it is TextNode }.mapToInt { (it as TextNode).wholeText.length }.sum()
-        }
+        val preceding =
+            element.childNodes().take(childOffset).sumOf { child ->
+                child
+                    .nodeStream()
+                    .filter { it is TextNode }
+                    .mapToInt { (it as TextNode).wholeText.length }
+                    .sum()
+            }
         return offsets.getOrNull(index)?.plus(preceding)
     }
 
