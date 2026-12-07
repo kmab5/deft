@@ -26,7 +26,7 @@ class OrganizationMigrationTest {
                     AppDatabase::class.java,
                 ).build()
         try {
-            assertEquals(14, db.openHelper.writableDatabase.version)
+            assertEquals(15, db.openHelper.writableDatabase.version)
         } finally {
             db.close()
         }
@@ -43,6 +43,14 @@ class OrganizationMigrationTest {
                 val book = db.bookDao().getById(1)!!
                 assertEquals("kept-locator", book.currentLocator)
                 assertEquals(4.5, book.rating!!, 0.0)
+                assertEquals(book.rating, book.ratingOverride)
+                assertNull(
+                    db
+                        .trackingDao()
+                        .getReadThroughs(1)
+                        .single()
+                        .rating,
+                )
                 assertEquals("kept review", book.review)
                 assertEquals(1, db.trackingDao().getReadThroughs(1).size)
                 val session = db.trackingDao().getSessions(1).single()

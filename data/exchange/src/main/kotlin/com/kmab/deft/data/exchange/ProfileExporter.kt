@@ -58,6 +58,7 @@ class ProfileExporter(
         put("format", value.format)
         put("state", value.state.name)
         put("rating", value.rating ?: JSONObject.NULL)
+        value.ratingOverride?.let { put("ratingOverride", it) }
         put("favorite", value.favorite)
         value.fixedPreferences?.let { put("fixedLayout", it.toJson()) }
         put("activeSeconds", snapshot.history.book(value.id).activeSeconds)
@@ -69,6 +70,7 @@ class ProfileExporter(
                         put("outcome", read.outcome.name)
                         put("startedAt", read.startedAt.toString())
                         put("endedAt", read.endedAt?.toString())
+                        read.rating?.let { put("rating", it) }
                     }
                 },
             ),
@@ -102,6 +104,7 @@ class ProfileExporter(
             put("quote", includedQuote)
             put("chapter", chapter)
             put("page", page)
+            anchor?.let { put("anchor", JSONObject(it)) }
             if (includedNote != null && point != null) {
                 put("point", JSONObject().put("x", point.first).put("y", point.second))
                 put("pinColor", pinColor)

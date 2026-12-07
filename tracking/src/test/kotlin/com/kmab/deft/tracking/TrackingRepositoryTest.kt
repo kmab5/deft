@@ -330,6 +330,31 @@ class TrackingRepositoryTest {
             assertEquals(BookAssessment(4.5, true, "kept"), reads.observeAll().first()[book]!!.assessment)
         }
 
+    @Test fun latestRatedAttemptDrivesBookRatingUntilManuallyOverridden() =
+        runBlocking {
+            val ratings = RatingRepository(db)
+            val first =
+                db.trackingDao().insertReadThrough(
+                    com.kmab.deft.core.database.entity
+                        .ReadThroughEntity(bookId = book, startedAt = now),
+                )
+            val second =
+                db.trackingDao().insertReadThrough(
+                    com.kmab.deft.core.database.entity
+                        .ReadThroughEntity(bookId = book, startedAt = now.plusSeconds(10)),
+                )
+            ratings.rateReadThrough(book, second, 4.0)
+            ratings.rateReadThrough(book, first, 2.0)
+            assertEquals(4.0, reads.get(book).assessment.rating)
+            ratings.setBookRating(book, 3.5)
+            ratings.rateReadThrough(book, second, 5.0)
+            assertEquals(3.5, reads.get(book).assessment.rating)
+            ratings.setBookRating(book, null)
+            assertEquals(5.0, reads.get(book).assessment.rating)
+            reads.delete(second)
+            assertEquals(2.0, reads.get(book).assessment.rating)
+        }
+
     @Test fun ratingsAndPrivateReviewPersistOnMissingProtectedBooks() =
         runBlocking<Unit> {
             val existing = db.bookDao().getById(book)!!

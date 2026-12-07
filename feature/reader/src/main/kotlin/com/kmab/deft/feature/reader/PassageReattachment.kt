@@ -33,7 +33,7 @@ internal class PassageReattachment(
 
     fun restoreRequest(restored: String?) {
         val requested = restored?.let { runCatching { JSONObject(it).optLong("deftLocateHighlight") }.getOrNull() }
-        if (requested != null && requested > 0) begin(requested)
+        if (requested != null && requested != 0L) begin(requested)
     }
 
     fun begin(highlightId: Long?) {

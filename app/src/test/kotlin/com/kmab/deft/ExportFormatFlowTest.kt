@@ -5,6 +5,7 @@ import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -89,6 +91,35 @@ class ExportFormatFlowTest {
         }
     }
 
+    @Test fun editingAGroupChangesTheRepresentativeInTheSavedProfile() {
+        openExportWithOneMatch(anotherEdition = true)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("group similar editions").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("group similar editions").performScrollTo().performClick()
+        compose.onNodeWithText("edit").performClick()
+        compose.onNodeWithText("use as representative").performClick()
+        compose.onNodeWithText("save group").performClick()
+        compose.onNodeWithContentDescription("close").performClick()
+        compose.onNodeWithText("1 book to export").assertIsDisplayed()
+        compose.onNodeWithText("save file").performClick()
+        val shadow = shadowOf(compose.activity)
+        compose.waitUntil(10_000) { shadow.peekNextStartedActivityForResult() != null }
+        val request = shadow.nextStartedActivityForResult
+        val filename = requireNotNull(request.intent.getStringExtra(Intent.EXTRA_TITLE))
+        val file = File(compose.activity.cacheDir, "exchange").walk().single { it.name == filename }
+        val books = JSONObject(file.readText()).getJSONArray("books")
+        assertEquals(1, books.length())
+        assertEquals("b".repeat(64), books.getJSONObject(0).getString("contentHash"))
+        compose.runOnUiThread {
+            compose.activity.activityResultRegistry.dispatchResult(
+                request.requestCode,
+                Activity.RESULT_CANCELED,
+                Intent(),
+            )
+        }
+    }
+
     private fun checkFilename(
         filename: String,
         example: Example,
@@ -107,7 +138,7 @@ class ExportFormatFlowTest {
         compose.onNodeWithText(action).performSemanticsAction(SemanticsActions.OnClick)
     }
 
-    private fun openExportWithOneMatch() {
+    private fun openExportWithOneMatch(anotherEdition: Boolean = false) {
         compose.onNodeWithContentDescription("more options").performClick()
         compose.onNodeWithText("settings").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("backup & export").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -122,6 +153,17 @@ class ExportFormatFlowTest {
                 """INSERT INTO edition_matches (bookId, editionId, workId, canonicalTitle, canonicalAuthors)
                    VALUES (873, 'OL1M', 'OL1W', 'Fixture title', '["Fixture author"]')""",
             )
+            if (anotherEdition) {
+                it.execSQL(
+                    """INSERT INTO books (id, contentHash, format, title, sortTitle, drmProtected, ignored, addedAt)
+                       VALUES (874, ?, 'PDF', 'Printed edition', 'printed edition', 0, 0, 0)""",
+                    arrayOf("b".repeat(64)),
+                )
+                it.execSQL(
+                    """INSERT INTO edition_matches (bookId, editionId, workId, canonicalTitle, canonicalAuthors)
+                       VALUES (874, 'OL2M', 'OL1W', 'Fixture title', '["Fixture author"]')""",
+                )
+            }
         }
         val label = "export CSV or Reading Profile"
         compose.waitUntil(10_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }

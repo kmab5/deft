@@ -3,7 +3,7 @@ package com.kmab.deft.core.designsystem
 import androidx.compose.ui.graphics.Color
 
 /**
- * kmab brand tint scales; original source and license in plans/dependency-sources.md. The original brand palette
+ * kmab brand tint scales; original source and license in contributing/dependency-sources.md. The original brand palette
  * is literal color data.
  */
 @Suppress("MagicNumber")

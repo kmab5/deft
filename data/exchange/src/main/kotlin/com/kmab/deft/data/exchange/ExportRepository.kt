@@ -44,6 +44,7 @@ class ExportRepository internal constructor(
                         it.outcome,
                         it.finishPromptShown,
                         it.endZoneOffsetSeconds,
+                        rating = it.rating,
                     )
                 })
             val books =
@@ -73,7 +74,7 @@ class ExportRepository internal constructor(
                 SELECT b.id, b.contentHash, COALESCE(b.titleOverride,b.title), b.format, b.addedAt,
                        b.rating, b.favorite, b.review, b.publisher, b.publishedDate, b.pageCount,
                        m.editionId, m.workId, m.isbn10, m.isbn13, m.canonicalTitle, m.canonicalAuthors,
-                       b.isbn10, b.isbn13, b.readerPrefsJson
+                       b.isbn10, b.isbn13, b.readerPrefsJson, b.ratingOverride
                 FROM books b LEFT JOIN edition_matches m ON b.id = m.bookId
                 WHERE b.ignored = 0 ORDER BY b.contentHash
                 """.trimIndent()
@@ -115,6 +116,7 @@ class ExportRepository internal constructor(
             localIsbn10 = getString(17),
             localIsbn13 = getString(18),
             fixedPreferences = fixedPreferences(getString(19)),
+            ratingOverride = if (isNull(20)) null else getDouble(20),
         )
 
     private suspend fun categories(eligible: Set<Long>): List<ExportCategory> {
@@ -141,7 +143,8 @@ class ExportRepository internal constructor(
         database.openHelper.readableDatabase
             .query(
                 """
-                SELECT h.bookId, h.note, h.text, h.locator, b.format, h.color
+                SELECT h.bookId, h.note, h.text, h.locator, b.format, h.color, b.contentHash, h.id, h.createdAt,
+                       h.totalProgression, h.underline
                 FROM highlights h JOIN books b ON b.id = h.bookId
                 ORDER BY h.bookId, h.totalProgression, h.id
                 """.trimIndent(),
@@ -167,12 +170,27 @@ class ExportRepository internal constructor(
                             page,
                             locations?.pagePoint()?.takeIf { fixedNote },
                             row.getString(5).takeUnless { it == "NONE" },
+                            locator?.let { row.anchor(it) },
                         ),
                     )
                 }
             }
         return result
     }
+}
+
+@Suppress("MagicNumber")
+private fun Cursor.anchor(locator: JSONObject): String? {
+    val safe = AnnotationAnchors.coordinates(locator) ?: return null
+    val hash = getString(6)
+    return JSONObject()
+        .put("bookHash", hash)
+        .put("id", AnnotationAnchors.key(hash, getLong(7), Instant.ofEpochMilli(getLong(8))))
+        .put("locator", safe)
+        .put("progression", getDouble(9))
+        .put("color", getString(5))
+        .put("underline", getInt(10) != 0)
+        .toString()
 }
 
 private fun JSONObject.pagePoint(): Pair<Double, Double>? {

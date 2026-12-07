@@ -56,7 +56,7 @@ import com.kmab.deft.core.database.entity.ReadingSessionEntity
         CategorySeriesAliasEntity::class,
         CategoryAutoFillExclusionEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

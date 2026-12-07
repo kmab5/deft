@@ -80,7 +80,7 @@ fun SettingsHomeScreen(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
                     SettingsCategory(
                         "backup & export",
-                        "Backups, restore and reading history exports.",
+                        "Backups, restore, reading data import and export.",
                         DeftActionIcons.Backup,
                         onExchange,
                     )

@@ -45,6 +45,13 @@ android {
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        if (providers.gradleProperty("deft.benchmarkInstall").orNull == "true") {
+            create("benchmark") {
+                initWith(getByName("release"))
+                applicationIdSuffix = ".benchmark"
+                matchingFallbacks += "release"
+            }
+        }
     }
 }
 dependencies {

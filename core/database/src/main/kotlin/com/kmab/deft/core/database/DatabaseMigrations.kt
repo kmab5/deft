@@ -5,6 +5,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 object DatabaseMigrations {
     @Suppress("MagicNumber")
+    val FROM_14_TO_15 =
+        object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE read_throughs ADD COLUMN rating REAL")
+                db.execSQL("ALTER TABLE books ADD COLUMN ratingOverride REAL")
+                db.execSQL("UPDATE books SET ratingOverride = rating WHERE rating IS NOT NULL")
+            }
+        }
+
+    @Suppress("MagicNumber")
     val FROM_13_TO_14 =
         object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {

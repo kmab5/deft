@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "1.0.0",
+  "exportedAt": "2026-12-02T12:00:00Z",
+  "books": [
+    {
+      "contentHash": "abababababababababababababababababababababababababababababababab",
+      "title": "A, Book",
+      "authors": [
+        "Ada Grey"
+      ],
+      "format": "PDF",
+      "state": "NOT_STARTED",
+      "rating": 3.5,
+      "favorite": false,
+      "activeSeconds": 0,
+      "readThroughs": [],
+      "annotations": [
+        {
+          "note": "Compare this map with chapter two.",
+          "page": 4,
+          "pinColor": "AMBER",
+          "point": {
+            "x": 0.25,
+            "y": 0.4
+          },
+          "anchor": {
+            "bookHash": "abababababababababababababababababababababababababababababababab",
+            "id": "013579bdf02468ac",
+            "locator": {
+              "href": "page/4",
+              "locations": {
+                "page": 4,
+                "x": 0.25,
+                "y": 0.4
+              }
+            },
+            "progression": 0.15,
+            "color": "AMBER",
+            "underline": false
+          }
+        }
+      ]
+    }
+  ],
+  "categories": [],
+  "authors": [
+    "Ada Grey"
+  ],
+  "stats": {
+    "books": 1,
+    "activeSeconds": 0,
+    "finishedReadThroughs": 0,
+    "currentStreakDays": 0,
+    "longestStreakDays": 0
+  }
+}

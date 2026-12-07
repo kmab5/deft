@@ -28,6 +28,7 @@ data class ExportMark(
     val page: Int?,
     val point: Pair<Double, Double>? = null,
     val pinColor: String? = null,
+    val anchor: String? = null,
 )
 
 data class ExportBook(
@@ -50,6 +51,7 @@ data class ExportBook(
     val localIsbn10: String? = null,
     val localIsbn13: String? = null,
     val fixedPreferences: FixedPreferences? = null,
+    val ratingOverride: Double? = null,
 ) {
     val state get() = BookTrackingSnapshot(id, reads).state
 }
@@ -112,6 +114,56 @@ class ExportSnapshot(
     val noteCount by lazy { books.sumOf { book -> book.marks.count { it.note != null } } }
     val quoteCount by lazy { books.sumOf { book -> book.marks.count { it.quote != null } } }
     val byId = books.associateBy { it.id }
+
+    internal fun matchedOnly(): ExportSnapshot {
+        val matched = books.filter { it.edition != null }
+        val ids = matched.mapTo(mutableSetOf()) { it.id }
+        return ExportSnapshot(matched, categories, sessions.filter { it.bookId in ids }, zone, streakMinutes, resets)
+    }
+
+    internal fun grouped(groups: List<EditionGroup>): ExportSnapshot {
+        if (groups.isEmpty()) return this
+        val owner = mutableMapOf<Long, Long>()
+        val combined =
+            groups.associate { group ->
+                val members =
+                    group.members.map { id ->
+                        require(
+                            owner.put(id, group.representative) == null,
+                        ) { "An edition belongs to multiple groups." }
+                        byId.getValue(id)
+                    }
+                val representative = byId.getValue(group.representative)
+                val reads =
+                    members
+                        .flatMap { it.reads }
+                        .sortedWith(compareBy({ it.startedAt }, { it.id }))
+                        .map { it.copy(bookId = representative.id) }
+                val latestRating = reads.lastOrNull { it.rating != null }?.rating
+                representative.id to
+                    representative.copy(
+                        addedAt = members.minOf { it.addedAt },
+                        reads = reads,
+                        ratingOverride =
+                            representative.ratingOverride ?: representative.rating?.takeIf { it != latestRating },
+                        favorite = members.any { it.favorite },
+                        marks = members.flatMap { it.marks },
+                    )
+            }
+        val records = books.mapNotNull { if (it.id in owner) combined[it.id] else it }
+        val memberships =
+            categories.map { category ->
+                val positions = mutableMapOf<Long, Double>()
+                category.positions.forEach { (id, position) ->
+                    val representative = owner[id] ?: id
+                    positions.merge(representative, category.positions[representative] ?: position, ::minOf)
+                }
+                category.copy(positions = positions)
+            }
+        val activity = sessions.map { row -> owner[row.bookId]?.let { row.copy(bookId = it) } ?: row }
+        return ExportSnapshot(records, memberships, activity, zone, streakMinutes, resets)
+    }
+
     val history by lazy {
         StatsHistory(
             books.map {

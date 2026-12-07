@@ -77,6 +77,11 @@ fun ExportScreen(
     var locked by remember { mutableStateOf(false) }
     var unmatched by rememberSaveable { mutableStateOf(false) }
     val data = remember(snapshot, filter) { snapshot?.filtered(filter) }
+    val matchedOnly = format != ExportFormat.Profile && !unmatched
+    val eligible = remember(data, matchedOnly) { if (matchedOnly) data?.matchedOnly() else data }
+    val grouping = rememberEditionGrouping(selectedBookIds)
+    val groups = remember(eligible, grouping.groups) { grouping.visible(eligible?.byId.orEmpty().keys) }
+    val preview = remember(eligible, groups) { eligible?.grouped(groups) }
     val missingMatch =
         remember(data) {
             data
@@ -101,7 +106,7 @@ fun ExportScreen(
                     Panel("export in progress", DeftActionIcons.Share) {
                         Body("Using the books and privacy options you selected.")
                     }
-                } else if (data == null) {
+                } else if (data == null || eligible == null || preview == null) {
                     Panel("library preview", DeftActionIcons.List) {
                         if (failed) {
                             DeftButton("retry preview", { retry++ }, icon = DeftActionIcons.Refresh)
@@ -122,7 +127,12 @@ fun ExportScreen(
                             ExportMatchOptions(data.books.size, missingMatch, unmatched, { unmatched = it }, onMatch)
                         }
                     }
-                    ContentPanel(data, format, unmatched, privacy) {
+                    if (eligible.books.size >= 2) {
+                        Panel("editions", DeftActionIcons.List) {
+                            EditionGroupingPanel(eligible, grouping, groups)
+                        }
+                    }
+                    ContentPanel(preview, format, unmatched, privacy) {
                         reviews = it.reviews
                         notes = it.notes
                         quotes = it.quotes
@@ -131,8 +141,7 @@ fun ExportScreen(
                     }
                 }
             }
-            val excluded = if (format != ExportFormat.Profile && !unmatched) missingMatch.size else 0
-            ExportActions(data, format, unmatched, privacy, data?.books.orEmpty().size - excluded) { locked = it }
+            ExportActions(preview, format, unmatched, privacy, preview?.books.orEmpty().size) { locked = it }
         }
     }
 }
@@ -242,7 +251,7 @@ private fun Panel(
 private fun Body(text: String) = Text(text, color = LocalDeftColors.current.muted, style = DeftTypography.body)
 
 @Composable
-private fun Toggle(
+internal fun Toggle(
     label: String,
     detail: String,
     checked: Boolean,

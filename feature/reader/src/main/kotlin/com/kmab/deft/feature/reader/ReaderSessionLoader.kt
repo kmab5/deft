@@ -114,7 +114,7 @@ private suspend fun Publication.openedHighlight(
     version: Int?,
 ): OpenedHighlight {
     val request = restored?.let { runCatching { JSONObject(it) }.getOrNull() }
-    val id = request?.optLong("deftSourceHighlight")?.takeIf { it > 0 }
+    val id = request?.optLong("deftSourceHighlight")?.takeUnless { it == 0L }
     val previous = requested?.locations?.otherLocations?.get("deftConverterVersion") as? Number
     val stale = version != null && previous?.toInt() != version
     return if (id != null && requested != null && stale) {

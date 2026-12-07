@@ -1,0 +1,558 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deft Reading Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "appVersion",
+    "exportedAt",
+    "books",
+    "categories",
+    "authors",
+    "stats"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "appVersion": {
+      "type": "string"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "books": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/book"
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/category"
+      }
+    },
+    "authors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "books",
+        "activeSeconds",
+        "finishedReadThroughs",
+        "currentStreakDays",
+        "longestStreakDays"
+      ],
+      "properties": {
+        "books": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activeSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "finishedReadThroughs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "currentStreakDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "longestStreakDays": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "book": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contentHash",
+        "title",
+        "authors",
+        "format",
+        "state",
+        "rating",
+        "favorite",
+        "activeSeconds",
+        "readThroughs"
+      ],
+      "properties": {
+        "contentHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "enum": [
+            "EPUB",
+            "MOBI",
+            "AZW",
+            "AZW3",
+            "FB2",
+            "TXT",
+            "PDF",
+            "DJVU",
+            "CBZ"
+          ]
+        },
+        "state": {
+          "enum": [
+            "NOT_STARTED",
+            "READING",
+            "FINISHED",
+            "PAUSED",
+            "ABANDONED"
+          ]
+        },
+        "rating": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "ratingOverride": {
+          "$ref": "#/$defs/starRating"
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "activeSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "readThroughs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/readThrough"
+          }
+        },
+        "editionMatch": {
+          "$ref": "#/$defs/edition"
+        },
+        "review": {
+          "type": "string"
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          }
+        },
+        "fixedLayout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "continuous",
+            "fit",
+            "inverted",
+            "crop",
+            "rtl"
+          ],
+          "properties": {
+            "continuous": {
+              "type": "boolean"
+            },
+            "fit": {
+              "enum": [
+                "PAGE",
+                "WIDTH",
+                "HEIGHT"
+              ]
+            },
+            "inverted": {
+              "type": "boolean"
+            },
+            "crop": {
+              "type": "boolean"
+            },
+            "rtl": {
+              "type": "boolean"
+            },
+            "horizontal": {
+              "type": "boolean"
+            },
+            "animateScroll": {
+              "type": "boolean"
+            },
+            "lineSweep": {
+              "type": "boolean"
+            },
+            "sweepSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600
+            }
+          }
+        }
+      }
+    },
+    "starRating": {
+      "type": "number",
+      "multipleOf": 0.5,
+      "minimum": 0.5,
+      "maximum": 5
+    },
+    "readThrough": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "startedAt"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "IN_PROGRESS",
+            "FINISHED",
+            "PAUSED",
+            "ABANDONED"
+          ]
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "rating": {
+          "$ref": "#/$defs/starRating"
+        }
+      }
+    },
+    "edition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "editionId"
+      ],
+      "properties": {
+        "provider": {
+          "const": "openlibrary"
+        },
+        "editionId": {
+          "type": "string"
+        },
+        "workId": {
+          "type": "string"
+        },
+        "isbn10": {
+          "type": "string"
+        },
+        "isbn13": {
+          "type": "string"
+        }
+      }
+    },
+    "annotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/annotationAnchor"
+        },
+        "note": {
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        },
+        "chapter": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pinColor": {
+          "enum": ["PURPLE", "GREEN", "AMBER", "GRAY"]
+        },
+        "point": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "note"
+          ]
+        },
+        {
+          "required": [
+            "quote"
+          ]
+        }
+      ]
+    },
+    "annotationAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bookHash",
+        "id",
+        "locator",
+        "progression",
+        "color",
+        "underline"
+      ],
+      "properties": {
+        "bookHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[0-7][0-9a-f]{15}$"
+        },
+        "locator": {
+          "$ref": "#/$defs/annotationLocator"
+        },
+        "progression": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "color": {
+          "enum": [
+            "PURPLE",
+            "GREEN",
+            "AMBER",
+            "GRAY",
+            "NONE"
+          ]
+        },
+        "underline": {
+          "type": "boolean"
+        }
+      }
+    },
+    "annotationLocator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "href",
+        "locations"
+      ],
+      "properties": {
+        "href": {
+          "type": "string",
+          "format": "uri-reference",
+          "description": "A book-relative resource path or page/N."
+        },
+        "type": {
+          "const": "application/xhtml+xml"
+        },
+        "locations": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "page"
+              ],
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "dependentRequired": {
+                "x": [
+                  "y"
+                ],
+                "y": [
+                  "x"
+                ]
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "domRange"
+              ],
+              "properties": {
+                "domRange": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "properties": {
+                    "start": {
+                      "$ref": "#/$defs/textPoint"
+                    },
+                    "end": {
+                      "$ref": "#/$defs/textPoint"
+                    }
+                  }
+                },
+                "progression": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "totalProgression": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "deftConverterVersion": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                },
+                "deftPassageNeedsLocating": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "textPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cssSelector",
+        "textNodeIndex",
+        "charOffset"
+      ],
+      "properties": {
+        "cssSelector": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "textNodeIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "charOffset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "types",
+        "members",
+        "averageRating"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/member"
+          }
+        },
+        "averageRating": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "ratingOverride": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        }
+      }
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contentHash",
+        "position"
+      ],
+      "properties": {
+        "contentHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "position": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

@@ -86,7 +86,8 @@ class BookDetailViewModel
                 },
                 editDates = { id, start, end -> act { history.editDates(id, start, end) } },
                 delete = { id -> act { history.delete(id) } },
-                rating = { value -> act { ratings.update(bookId) { it.copy(rating = value) } } },
+                rating = { value -> act { ratings.setBookRating(bookId, value) } },
+                readRating = { id, value -> act { ratings.rateReadThrough(bookId, id, value) } },
                 favorite = { value -> act { ratings.update(bookId) { it.copy(favorite = value) } } },
                 review = { value -> act { ratings.update(bookId) { it.copy(review = value) } } },
             )

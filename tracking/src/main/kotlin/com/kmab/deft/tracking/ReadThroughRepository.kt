@@ -57,11 +57,13 @@ class ReadThroughRepository
 
         suspend fun get(bookId: Long): BookTrackingSnapshot =
             database.withTransaction {
+                val book = database.bookDao().getById(bookId)
                 BookTrackingSnapshot(
                     bookId,
                     dao.getReadThroughs(bookId).map { it.model() },
                     dao.getSessions(bookId).map { it.model() }.filter { it.qualifies },
-                    database.bookDao().getById(bookId)?.assessment() ?: BookAssessment(),
+                    book?.assessment() ?: BookAssessment(),
+                    hasRatingOverride = book?.ratingOverride != null,
                 )
             }
 
@@ -110,6 +112,7 @@ class ReadThroughRepository
                 requireNotNull(database.bookDao().getById(bookId)) { "Book no longer exists." }
                 if (state == BookState.NOT_STARTED) {
                     require(confirmHistoryLoss) { "Confirm removing this book's reading history." }
+                    dao.setRatingOverride(bookId, database.bookDao().getById(bookId)?.rating)
                     dao.clearSessions(bookId)
                     dao.clearReadThroughs(bookId)
                     return@withTransaction null
@@ -161,9 +164,15 @@ class ReadThroughRepository
             val offset =
                 endedAt?.let { current.endZoneOffsetSeconds ?: it.atZone(ZoneId.systemDefault()).offset.totalSeconds }
             dao.updateReadThrough(current.copy(startedAt = startedAt, endedAt = endedAt, endZoneOffsetSeconds = offset))
+            dao.refreshRating(current.bookId)
         }
 
-        suspend fun delete(readThroughId: Long) = database.withTransaction { dao.deleteReadThrough(readThroughId) }
+        suspend fun delete(readThroughId: Long) =
+            database.withTransaction {
+                val attempt = dao.readThrough(readThroughId) ?: return@withTransaction
+                dao.deleteReadThrough(readThroughId)
+                dao.refreshRating(attempt.bookId)
+            }
 
         suspend fun claimFinishPrompt(readThroughId: Long): Boolean =
             database.withTransaction {

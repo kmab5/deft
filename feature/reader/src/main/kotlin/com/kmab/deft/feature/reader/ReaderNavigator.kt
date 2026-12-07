@@ -29,6 +29,7 @@ import org.readium.r2.shared.util.Url
 internal data class ReaderMediaActions(
     val image: (Url) -> Unit = {},
     val external: (String) -> Unit = {},
+    val stopSpeech: () -> Unit = {},
 )
 
 // Keeps navigator commands on the same host across paged and continuous renderers.
@@ -92,6 +93,7 @@ internal class ReaderNavigator(
     }
 
     fun manualGesture() {
+        mediaActions.stopSpeech()
         automatedPage = false
         playback.stop()
         model.interaction.userInput()
@@ -226,6 +228,7 @@ internal class ReaderNavigator(
     }
 
     fun go(link: Link) {
+        mediaActions.stopSpeech()
         automatedPage = false
         pagedAnnotations.pendingRange = null
         pagedAnnotations.clearSearch()
@@ -253,6 +256,7 @@ internal class ReaderNavigator(
         remember: Boolean = true,
         search: Boolean = false,
     ) {
+        mediaActions.stopSpeech()
         if (!locator.matchesVersion(session.converterVersion)) {
             val progress = locator.locations.totalProgression
             activity.lifecycleScope.launch {
@@ -270,12 +274,17 @@ internal class ReaderNavigator(
         goToCurrentLocator(locator, remember, search)
     }
 
+    fun followSpeech(locator: Locator) {
+        goToCurrentLocator(locator, remember = false, search = false, automated = true)
+    }
+
     private fun goToCurrentLocator(
         locator: Locator,
         remember: Boolean,
         search: Boolean,
+        automated: Boolean = false,
     ) {
-        automatedPage = false
+        automatedPage = automated
         continuous?.let {
             if (remember) model.interaction.beforeJump()
             it.go(locator, search)
