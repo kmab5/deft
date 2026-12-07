@@ -30,7 +30,7 @@ internal class ReadingImportRepository
             db.withTransaction {
                 require(choices.isNotEmpty()) { "Choose at least one book." }
                 require(
-                    choices.values.distinctBy { it.id }.size == choices.size,
+                    !preview.duplicateTargets(choices),
                 ) { "Choose each local book only once." }
                 val library = ImportIndex(db.importLibrary())
                 val targets = library.library.associateBy { it.id }
@@ -41,10 +41,15 @@ internal class ReadingImportRepository
                 for ((index, choice) in choices) {
                     currentCoroutineContext().ensureActive()
                     val source = preview.rows[index].source
-                    val target = targets[choice.id]
-                    require(
-                        target != null && original[choice.id] == target,
-                    ) { "Your library changed. Preview the file again." }
+                    val target =
+                        if (choice.id == null) {
+                            require(preview.rows[index].canCreate) { "Only a new profile file hash can create a book." }
+                            db.addUnavailable(source, now)
+                        } else {
+                            requireNotNull(targets[choice.id]).also {
+                                require(original[choice.id] == it) { "Your library changed. Preview the file again." }
+                            }
+                        }
                     val candidates = library.match(source).candidates.map { it.id }
                     require(candidates == preview.rows[index].candidates.map { it.id }) {
                         "Matching books changed. Preview the file again."

@@ -1,5 +1,6 @@
 package com.kmab.deft.data.exchange
 
+import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.ReadThroughOutcome
 import kotlinx.serialization.json.Json
@@ -46,6 +47,7 @@ internal data class ImportBook(
     val state: BookState? = null,
     val explicitRating: Boolean = true,
     val annotations: List<ImportedMark> = emptyList(),
+    val format: BookFormat? = null,
 ) {
     init {
         require(title.isNotBlank()) { "A book is missing its title." }
@@ -150,6 +152,7 @@ private fun profileBook(
                 it.jsonPrimitive.content
             },
         hash = hash,
+        format = BookFormat.valueOf(requireNotNull(json.string("format"))),
         edition = edition?.takeIf { it.string("provider") == "openlibrary" }?.string("editionId"),
         isbns = listOfNotNull(edition?.string("isbn10"), edition?.string("isbn13")).toSet(),
         rating = override ?: json.rating("rating"),

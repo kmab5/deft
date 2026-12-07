@@ -1,7 +1,10 @@
 package com.kmab.deft.data.exchange
 
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.ReadThroughEntity
+import com.kmab.deft.core.model.sortTitle
+import java.time.Instant
 import java.util.Locale
 
 private const val HASH_PREFIX = 8
@@ -31,10 +34,13 @@ internal data class ImportRow(
     val candidates: List<ImportTarget>,
     val match: String,
     val exact: Boolean,
-)
+) {
+    val canCreate: Boolean get() =
+        source.hash != null && source.format != null && candidates.none { it.hash == source.hash }
+}
 
 internal data class ImportDecision(
-    val id: Long,
+    val id: Long?,
     val useIncoming: Boolean = false,
 )
 
@@ -43,6 +49,11 @@ internal data class ImportPreview(
     val library: List<ImportTarget>,
     val rows: List<ImportRow>,
 ) {
+    fun duplicateTargets(choices: Map<Int, ImportDecision>): Boolean {
+        val targets = choices.map { (index, choice) -> choice.id?.toString() ?: rows[index].source.hash }
+        return targets.distinct().size != targets.size
+    }
+
     val defaults: Map<Int, ImportDecision> =
         buildMap {
             val matches = rows.map { it.candidates.singleOrNull()?.id }.groupingBy { it }.eachCount()
@@ -143,4 +154,39 @@ internal suspend fun AppDatabase.importLibrary(): List<ImportTarget> {
             }
         }
     }
+}
+
+internal suspend fun AppDatabase.addUnavailable(
+    source: ImportBook,
+    now: Instant,
+): ImportTarget {
+    val hash = requireNotNull(source.hash)
+    val format = requireNotNull(source.format)
+    val books = bookDao()
+    require(books.findByHash(hash) == null) { "This file is already in the library. Preview it again." }
+    val book =
+        BookEntity(
+            contentHash = hash,
+            format = format,
+            title = source.title,
+            sortTitle = sortTitle(source.title),
+            isbn13 = source.isbns.firstNotNullOfOrNull(::isbnKey),
+            addedAt = now,
+        )
+    val id = books.insert(book)
+    authorDao().setBookAuthors(id, source.authors.filter(String::isNotBlank))
+    return ImportTarget(
+        id = id,
+        hash = hash,
+        title = source.title,
+        format = format.name,
+        authors = source.authors.joinToString(", "),
+        edition = null,
+        isbns = source.isbns,
+        rating = null,
+        favorite = false,
+        review = null,
+        reads = emptyList(),
+        ratingOverride = null,
+    )
 }

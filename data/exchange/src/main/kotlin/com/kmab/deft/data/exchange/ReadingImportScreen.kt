@@ -43,12 +43,7 @@ fun ReadingImportScreen(onBack: () -> Unit) {
     val preview = vm.preview
     var picking by remember(preview) { mutableIntStateOf(-1) }
     val byId = remember(preview) { preview?.library.orEmpty().associateBy { it.id } }
-    val duplicate =
-        remember(vm.decisions) {
-            vm.decisions.values
-                .distinctBy { it.id }
-                .size != vm.decisions.size
-        }
+    val duplicate = remember(preview, vm.decisions) { preview?.duplicateTargets(vm.decisions) == true }
     Column {
         DeftSettingsTopBar("import reading data") {
             IconButton(onClick = onBack) { Icon(DeftActionIcons.Back, "back") }
@@ -123,13 +118,7 @@ private fun ImportRowPanel(
         HorizontalDivider()
         Text(book.title, style = DeftTypography.title)
         if (book.authors.isNotEmpty()) Text(book.authors.joinToString(", "))
-        Text(
-            when {
-                target != null -> "Import into ${target.label}"
-                row.candidates.isEmpty() -> "No matching local book. This entry will be skipped."
-                else -> "${row.candidates.size} local suggestion(s). Choose a book to include this entry."
-            },
-        )
+        Text(matchSummary(row, decision, target))
         Text(importDetails(book), style = DeftTypography.body)
         if (target != null) {
             Text(if (target in row.candidates) row.match else "Manually selected book")
@@ -149,6 +138,11 @@ private fun ImportRowPanel(
                 )
             }
         }
+        if (row.canCreate && (decision == null || decision.id != null)) {
+            TextButton(onClick = { onDecision(ImportDecision(null)) }, enabled = enabled) {
+                Text("add as unavailable")
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onChoose, enabled = enabled) {
                 Text(
@@ -161,10 +155,25 @@ private fun ImportRowPanel(
                     },
                 )
             }
-            if (target != null) TextButton(onClick = { onDecision(null) }, enabled = enabled) { Text("skip") }
+            if (decision != null) TextButton(onClick = { onDecision(null) }, enabled = enabled) { Text("skip") }
         }
     }
 }
+
+private fun matchSummary(
+    row: ImportRow,
+    decision: ImportDecision?,
+    target: ImportTarget?,
+): String =
+    when {
+        decision != null && decision.id == null -> "Add as unavailable. Scanning this file will relink it."
+        target != null -> "Import into ${target.label}"
+        row.canCreate && row.candidates.isEmpty() -> "No local copy. Add this book to keep its reading data."
+        row.source.hash == null && row.candidates.size != 1 ->
+            "Scan the book first, or choose its local edition. This CSV has no file hash."
+        row.candidates.isEmpty() -> "No matching local book. This entry will be skipped."
+        else -> "${row.candidates.size} local suggestion(s). Choose a book to include this entry."
+    }
 
 private fun importDetails(book: ImportBook): String =
     buildList {

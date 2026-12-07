@@ -109,6 +109,7 @@ class LibraryScanner(
         private val txtStart: TxtOptions,
     ) {
         private val existingFiles = before.associateBy { it.uri }
+        private val indexedBooks = before.mapTo(mutableSetOf()) { it.bookId }
         private val presentBefore = before.filterNot { it.missing }.groupBy { it.bookId }
         private val candidates = mutableMapOf<Long, Int>()
         private val created = mutableSetOf<Long>()
@@ -265,7 +266,7 @@ class LibraryScanner(
                 if (known == null) {
                     extractBook(entry, format, hash, existing)
                 } else {
-                    if (known.id in needsMetadata && known.format == format && registry.supports(format)) {
+                    if (known.id !in indexedBooks || known.hasStaleMetadata(format, needsMetadata, registry)) {
                         extractBook(entry, format, hash, existing, known.id)
                         needsMetadata.remove(known.id)
                     } else {
@@ -274,9 +275,10 @@ class LibraryScanner(
                     }
                     known.id
                 }
+            indexedBooks += bookId
             when {
                 existing != null -> updated++
-                known == null -> added++
+                known == null && bookId in created -> added++
                 bookId in created -> unchanged++
                 else -> candidates.merge(bookId, 1, Int::plus)
             }
@@ -329,21 +331,23 @@ class LibraryScanner(
                     addedAt = time.now(),
                     readerPrefsJson = if (format == BookFormat.TXT) txtStart.toJson(null) else null,
                 )
-            val id =
+            val (id, inserted) =
                 db.withTransaction {
+                    // A profile import can commit while SAF metadata is being read outside the transaction.
+                    val previous = previousId ?: books.findByHash(hash.hex)?.id
                     val id =
-                        if (previousId == null) {
+                        if (previous == null) {
                             books.insert(entity)
                         } else {
-                            updateExtracted(previousId, entity)
-                            previousId
+                            updateExtracted(previous, entity)
+                            previous
                         }
                     db.authorDao().setBookAuthors(id, metadata.authors)
                     saveFile(existing, entry, id)
-                    id
+                    id to (previous == null)
                 }
+            if (inserted) created += id
             queueIfConvertible(entity.copy(id = id))
-            if (previousId == null) created += id
             return id
         }
 
@@ -354,6 +358,7 @@ class LibraryScanner(
             val previous = requireNotNull(books.getById(previousId))
             books.update(
                 previous.copy(
+                    format = entity.format,
                     title = entity.title,
                     sortTitle = sortTitle(previous.titleOverride ?: entity.title),
                     language = entity.language,
@@ -369,6 +374,7 @@ class LibraryScanner(
                     drmProtected = entity.drmProtected,
                     metadataError = entity.metadataError,
                     converterMetadataVersion = entity.converterMetadataVersion,
+                    readerPrefsJson = previous.readerPrefsJson ?: entity.readerPrefsJson,
                 ),
             )
         }
@@ -471,3 +477,9 @@ class LibraryScanner(
         if (existing == null) files.insert(file) else files.update(file)
     }
 }
+
+private fun BookEntity.hasStaleMetadata(
+    detected: BookFormat,
+    stale: Set<Long>,
+    extractors: MetadataExtractorRegistry,
+): Boolean = id in stale && format == detected && extractors.supports(detected)

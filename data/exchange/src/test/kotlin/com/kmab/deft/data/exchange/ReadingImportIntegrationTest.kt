@@ -90,6 +90,42 @@ class ReadingImportIntegrationTest {
             )
         }
 
+    @Test fun filelessProfileBooksRequireOptInAndBecomeExactMatches() =
+        runBlocking {
+            val file = fixture("profile-v1.json")
+            val book =
+                file.books.single().copy(
+                    attempts = listOf(ImportedAttempt(Instant.EPOCH, Instant.EPOCH, ReadThroughOutcome.FINISHED)),
+                )
+            val preview = repo.preview(file.copy(books = listOf(book)))
+            assertTrue(preview.defaults.isEmpty())
+            assertTrue(preview.rows.single().canCreate)
+            assertTrue(db.importLibrary().isEmpty())
+            val create = mapOf(0 to ImportDecision(id = null))
+            repo.apply(preview, create)
+            val added = db.importLibrary().single()
+            assertEquals(book.hash, added.hash)
+            assertEquals("Ada Grey", added.authors)
+            assertEquals("PDF", added.format)
+            assertEquals(3.5, added.rating)
+            assertTrue(db.bookDao().isMissing(added.id))
+            assertEquals(ReadThroughOutcome.FINISHED, added.reads.single().outcome)
+            val again = repo.preview(preview.file)
+            assertEquals(ImportDecision(added.id), again.defaults[0])
+            assertTrue(!again.rows.single().canCreate)
+            repo.apply(again, again.defaults)
+            assertEquals(
+                1,
+                db
+                    .importLibrary()
+                    .single()
+                    .reads.size,
+            )
+            val csv = repo.preview(fixture("hardcover.csv"))
+            assertTrue(!csv.rows.single().canCreate)
+            assertTrue(runCatching { repo.apply(csv, create) }.isFailure)
+        }
+
     @Test fun staleSecondChoiceRollsBackFirstAndDiscardedOrCancelledPreviewDoesNotWrite() =
         runBlocking {
             val a = add("a")
