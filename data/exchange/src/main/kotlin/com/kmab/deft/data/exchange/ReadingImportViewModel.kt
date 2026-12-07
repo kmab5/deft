@@ -33,6 +33,10 @@ internal class ReadingImportViewModel
         var message by mutableStateOf<String?>(null)
             private set
 
+        /** What the last applied import left out. Cleared when another file or import starts. */
+        var skipped by mutableStateOf<List<ImportIssue>>(emptyList())
+            private set
+
         fun chooseFile(uri: Uri) =
             work {
                 val parsed =
@@ -62,11 +66,12 @@ internal class ReadingImportViewModel
             val source = preview ?: return
             val choices = decisions.toMap()
             work {
-                val count = repository.apply(source, choices)
+                val result = repository.apply(source, choices)
                 withContext(Dispatchers.Main) {
                     preview = null
                     decisions = emptyMap()
-                    message = "Imported reading data for $count ${if (count == 1) "book" else "books"}."
+                    message = result.summary
+                    skipped = result.skipped
                 }
             }
         }
@@ -76,6 +81,7 @@ internal class ReadingImportViewModel
             if (busy) return
             busy = true
             message = null
+            skipped = emptyList()
             viewModelScope.launch {
                 try {
                     withContext(Dispatchers.IO) { block() }

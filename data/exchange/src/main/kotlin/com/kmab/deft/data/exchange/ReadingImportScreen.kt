@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kmab.deft.core.designsystem.DeftButton
@@ -51,6 +52,7 @@ fun ReadingImportScreen(onBack: () -> Unit) {
         if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         vm.message?.let { Text(it, Modifier.padding(16.dp), color = LocalDeftColors.current.text) }
         if (preview == null) {
+            SkippedNotice(null, "show skipped items", vm.skipped, Modifier.padding(horizontal = 4.dp))
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Choose a Reading Profile JSON or a Goodreads, StoryGraph or Hardcover library CSV.")
                 Text("Match entries to books in your library and review changes before importing.")
@@ -67,6 +69,12 @@ fun ReadingImportScreen(onBack: () -> Unit) {
                         "Choose books to import. Deft keeps local values when records disagree.",
                     )
                     preview.file.notices.forEach { Text(it, style = DeftTypography.body) }
+                    val unread = preview.file.skipped
+                    SkippedNotice(
+                        "${counted(unread.size, "entry", "entries")} could not be read and will be left out.",
+                        "show unreadable entries",
+                        unread,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { vm.selectExact(true) }, enabled = !vm.busy) { Text("select exact") }
                         TextButton(onClick = { vm.selectExact(false) }, enabled = !vm.busy) { Text("skip all") }
@@ -101,6 +109,39 @@ fun ReadingImportScreen(onBack: () -> Unit) {
             vm.select(picking, ImportDecision(book.id))
             picking = -1
         }
+    }
+}
+
+/** Says how many rows, entries or category memberships were left out and lists each with its reason on request. */
+@Composable
+private fun SkippedNotice(
+    summary: String?,
+    action: String,
+    issues: List<ImportIssue>,
+    modifier: Modifier = Modifier,
+) {
+    if (issues.isEmpty()) return
+    var listing by remember(issues) { mutableStateOf(false) }
+    Column(modifier) {
+        if (summary != null) Text(summary)
+        TextButton(onClick = { listing = true }) { Text(action) }
+    }
+    if (listing) {
+        AlertDialog(
+            onDismissRequest = { listing = false },
+            title = { Text(action.removePrefix("show ")) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(issues) { issue ->
+                        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                            Text(issue.label)
+                            Text(issue.reason, style = DeftTypography.body)
+                        }
+                    }
+                }
+            },
+            confirmButton = { DeftButton("close", { listing = false }, style = DeftButtonStyle.Secondary) },
+        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.kmab.deft.data.exchange
 
 import com.kmab.deft.core.model.BookState
 import com.kmab.deft.core.model.ReadThroughOutcome
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,14 +25,23 @@ internal fun parseCatalogCsv(text: String): ReadingImportFile {
         }
     val notices = mutableSetOf<String>()
     val books = mutableListOf<ImportBook>()
+    val skipped = mutableListOf<ImportIssue>()
+    var number = 1 // The header is row 1, as in a spreadsheet.
     for (row in rows) {
+        number++
         if (row.size == 1 && row.single().isBlank()) continue
-        require(row.size == header.size) { "CSV row ${books.size + 2} has the wrong number of columns." }
-        require(books.size < ReadingImportFile.MAX_BOOKS) { "Import up to 25,000 books at a time." }
+        require(books.size + skipped.size < ReadingImportFile.MAX_BOOKS) { "Import up to 25,000 books at a time." }
+        val aligned = row.size == header.size
         val fields = header.zip(row.map { it.trim() }).toMap()
-        books += csvBook(fields, format, notices)
+        val where = "row $number"
+        readEntry({ skipped += ImportIssue(where, fields["Title"].takeIf { aligned }, it) }) {
+            requireReadable(aligned) { "This row has ${row.size} columns instead of ${header.size}." }
+            val rowNotices = mutableSetOf<String>()
+            books += csvBook(fields, format, rowNotices)
+            notices += rowNotices
+        }
     }
-    return ReadingImportFile(format.label, books, notices)
+    return ReadingImportFile(format.label, books, notices, skipped)
 }
 
 private const val MAX_COLUMNS = 128
@@ -95,8 +105,9 @@ private fun csvBook(
     format: ExportFormat,
     notices: MutableSet<String>,
 ): ImportBook {
-    val rating = fields.field("My Rating", "Star Rating", "Rating")?.toDouble()?.takeUnless { it == 0.0 }
-    require(rating == null || rating in 0.0..MAX_STARS) { "Invalid CSV rating." }
+    val stars = fields.field("My Rating", "Star Rating", "Rating")
+    val rating = stars?.let { it.toDoubleOrNull() ?: unreadable("Invalid CSV rating.") }?.takeUnless { it == 0.0 }
+    requireReadable(rating == null || rating in 0.0..MAX_STARS) { "Invalid CSV rating." }
     val rounded = rating?.let { (it * 2).roundToInt().coerceAtLeast(1) / 2.0 }
     if (rounded != rating) notices += "Fractional ratings are rounded to the nearest half star."
     val state = fields.field("Exclusive Shelf", "Read Status", "Status")?.let(::csvState)
@@ -104,8 +115,8 @@ private fun csvBook(
     if (state != null && state != BookState.NOT_STARTED && attempts.none { it.outcome == state.outcome() }) {
         notices += "Undated shelves use the import date when a new read-through is needed."
     }
-    val readCount = fields.field("Read Count")?.toInt()
-    require(readCount == null || readCount >= 0) { "Invalid read count." }
+    val readCount = fields.field("Read Count")?.let { it.toIntOrNull() ?: unreadable("Invalid read count.") }
+    requireReadable(readCount == null || readCount >= 0) { "Invalid read count." }
     if (readCount != null && readCount > attempts.count { it.outcome == ReadThroughOutcome.FINISHED }) {
         notices += "Extra read counts without individual dates are skipped."
     }
@@ -147,7 +158,7 @@ private fun csvState(raw: String): BookState =
         "to-read", "want-to-read", "want-to-read-it" -> BookState.NOT_STARTED
         "paused", "on-hold" -> BookState.PAUSED
         "did-not-finish", "dnf", "abandoned" -> BookState.ABANDONED
-        else -> throw IllegalArgumentException("Unknown reading status: ${raw.take(STATUS_PREVIEW_LENGTH)}.")
+        else -> unreadable("Unknown reading status: ${raw.take(STATUS_PREVIEW_LENGTH)}.")
     }
 
 private fun Map<String, String>.datedAttempts(
@@ -168,7 +179,7 @@ private fun Map<String, String>.datedAttempts(
         ExportFormat.StoryGraph -> {
             field("Dates Read")?.split(',')?.forEach {
                 val range = it.trim().split('-')
-                require(range.size == 2) { "Invalid StoryGraph reading dates." }
+                requireReadable(range.size == 2) { "Invalid StoryGraph reading dates." }
                 dates +=
                     attempt(
                         date(range.first(), "uuuu/MM/dd"),
@@ -200,9 +211,13 @@ private fun date(
     value: String,
     pattern: String,
 ): Instant =
-    LocalDate
-        .parse(
-            value.trim(),
-            DateTimeFormatter.ofPattern(pattern, Locale.ROOT).withResolverStyle(ResolverStyle.STRICT),
-        ).atStartOfDay(ZoneId.systemDefault())
-        .toInstant()
+    try {
+        LocalDate
+            .parse(
+                value.trim(),
+                DateTimeFormatter.ofPattern(pattern, Locale.ROOT).withResolverStyle(ResolverStyle.STRICT),
+            ).atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+    } catch (error: DateTimeException) {
+        throw UnreadableEntry("Unreadable date: ${value.trim().take(STATUS_PREVIEW_LENGTH)}.", error)
+    }
