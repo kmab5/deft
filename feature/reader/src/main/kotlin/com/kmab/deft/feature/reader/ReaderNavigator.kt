@@ -39,6 +39,7 @@ internal class ReaderNavigator(
     private val session: ReaderSession,
     private val mediaActions: ReaderMediaActions = ReaderMediaActions(),
     private val annotationActions: ReaderAnnotationActions = ReaderAnnotationActions(),
+    private val beforeNavigation: () -> Unit = {},
     private val toggleChrome: () -> Unit,
 ) {
     private var fragment: EpubNavigatorFragment? = null
@@ -92,6 +93,7 @@ internal class ReaderNavigator(
     }
 
     fun manualGesture() {
+        beforeNavigation()
         automatedPage = false
         playback.stop()
         model.interaction.userInput()
@@ -226,6 +228,7 @@ internal class ReaderNavigator(
     }
 
     fun go(link: Link) {
+        beforeNavigation()
         automatedPage = false
         pagedAnnotations.pendingRange = null
         pagedAnnotations.clearSearch()
@@ -253,6 +256,7 @@ internal class ReaderNavigator(
         remember: Boolean = true,
         search: Boolean = false,
     ) {
+        beforeNavigation()
         if (!locator.matchesVersion(session.converterVersion)) {
             val progress = locator.locations.totalProgression
             activity.lifecycleScope.launch {
@@ -270,12 +274,17 @@ internal class ReaderNavigator(
         goToCurrentLocator(locator, remember, search)
     }
 
+    fun followSpeech(locator: Locator) {
+        goToCurrentLocator(locator, remember = false, search = false, automated = true)
+    }
+
     private fun goToCurrentLocator(
         locator: Locator,
         remember: Boolean,
         search: Boolean,
+        automated: Boolean = false,
     ) {
-        automatedPage = false
+        automatedPage = automated
         continuous?.let {
             if (remember) model.interaction.beforeJump()
             it.go(locator, search)

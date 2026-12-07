@@ -5,6 +5,7 @@ package com.kmab.deft.feature.reader
 import android.graphics.Color.parseColor
 import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -104,6 +105,7 @@ internal fun ReaderScreen(
     activity: ReaderActivity,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    ReportDrawnWhen { state.rendered }
     val annotations by model.annotations.state.collectAsStateWithLifecycle()
     val tracking by model.trackingState.collectAsStateWithLifecycle()
     val trackingPreferences by model.trackingPreferences.collectAsStateWithLifecycle()
@@ -132,6 +134,7 @@ internal fun ReaderScreen(
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
+    val speech = rememberReadAloud(activity, session, model::notice)
     val navigator =
         remember(session) {
             session?.let {
@@ -139,6 +142,7 @@ internal fun ReaderScreen(
                     activity,
                     model,
                     it,
+                    beforeNavigation = speech.onNavigate(),
                     mediaActions =
                         ReaderMediaActions(
                             image = { url -> imageHref = url.toString() },
@@ -161,6 +165,7 @@ internal fun ReaderScreen(
         }
     LaunchedEffect(model) { model.notices.collect { notices.show(it) } }
     val overlays = ReaderOverlays(sheet, imageHref, externalHref, annotations.draft, externalSelection)
+    SpeechInterruptionEffect(speech, overlays.open || scrubbing, tracking.idle)
     ReaderTrackingEffects(
         model,
         activity,
@@ -241,6 +246,7 @@ internal fun ReaderScreen(
                         },
                         onReturn = { model.interaction.returnPoint()?.let { navigator.go(it, remember = false) } },
                     ) {
+                        SpeechControls(speech, chrome, state, navigator)
                         ReaderPlaybackControl(preferences, state, tracking, chrome, overlays, navigator.playback) {
                             sheet = ReaderSheet.AUTO_SCROLL
                         }
