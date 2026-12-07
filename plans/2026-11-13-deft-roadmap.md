@@ -6,7 +6,7 @@
 
 **Rule for every milestone:** it ends with an installable app that is better than the previous milestone's, all tests green, CI green, and the design doc updated if a decision changed (add a row to the design doc's Decision log, §20).
 
-**Completed: M1–M8. Current release: `v0.8.4-1`. Active: [M9 converters](2026-12-07-m9-converters.md).**
+**Completed: M1–M9. Latest accepted version: `v0.9.1-1`. Next: M10 polish and first release.**
 
 **Review history:** M1 merged as `v0.1.2-1`, M2 as `v0.2.5-1`, and M3 after its accepted review and final polish. EPUB/library search, image viewing, launch-last-book and navigation refinements shipped ahead of the original M5 boundary. M4 acceptance and final changes are recorded in its checklist. Dated plans and validation reports remain historical evidence; see the [documentation index](README.md) for current guidance and review records.
 
@@ -74,6 +74,7 @@ For M7 through 1.0, use the [confirmed M7–M10 decisions](2026-12-02-through-1.
 **Acceptance:** large PDFs (500+ pages) scroll smoothly; DjVu opens; CBZ RTL works; native libs build in CI from source. Extend M7 export/backup coverage for page notes and per-book viewer preferences, and verify restoring an older M7 backup into the new schema.
 
 ## M9 — Converters: TXT, FB2, MOBI/AZW/AZW3
+**Status:** Accepted at `v0.9.1-1` · [Device checklist](m9-test-checklist.md).
 **Spec:** §5.3 (`BookConverter`, conversion cache, locator fallback), §6.3, §6.5 (MOBI/AZW DRM detection).
 **Delivers:** converter framework + cache (LRU, size setting, background preparation), TXT (encoding detection, chapter heuristics), FB2 (incl. `.fb2.zip`), MOBI/AZW/AZW3 via libmobi (built from source) or pure Kotlin; metadata extractors for each; "Protected" handling for DRM files (badge, explanation, still categorizable/ratable).
 **Acceptance:** fixture books in each format open with identical reader features to EPUB; bumping a converter version falls back to `totalProgression` without losing position. Extend M7 export/backup coverage for conversion preferences and saved positions; restore older backups and regenerate conversions from re-granted source files rather than backing up the conversion cache.

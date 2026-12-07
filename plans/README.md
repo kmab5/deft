@@ -1,11 +1,11 @@
 # Deft documentation index
 
-M1–M8 are complete. M8 fixed-layout readers was accepted at `v0.8.4-1`. M9 converters is in device review. See the [implementation plan](2026-12-07-m9-converters.md) and [M9 checklist](m9-test-checklist.md). See the [M8 implementation plan](2026-12-03-m8-fixed-layout.md) and [M8 device checklist](m8-test-checklist.md). See the [implementation plan](2026-12-02-m7-data-exchange.md) and [M7 device checklist](m7-test-checklist.md). See the [M6 implementation plan](2026-11-30-m6-stats.md) and [accepted M6 checklist](m6-test-checklist.md).
+M1–M9 are complete. M9 converters was accepted at `v0.9.1-1`. M10 is the final milestone before 1.0. See the [implementation plan](2026-12-07-m9-converters.md) and [M9 checklist](m9-test-checklist.md). See the [M8 implementation plan](2026-12-03-m8-fixed-layout.md) and [M8 device checklist](m8-test-checklist.md). See the [implementation plan](2026-12-02-m7-data-exchange.md) and [M7 device checklist](m7-test-checklist.md). See the [M6 implementation plan](2026-11-30-m6-stats.md) and [accepted M6 checklist](m6-test-checklist.md).
 
 See the [0.4.5 implementation record](2026-11-25-m4-045-category-picker.md) and
 [M4 device checks](m4-test-checklist.md#045--create-categories-from-selected-books).
 Version tags publish permanent-key APKs through GitHub Actions; the handover tag
-is `v0.8.4-1`. Earlier checklist results remain historical, not new device validation.
+is `v0.9.1-1`. Earlier checklist results remain historical, not new device validation.
 
 M5: [implementation plan](2026-11-25-m5-notes.md) and [device checklist](m5-test-checklist.md). Accepted with a final underline color correction.
 
@@ -28,7 +28,7 @@ See the [confirmed M7–M10 decisions](2026-12-02-through-1.0-decisions.md) for 
 
 | Milestone | Initial version | Scope |
 |---|---|---|
-| M9 | 0.9.0 | TXT, FB2 and MOBI/AZW/AZW3 conversion |
+| M9 | 0.9.1 | TXT, FB2 and MOBI/AZW/AZW3 conversion |
 | M10 | 1.0.0 | Final polish, accessibility, performance and signed GitHub release |
 
 On 2026-11-22, data exchange moved from M9 to M7, fixed-layout readers from M7 to
