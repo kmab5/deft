@@ -70,6 +70,22 @@ interface HighlightDao {
         note: String?,
     ): Int
 
+    @Query(
+        """
+        UPDATE OR IGNORE highlights SET locator = :newLocator, text = :text, totalProgression = :progression
+        WHERE bookId = :bookId AND id = :id AND locator = :oldLocator
+        """,
+    )
+    @Suppress("LongParameterList")
+    suspend fun relocate(
+        bookId: Long,
+        id: Long,
+        oldLocator: String,
+        newLocator: String,
+        text: String,
+        progression: Double,
+    ): Int
+
     @Query("DELETE FROM highlights WHERE id = :id")
     suspend fun remove(id: Long)
 

@@ -57,6 +57,20 @@ class NotesRepository
             check(changed == 1) { "This annotation was removed." }
         }
 
+        /** Compare the old anchor in the update so reopening a book cannot overwrite a concurrent edit. */
+        @Suppress("LongParameterList")
+        suspend fun relocateHighlight(
+            bookId: Long,
+            id: Long,
+            oldLocator: String,
+            newLocator: String,
+            text: String,
+            progression: Double,
+        ): Boolean {
+            validate(HighlightDraft(bookId, newLocator, text, totalProgression = progression))
+            return highlights.relocate(bookId, id, oldLocator, newLocator, text, progression) == 1
+        }
+
         suspend fun deleteHighlight(id: Long) = highlights.remove(id)
 
         suspend fun renameBookmark(
