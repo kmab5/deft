@@ -85,9 +85,14 @@ private class PalmRecords(
     private fun readHeader(index: Int) =
         PalmHeader(record(index, MAX_HEADER) ?: throw MetadataException("Invalid Kindle header."))
 
+    private fun hasBoundary(index: Int): Boolean {
+        val marker = record(index, MAX_HEADER) ?: return false
+        return marker.size >= 8 && marker.copyOfRange(0, 8).decodeToString() == "BOUNDARY"
+    }
+
     fun metadata(fallbackTitle: String?): ExtractedMetadata {
         val primary = readHeader(0)
-        val secondaryIndex = primary.number(121)?.takeIf { it in 1 until count }
+        val secondaryIndex = primary.number(121)?.takeIf { it in 2 until count }
         val primaryCover = primary.coverIndex()
         // Hybrid editions normally share the KF7 resource table, before the KF8 header.
         val earlyCover =
@@ -97,10 +102,9 @@ private class PalmRecords(
                     MAX_COVER,
                 )
             }
-        val secondary =
-            secondaryIndex?.let {
-                readHeader(it)
-            }
+        // Standalone AZW3 files can retain EXTH 121 from the compound edition they came from.
+        // Only a BOUNDARY record immediately before the declared header identifies a genuine second edition.
+        val secondary = secondaryIndex?.takeIf { hasBoundary(it - 1) }?.let(::readHeader)
         val preferred = secondary ?: primary
         val cover =
             earlyCover ?: (preferred.coverIndex(primary.imageIndex) ?: primaryCover)?.let { record(it, MAX_COVER) }

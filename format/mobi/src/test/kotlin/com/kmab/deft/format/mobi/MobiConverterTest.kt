@@ -75,6 +75,14 @@ class MobiConverterTest {
         }
     }
 
+    @Test fun ignoresAStaleCompoundPointerWithoutItsBoundaryMarker() {
+        val data = sample("ncx")
+        val directory = ByteBuffer.wrap(data)
+        data[directory.getInt(78 + 11 * 8)] = 0
+        directory.putShort(directory.getInt(78 + 12 * 8) + 12, 17)
+        assertFalse(MobiConverter.extract(data.inputStream(), "standalone.azw3").drmProtected)
+    }
+
     @Test fun recognizesKfxEvenWithAnAzwExtension() {
         for (magic in listOf("CONT", "\u00eaDRMION\u00ee", "\u00e0\u0001\u0000\u00ea")) {
             val meta = MobiConverter.extract(magic.toByteArray(Charsets.ISO_8859_1).inputStream(), "book.azw")
