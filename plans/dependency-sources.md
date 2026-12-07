@@ -39,3 +39,8 @@ Pinned versions are defined in `gradle/libs.versions.toml`, the build convention
 No app dependency adds Google Play Services, Firebase, analytics, or proprietary binaries. Readium's HTTP interface is supplied with a deny-all implementation; only the opt-in Open Library matching module supplies the app’s INTERNET permission.
 - XMLPull API 1.1.3.1 (Public Domain): https://repo.maven.apache.org/maven2/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.pom and https://www.xmlpull.org/ . Compile-only in the pure-JVM EPUB module; Android supplies the public factory/API and tokenizer at runtime. Namespace-aware token parsing rejects DTD declarations and unresolved entities before metadata assembly; it never resolves external XML resources.
 - kXML2 2.3.0: BSD-style license for org.kxml2 and Public Domain XmlPull API, verified from the published upstream POM: https://repo.maven.apache.org/maven2/net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.pom . JVM test runtime only, supplying the XMLPull factory implementation outside Android. Neither the full jar nor kxml2-min is packaged into the app: both published artifacts contain copies of Android's XMLPull API classes, which break R8's library/program class relationship. The full jar also has XMLPull's legacy comma-separated factory metadata, interpreted as an invalid Java service entry by R8.
+
+## M9 conversion
+
+- libmobi 0.12 is built from a pinned source subset for each Android ABI and the host fixture tests. The CMake build, source preparation script and license notice live in [format/mobi](../format/mobi). Encryption support is excluded.
+- juniversalchardet 1.0.3 supplies local text encoding detection in [format/convert](../format/convert). Its license notice ships with the module.

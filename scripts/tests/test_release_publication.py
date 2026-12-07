@@ -31,6 +31,10 @@ class ReleasePublicationTest(unittest.TestCase):
             with zipfile.ZipFile(apk, "w") as archive:
                 archive.writestr("lib/arm64-v8a/libdeftpages.so", b"fixture")
                 archive.writestr("lib/x86_64/libunrelated.so", b"fixture")
+            with self.assertRaises(ValueError):
+                validate_page_engines(apk, {"arm64-v8a"})
+            with zipfile.ZipFile(apk, "a") as archive:
+                archive.writestr("lib/arm64-v8a/libdeftmobi.so", b"fixture")
             validate_page_engines(apk, {"arm64-v8a"})
             with self.assertRaises(ValueError):
                 validate_page_engines(apk, {"arm64-v8a", "x86_64"})
