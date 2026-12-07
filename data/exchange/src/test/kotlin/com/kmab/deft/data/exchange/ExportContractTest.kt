@@ -56,6 +56,41 @@ class ExportContractTest {
         return ExportSnapshot(listOf(book, other), listOf(category), listOf(session), ZoneOffset.UTC)
     }
 
+    @Test fun savedFilesRespectScopePrivacyAndGroupingInEveryFormat() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val data = editionSnapshot()
+        val books = data.books.map { it.copy(favorite = true, title = "Edition " + it.id) }
+        val excluded = book.copy(id = 99, hash = "ef".repeat(32), title = "EXCLUDED_BOOK", favorite = false)
+        val library = ExportSnapshot(books + excluded, data.categories, data.sessions, data.zone)
+        val selected = library.filtered(ExportFilter.Favorites)
+        val group = suggestEditionGroups(data.books).single().copy(representative = 2)
+        for (format in ExportFormat.entries) {
+            for (grouped in listOf(false, true)) {
+                val scoped = if (grouped) selected.grouped(listOf(group)) else selected
+                val output = scoped.prepareFile(context, format, true, ExportPrivacy())
+                try {
+                    val text = output.file.readText()
+                    assertTrue(text.contains("Edition 2"))
+                    assertEquals(!grouped, text.contains("Edition 1"))
+                    val privateText = listOf("EXCLUDED_BOOK", "reader note", "quoted words", "other review")
+                    assertFalse(privateText.any(text::contains))
+                    assertFalse(text.contains(context.filesDir.absolutePath))
+                } finally {
+                    discardExportFile(output.file)
+                }
+            }
+        }
+        assertEquals(2, data.books.size)
+        assertEquals(
+            3.0,
+            data.byId
+                .getValue(2)
+                .reads
+                .single()
+                .rating,
+        )
+    }
+
     @Test fun editionGroupingUsesOneRepresentativeAndKeepsEveryEligibleReadingRecord() {
         val data = editionSnapshot()
         val other = data.byId.getValue(2L)
