@@ -116,6 +116,48 @@ class ConversionTest {
     }
 
     @Test
+    fun emptySourcesReportAReadableConversionFailure() {
+        val out = File(dir, "empty.epub")
+        for (empty in listOf("", "  \n ")) {
+            assertThrows(MetadataException::class.java) {
+                TxtConverter.convert(empty.byteInputStream(), "empty.txt", out)
+            }
+        }
+        for (body in listOf("", "<section><p> </p></section>")) {
+            val book = "<FictionBook><body>$body</body></FictionBook>"
+            assertThrows(MetadataException::class.java) {
+                Fb2Converter.convert(book.byteInputStream(), "empty.fb2", out)
+            }
+        }
+    }
+
+    @Test
+    fun unavailableTextEncodingExplainsHowToCorrectIt() {
+        val failure = assertThrows(MetadataException::class.java) { requestedCharset("x-unavailable-deft-charset") }
+        assertTrue(failure.message.orEmpty().contains("text options"))
+    }
+
+    @Test
+    fun fictionBookCitationsKeepOnlyNavigableWebAddresses() {
+        val book =
+            """<FictionBook><body><section><p>
+                <a href="https://example.org/a?x=1&amp;y=2">Source</a>
+                <a href="http://example.org/">Archive</a>
+                <a href="file:///secret">Unsafe</a>
+                <a href="https://">Incomplete</a>
+            </p></section></body></FictionBook>"""
+        val out = File(dir, "cited.epub")
+        Fb2Converter.convert(book.byteInputStream(), "cited.fb2", out)
+        ZipFile(out).use {
+            val text = it.publicationPages().single()
+            assertTrue(text.contains("""href="https://example.org/a?x=1&amp;y=2">Source"""))
+            assertTrue(text.contains("""href="http://example.org/">Archive"""))
+            assertTrue(text.contains("<a>Unsafe</a>"))
+            assertTrue(text.contains("<a>Incomplete</a>"))
+        }
+    }
+
+    @Test
     fun malformedAndDoctypeBooksFailOnScan() {
         for (text in listOf("<html/>", "<!DOCTYPE FictionBook><FictionBook/>")) {
             assertThrows(MetadataException::class.java) { Fb2Converter.extract(text.byteInputStream(), "book.fb2") }

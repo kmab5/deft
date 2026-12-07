@@ -16,7 +16,7 @@ import java.util.Base64
 import java.util.zip.ZipInputStream
 
 object Fb2Converter : BookConverter {
-    override val version = 1
+    override val version = 2
     override val formats = setOf(BookFormat.FB2)
 
     override fun extract(
@@ -248,6 +248,9 @@ internal class FictionBook(
                 .orEmpty()
                 .filter { it.name == "body" }
                 .flatMap(::splitBody)
+        if (chapters.none { nodes -> nodes.any { it.isReadable(images) } }) {
+            throw MetadataException("The FictionBook contains no readable content")
+        }
         val renderer = FictionText(chapters, images)
         chapters.forEachIndexed { index, nodes ->
             val title =
@@ -259,6 +262,10 @@ internal class FictionBook(
             publication.chapter(title, renderer.chapter(nodes), renderer.sections(nodes))
         }
     }
+
+    private fun FbElement.isReadable(images: Map<String, String>): Boolean =
+        (name == "image" && href?.removePrefix("#") in images) ||
+            children.any { if (it is FbElement) it.isReadable(images) else it.toString().isNotBlank() }
 
     private fun splitBody(body: FbElement): List<List<FbElement>> {
         val sections = mutableListOf<List<FbElement>>()

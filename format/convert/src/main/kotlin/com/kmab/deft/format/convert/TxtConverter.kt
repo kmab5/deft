@@ -3,6 +3,7 @@ package com.kmab.deft.format.convert
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ExtractedMetadata
 import com.kmab.deft.core.model.FilenameMetadata
+import com.kmab.deft.core.model.MetadataException
 import com.kmab.deft.core.model.TxtBookConverter
 import com.kmab.deft.core.model.TxtOptions
 import org.mozilla.universalchardet.UniversalDetector
@@ -13,7 +14,7 @@ import java.nio.CharBuffer
 import java.nio.charset.Charset
 
 object TxtConverter : TxtBookConverter {
-    override val version = 1
+    override val version = 2
     override val formats = setOf(BookFormat.TXT)
 
     override fun extract(
@@ -31,11 +32,12 @@ object TxtConverter : TxtBookConverter {
         stream.mark(SAMPLE_SIZE + 1)
         val sample = readSample(stream)
         stream.reset()
-        val encoding = options.encoding?.let(Charset::forName) ?: detectEncoding(sample, sample.size)
+        val encoding = options.encoding?.let(::requestedCharset) ?: detectEncoding(sample, sample.size)
         val metadata = extract(input, fileName)
         writePublication(out, metadata) {
             var title = metadata.title ?: fileName
             val body = StringBuilder()
+            var readable = false
 
             fun flush() {
                 if (body.isNotEmpty()) chapter(title, body.toString())
@@ -43,6 +45,7 @@ object TxtConverter : TxtBookConverter {
             }
             val lines = stream.bufferedReader(encoding).lineSequence()
             for (line in paragraphs(lines, options)) {
+                if (line.isNotBlank()) readable = true
                 if (isHeading(line)) {
                     flush()
                     title = line
@@ -56,6 +59,7 @@ object TxtConverter : TxtBookConverter {
                     }
                 }
             }
+            if (!readable) throw MetadataException("The text file contains no readable text")
             flush()
         }
     }
@@ -65,7 +69,7 @@ object TxtConverter : TxtBookConverter {
         options: TxtOptions,
     ): String {
         val sample = readSample(input)
-        val encoding = options.encoding?.let(Charset::forName) ?: detectEncoding(sample, sample.size)
+        val encoding = options.encoding?.let(::requestedCharset) ?: detectEncoding(sample, sample.size)
         return paragraphs(sample.toString(encoding).lineSequence(), options).joinToString("\n").take(PREVIEW_CHARS)
     }
 
@@ -124,7 +128,7 @@ object TxtConverter : TxtBookConverter {
                 size < SAMPLE_SIZE,
             )
         if (!utf8.isError && (0 until size).none { bytes[it] == 0.toByte() }) return Charsets.UTF_8
-        return detected?.takeIf { Charset.isSupported(it) }?.let(Charset::forName) ?: charset("windows-1252")
+        return detected?.takeIf { Charset.isSupported(it) }?.let(Charset::forName) ?: requestedCharset("windows-1252")
     }
 
     private const val NUMBERS =
@@ -137,3 +141,10 @@ object TxtConverter : TxtBookConverter {
     private const val MAX_HEADING = 120
     private const val MAX_SECTION = 128 * 1024
 }
+
+internal fun requestedCharset(name: String): Charset =
+    try {
+        Charset.forName(name)
+    } catch (failure: IllegalArgumentException) {
+        throw MetadataException("The $name encoding is unavailable. Choose another in text options.", failure)
+    }

@@ -1,6 +1,7 @@
 package com.kmab.deft.format.convert
 
 import com.kmab.deft.core.model.ExtractedMetadata
+import com.kmab.deft.core.model.MetadataException
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -94,7 +95,7 @@ internal class Publication(
     }
 
     fun finish() {
-        require(navigation.isNotEmpty()) { "The book contains no readable chapters" }
+        if (navigation.isEmpty()) throw MetadataException("The book contains no readable chapters")
         val nav = navigation.joinToString("")
         put(
             "EPUB/nav.xhtml",

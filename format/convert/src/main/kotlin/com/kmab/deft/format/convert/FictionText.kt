@@ -1,5 +1,8 @@
 package com.kmab.deft.format.convert
 
+import java.net.URI
+import java.net.URISyntaxException
+
 internal class FictionText(
     chapters: List<List<FbElement>>,
     private val images: Map<String, String>,
@@ -50,13 +53,31 @@ internal class FictionText(
             "title", "subtitle" -> heading(element, depth, id)
             else -> {
                 val tag = tags[element.name] ?: "span"
-                val link = if (element.name == "a") targets[href]?.let { """ href="$it"""" }.orEmpty() else ""
+                val link = if (element.name == "a") linkAttribute(element.href) else ""
                 append("<$tag$id$link>")
                 children(element, if (element.name == "section") depth + 1 else depth)
                 append("</$tag>")
             }
         }
     }
+
+    private fun linkAttribute(href: String?): String {
+        val target =
+            when {
+                href == null -> null
+                href.startsWith("#") -> targets[href.drop(1)]
+                else -> externalCitation(href)
+            }
+        return target?.let { """ href="${it.xml()}"""" }.orEmpty()
+    }
+
+    private fun externalCitation(href: String): String? =
+        try {
+            val url = URI(href)
+            href.takeIf { url.scheme?.lowercase() in setOf("http", "https") && !url.rawAuthority.isNullOrEmpty() }
+        } catch (_: URISyntaxException) {
+            null
+        }
 
     private fun StringBuilder.heading(
         element: FbElement,

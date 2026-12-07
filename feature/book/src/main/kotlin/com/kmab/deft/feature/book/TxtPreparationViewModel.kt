@@ -2,6 +2,7 @@ package com.kmab.deft.feature.book
 
 import androidx.lifecycle.ViewModel
 import com.kmab.deft.core.database.model.BookDetails
+import com.kmab.deft.core.model.MetadataException
 import com.kmab.deft.core.model.TxtOptions
 import com.kmab.deft.format.convert.TxtConverter
 import com.kmab.deft.library.scanner.BookRepository
@@ -29,6 +30,8 @@ internal class TxtPreparationViewModel
                 details.files.asSequence().filterNot { it.missing }.firstNotNullOfOrNull {
                     try {
                         documents.open(it.uri).use { input -> TxtConverter.preview(input, options) }
+                    } catch (failure: MetadataException) {
+                        failure.message
                     } catch (_: IOException) {
                         null
                     } catch (_: SecurityException) {
