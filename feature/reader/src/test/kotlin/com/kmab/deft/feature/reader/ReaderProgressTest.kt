@@ -43,15 +43,22 @@ class ReaderProgressTest {
     @Test fun unnamedLocationsUseTheChapterNameInsteadOfSpineSectionNumbers() {
         val point = positions[2].copy(title = null)
         val chapter = Link(point.href, title = "The old house")
-        assertEquals("The old house", chapterLabel(point, listOf(chapter), listOf(chapter)))
-        assertEquals("Chapter 2", chapterLabel(positions[2], listOf(chapter), listOf(chapter)))
-        assertEquals("chapter 1", chapterLabel(point, emptyList(), listOf(chapter.copy(title = null))))
+        assertEquals("The old house", ChapterLabels(listOf(chapter), listOf(chapter)).title(point))
+        assertEquals("Chapter 2", ChapterLabels(listOf(chapter), listOf(chapter)).title(positions[2]))
+        assertEquals("chapter 1", ChapterLabels(emptyList(), listOf(chapter.copy(title = null))).title(point))
+    }
+
+    @Test fun continuationSpineResourceKeepsItsLogicalChapterName() {
+        val chapter = Link(positions[0].href, title = "The harbor")
+        val nextPage = Link(positions[1].href)
+        val point = positions[1].copy(title = null)
+        assertEquals("The harbor", ChapterLabels(listOf(chapter), listOf(chapter, nextPage)).title(point))
     }
 
     @Test fun fragmentChapterUsesItsOwnTitleBeforeTheParentResourceTitle() {
         val child = Link(requireNotNull(Url("chapter-2.xhtml#arrival")), title = "Arrival")
         val parent = Link(requireNotNull(Url("chapter-2.xhtml")), title = "Part two", children = listOf(child))
         val point = positions[2].copy(href = child.url(), title = null)
-        assertEquals("Arrival", chapterLabel(point, listOf(parent), listOf(parent)))
+        assertEquals("Arrival", ChapterLabels(listOf(parent), listOf(parent)).title(point))
     }
 }

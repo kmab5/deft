@@ -30,15 +30,13 @@ internal class FictionText(
 
     fun chapter(elements: List<FbElement>) = buildString { elements.forEach { render(it, 0) } }
 
-    fun sections(nodes: List<FbElement>): List<Pair<String, String>> =
-        buildList {
-            fun visit(parent: FbElement) {
-                parent.elements().filter { it.name == "section" }.forEach { section ->
-                    section.field("title")?.let { add(anchors.getValue(section) to it) }
-                    visit(section)
-                }
-            }
-            nodes.forEach(::visit)
+    fun sections(nodes: List<FbElement>): List<ContentsSection> = nodes.flatMap { nestedSections(it) }
+
+    private fun nestedSections(parent: FbElement): List<ContentsSection> =
+        parent.elements().filter { it.name == "section" }.flatMap { section ->
+            val children = nestedSections(section)
+            val label = section.child("title")?.headingText()
+            if (label.isNullOrBlank()) children else listOf(ContentsSection(anchors.getValue(section), label, children))
         }
 
     private fun StringBuilder.render(

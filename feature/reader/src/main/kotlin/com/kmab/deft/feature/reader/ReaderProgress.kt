@@ -2,6 +2,7 @@ package com.kmab.deft.feature.reader
 
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.util.Url
 import kotlin.math.roundToLong
 
 /** Reflowable page labels use stable EPUB positions so changing typography does not renumber them. */
@@ -43,27 +44,39 @@ internal fun remainingTimeLabel(
     }
 }
 
-internal fun ReaderSession.progressPositions(): List<Locator> {
-    val publication = opened.publication
-    return positions.map { locator ->
-        locator.copy(title = chapterLabel(locator, publication.tableOfContents, publication.readingOrder))
-    }
-}
+internal fun ReaderSession.progressPositions(): List<Locator> =
+    positions.map { locator -> locator.copy(title = chapters.title(locator)) }
 
-internal fun chapterLabel(
-    locator: Locator?,
+internal class ChapterLabels(
     contents: List<Link>,
     readingOrder: List<Link>,
-): String {
-    val href = locator?.href
-    val entries = contents.flattenLinks()
-    val named =
-        entries.firstOrNull { it.url() == href && !it.title.isNullOrBlank() }
-            ?: entries.firstOrNull { it.url().removeFragment() == href?.removeFragment() && !it.title.isNullOrBlank() }
-    val index = readingOrder.indexOfFirst { it.url().removeFragment() == href?.removeFragment() }
-    return locator?.title?.takeIf(String::isNotBlank) ?: named?.title
-        ?: readingOrder.getOrNull(index)?.title?.takeIf(String::isNotBlank)
-        ?: if (index >= 0) "chapter ${index + 1}" else "reading progress"
+) {
+    private val exact = mutableMapOf<Url, String>()
+    private val byResource = mutableMapOf<Url, String>()
+
+    private val starts = mutableSetOf<Url>()
+
+    init {
+        for (link in contents.flattenLinks()) {
+            val title = link.title?.takeIf(String::isNotBlank) ?: continue
+            val url = link.url()
+            starts += url.removeFragment()
+            exact.putIfAbsent(url, title)
+            byResource.putIfAbsent(url.removeFragment(), title)
+        }
+        var chapter: String? = null
+        readingOrder.forEachIndexed { index, link ->
+            val url = link.url().removeFragment()
+            chapter = byResource[url] ?: link.title?.takeIf(String::isNotBlank) ?: chapter
+            byResource.putIfAbsent(url, chapter ?: "chapter ${index + 1}")
+        }
+    }
+
+    fun startsChapter(href: Url): Boolean = starts.isEmpty() || href.removeFragment() in starts
+
+    fun title(locator: Locator?): String =
+        locator?.title?.takeIf(String::isNotBlank) ?: exact[locator?.href]
+            ?: byResource[locator?.href?.removeFragment()] ?: "reading progress"
 }
 
 private fun List<org.readium.r2.shared.publication.Link>.flattenLinks(

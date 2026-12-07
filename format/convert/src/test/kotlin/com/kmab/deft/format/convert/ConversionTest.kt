@@ -66,6 +66,34 @@ class ConversionTest {
         assertTrue(options.variant != options.copy(joinWrappedLines = false).variant)
     }
 
+    @Test
+    fun printedChapterNumbersAndInternalPageChunksKeepOneContentsEntryPerChapter() {
+        val out = File(dir, "chapters.epub")
+        val body = "A line of body text.\n".repeat(9_000)
+        val source = "\nChapter\n  1\n\n$body\nChapter\n  2\nArrival."
+        TxtConverter.convert(source.byteInputStream(), "Novel.txt", out)
+        ZipFile(out).use { zip ->
+            val nav = zip.read("EPUB/nav.xhtml")
+            assertEquals(2, Regex("<li>").findAll(nav).count())
+            assertTrue(nav.contains(">Chapter 1</a>") && nav.contains(">Chapter 2</a>"))
+            assertTrue(zip.publicationPages().size > 2)
+        }
+    }
+
+    @Test
+    fun joiningPrintedLinesPreservesIndentedParagraphStarts() {
+        val text = "    The first line\ncontinues here.\n    Next paragraph\nends here."
+        val out = File(dir, "print.epub")
+        TxtConverter.convert(text.byteInputStream(), "Novel.txt", out, TxtOptions(joinWrappedLines = true))
+        ZipFile(out).use {
+            assertTrue(
+                it.publicationPages().single().contains(
+                    "<p>The first line continues here.</p><p>Next paragraph ends here.</p>",
+                ),
+            )
+        }
+    }
+
     private fun ZipFile.publicationPages(): List<String> {
         val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         entries()
@@ -112,6 +140,30 @@ class ConversionTest {
                 val src = Regex("""src="([^"]+)"""").find(pages[0])!!.groupValues[1]
                 assertArrayEquals(md.coverImage, zip.getInputStream(zip.getEntry("EPUB/$src")).readBytes())
             }
+        }
+    }
+
+    @Test
+    fun nestedFictionBookChaptersAndInlineImagesRemainNavigable() {
+        val image = javaClass.getResourceAsStream("/harbor.png")!!.use { it.readBytes() }
+        val binary =
+            java.util.Base64
+                .getEncoder()
+                .encodeToString(image)
+        val book =
+            """<FictionBook><body><section><title><p>Coast</p></title>
+               <section><title><p>Arrival</p><p>at sea</p></title>
+               <section><title><p>The lighthouse</p></title><image href="#view"/></section>
+               </section></section></body>
+               <binary id="view" content-type="Image/PNG">$binary</binary></FictionBook>"""
+        val out = File(dir, "coast.epub")
+        Fb2Converter.convert(book.byteInputStream(), "coast.fb2", out)
+        ZipFile(out).use { zip ->
+            val nav = zip.read("EPUB/nav.xhtml")
+            assertTrue(nav.contains("Arrival at sea</a><ol><li>"))
+            val chapter = zip.publicationPages().single()
+            val src = Regex("""<img[^>]* src="([^"]+)"""").find(chapter)!!.groupValues[1]
+            assertArrayEquals(image, zip.getInputStream(zip.getEntry("EPUB/$src")).readBytes())
         }
     }
 

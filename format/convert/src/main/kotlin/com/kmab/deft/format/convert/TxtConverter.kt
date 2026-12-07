@@ -14,7 +14,7 @@ import java.nio.CharBuffer
 import java.nio.charset.Charset
 
 object TxtConverter : TxtBookConverter {
-    override val version = 2
+    override val version = 3
     override val formats = setOf(BookFormat.TXT)
 
     override fun extract(
@@ -35,32 +35,10 @@ object TxtConverter : TxtBookConverter {
         val encoding = options.encoding?.let(::requestedCharset) ?: detectEncoding(sample, sample.size)
         val metadata = extract(input, fileName)
         writePublication(out, metadata) {
-            var title = metadata.title ?: fileName
-            val body = StringBuilder()
-            var readable = false
-
-            fun flush() {
-                if (body.isNotEmpty()) chapter(title, body.toString())
-                body.setLength(0)
-            }
+            val chapters = TextChapters(this, metadata.title ?: fileName)
             val lines = stream.bufferedReader(encoding).lineSequence()
-            for (line in paragraphs(lines, options)) {
-                if (line.isNotBlank()) readable = true
-                if (isHeading(line)) {
-                    flush()
-                    title = line
-                    body.append("<h1>${line.xml()}</h1>")
-                } else {
-                    if (body.length >= MAX_SECTION) flush()
-                    if (line.isEmpty()) {
-                        if (!options.joinWrappedLines) body.append("<br/>")
-                    } else {
-                        body.append("<p>${line.xml()}</p>")
-                    }
-                }
-            }
-            if (!readable) throw MetadataException("The text file contains no readable text")
-            flush()
+            for (line in paragraphs(lines, options)) chapters.append(line, options.joinWrappedLines)
+            chapters.finish()
         }
     }
 
@@ -79,8 +57,9 @@ object TxtConverter : TxtBookConverter {
     ): Sequence<String> =
         sequence {
             val pending = StringBuilder()
-            for ((index, raw) in lines.withIndex()) {
-                val line = if (index == 0) raw.removePrefix("\uFEFF") else raw
+            var previousIndent = 0
+            for (line in joinHeadingNumbers(lines)) {
+                val indent = line.takeWhile(Char::isWhitespace).length
                 if (!options.joinWrappedLines || line.isBlank() || isHeading(line)) {
                     if (pending.isNotEmpty()) {
                         yield(pending.toString())
@@ -88,16 +67,80 @@ object TxtConverter : TxtBookConverter {
                     }
                     yield(line)
                 } else {
-                    if (pending.length >= MAX_SECTION) {
+                    if (pending.isNotEmpty() && (indent > previousIndent || pending.length >= MAX_SECTION)) {
                         yield(pending.toString())
                         pending.setLength(0)
                     }
                     if (pending.isNotEmpty()) pending.append(' ')
                     pending.append(line.trim())
                 }
+                previousIndent = indent
             }
             if (pending.isNotEmpty()) yield(pending.toString())
         }
+
+    private fun joinHeadingNumbers(lines: Sequence<String>): Sequence<String> =
+        sequence {
+            var prefix: String? = null
+            for ((index, raw) in lines.withIndex()) {
+                val line = if (index == 0) raw.removePrefix("\uFEFF") else raw
+                val previous = prefix
+                prefix = null
+                if (previous != null) {
+                    val candidate = "$previous ${line.trim()}"
+                    if (line.isNotBlank() && isHeading(candidate)) {
+                        yield(candidate)
+                        continue
+                    }
+                    yield(previous)
+                }
+                if (line.trim().lowercase() in headingPrefixes) prefix = line.trim() else yield(line)
+            }
+            prefix?.let { yield(it) }
+        }
+
+    private class TextChapters(
+        private val publication: Publication,
+        private var title: String,
+    ) {
+        private val body = StringBuilder()
+        private var firstPage = true
+        private var readable = false
+
+        fun append(
+            line: String,
+            joinWrapped: Boolean,
+        ) {
+            if (line.isNotBlank()) readable = true
+            when {
+                isHeading(line) -> {
+                    flush()
+                    firstPage = true
+                    title = line.trim()
+                    body.append("<h1>${title.xml()}</h1>")
+                }
+                line.isBlank() -> if (body.isNotEmpty() && !joinWrapped) body.append("<br/>")
+                else -> {
+                    if (body.length >= MAX_SECTION) flush()
+                    body.append("<p>${line.xml()}</p>")
+                }
+            }
+        }
+
+        private fun flush() {
+            if (body.isEmpty()) return
+            publication.chapter(title, body.toString(), includeInContents = firstPage)
+            body.setLength(0)
+            firstPage = false
+        }
+
+        fun finish() {
+            if (!readable) throw MetadataException("The text file contains no readable text")
+            flush()
+        }
+    }
+
+    private val headingPrefixes = setOf("chapter", "part", "book")
 
     private fun isHeading(line: String) = line.length <= MAX_HEADING && heading.matches(line.trim())
 

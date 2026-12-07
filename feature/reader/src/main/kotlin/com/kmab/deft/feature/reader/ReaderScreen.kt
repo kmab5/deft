@@ -488,8 +488,8 @@ private fun ReaderState.chromeState() =
     ReaderChromeState(
         title = session?.title.orEmpty(),
         progress = (locator?.locations?.totalProgression ?: 0.0).toFloat().coerceIn(0f, 1f),
-        section = sectionLabel(this),
-        ticks = session?.let(::chapterTicks).orEmpty(),
+        section = session?.chapters?.title(locator) ?: "reading progress",
+        ticks = session?.chapterTicks.orEmpty(),
         bookmarked = locator?.let { place -> bookmarks.any { bookmarkMatches(it, place) } } == true,
         rendered = rendered,
         canReturn = canReturn,
@@ -664,27 +664,6 @@ internal fun ReaderChrome(
         }
     }
 }
-
-private fun chapterTicks(session: ReaderSession): List<Float> =
-    session.positions
-        .distinctBy {
-            it.href
-        }.mapNotNull { it.locations.totalProgression?.toFloat() }
-
-private fun sectionLabel(state: ReaderState): String =
-    chapterLabel(
-        state.locator,
-        state.session
-            ?.opened
-            ?.publication
-            ?.tableOfContents
-            .orEmpty(),
-        state.session
-            ?.opened
-            ?.publication
-            ?.readingOrder
-            .orEmpty(),
-    )
 
 @Composable
 private fun ReaderWindowEffect(

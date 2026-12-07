@@ -16,7 +16,7 @@ import java.util.Base64
 import java.util.zip.ZipInputStream
 
 object Fb2Converter : BookConverter {
-    override val version = 2
+    override val version = 3
     override val formats = setOf(BookFormat.FB2)
 
     override fun extract(
@@ -116,6 +116,9 @@ internal class FbElement(
 
     fun field(name: String) = child(name)?.text()?.trim()?.takeIf { it.isNotEmpty() }
 }
+
+internal fun FbElement.headingText(): String =
+    elements().filter { it.name == "p" }.joinToString(" ") { it.text().trim() }.ifBlank { text().trim() }
 
 private fun readFictionBook(
     input: InputStream,
@@ -235,7 +238,13 @@ internal class FictionBook(
     ) {
         val images = mutableMapOf<String, String>()
         binaries().forEachIndexed { index, binary ->
-            val extension = imageTypes[binary.value] ?: return@forEachIndexed
+            val extension =
+                imageTypes[
+                    binary.value
+                        ?.substringBefore(';')
+                        ?.trim()
+                        ?.lowercase(),
+                ] ?: return@forEachIndexed
             val path = "image-$index.$extension"
             val id = binary.id ?: return@forEachIndexed
             val bytes = binary.imageBytes() ?: return@forEachIndexed
@@ -255,8 +264,15 @@ internal class FictionBook(
         chapters.forEachIndexed { index, nodes ->
             val title =
                 nodes
-                    .firstNotNullOfOrNull { if (it.name == "title") it.text() else it.field("title") }
-                    ?.trim()
+                    .firstNotNullOfOrNull {
+                        if (it.name ==
+                            "title"
+                        ) {
+                            it.headingText()
+                        } else {
+                            it.child("title")?.headingText()
+                        }
+                    }?.trim()
                     ?.takeIf { it.isNotEmpty() }
                     ?: (if (chapters.size == 1) info?.field("book-title") ?: fileName else "Section ${index + 1}")
             publication.chapter(title, renderer.chapter(nodes), renderer.sections(nodes))

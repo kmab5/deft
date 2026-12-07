@@ -22,10 +22,27 @@ internal fun String.xml(): String =
 
 internal fun chapterPath(index: Int) = "chapter-${index + 1}.xhtml"
 
+internal data class ContentsSection(
+    val anchor: String,
+    val title: String,
+    val children: List<ContentsSection>,
+)
+
+private fun List<ContentsSection>.toNavigation(page: String): String =
+    if (isEmpty()) {
+        ""
+    } else {
+        joinToString("", "<ol>", "</ol>") { section ->
+            val link = """<a href="$page#${section.anchor}">${section.title.xml()}</a>"""
+            "<li>$link${section.children.toNavigation(page)}</li>"
+        }
+    }
+
 internal class Publication(
     private val zip: ZipOutputStream,
     private val metadata: ExtractedMetadata,
 ) {
+    private var pageCount = 0
     private val navigation = mutableListOf<String>()
     private val assets = StringBuilder()
     private val digest = MessageDigest.getInstance("SHA-256")
@@ -71,15 +88,13 @@ internal class Publication(
     fun chapter(
         title: String,
         html: String,
-        sections: List<Pair<String, String>> = emptyList(),
+        sections: List<ContentsSection> = emptyList(),
+        includeInContents: Boolean = true,
     ) {
-        val page = chapterPath(navigation.size)
+        val page = chapterPath(pageCount++)
         put("EPUB/$page", page(title, html).toByteArray())
-        val links =
-            sections.joinToString("") { (anchor, label) ->
-                """<li><a href="$page#$anchor">${label.xml()}</a></li>"""
-            }
-        val nested = if (links.isEmpty()) "" else "<ol>$links</ol>"
+        if (!includeInContents) return
+        val nested = sections.toNavigation(page)
         navigation += """<li><a href="$page">${title.xml()}</a>$nested</li>"""
     }
 
@@ -121,10 +136,10 @@ internal class Publication(
             }
         val id = UUID.nameUUIDFromBytes(digest.digest(properties.toByteArray()))
         val items =
-            navigation.indices.joinToString("") {
+            (0 until pageCount).joinToString("") {
                 """<item id="c$it" href="${chapterPath(it)}" media-type="application/xhtml+xml"/>"""
             }
-        val spine = navigation.indices.joinToString("") { """<itemref idref="c$it"/>""" }
+        val spine = (0 until pageCount).joinToString("") { """<itemref idref="c$it"/>""" }
         val packageXml =
             """<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
                 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
