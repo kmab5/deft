@@ -53,6 +53,17 @@ class BookRepository
                 }
             }
 
+        suspend fun saveTxtOptions(
+            id: Long,
+            options: com.kmab.deft.core.model.TxtOptions,
+        ) {
+            db.withTransaction {
+                val book = requireNotNull(db.bookDao().getById(id))
+                require(book.format == BookFormat.TXT)
+                db.bookDao().saveReaderPreferences(id, options.toJson(book.readerPrefsJson))
+            }
+        }
+
         fun observeIgnoredBooks() = db.bookDao().observeIgnored()
 
         fun observeContinueReading() = db.bookDao().observeContinueReading()
