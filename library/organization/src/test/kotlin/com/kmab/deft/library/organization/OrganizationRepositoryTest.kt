@@ -43,7 +43,8 @@ class OrganizationRepositoryTest {
         runBlocking {
             book("one", "Earthsea", 1.0, 3.5)
             book("two", " earthsea ", 2.5, 4.0)
-            val manual = repo.saveCategory(name = "Earthsea", typeIds = setOf(1))
+            // A differently named series is not a match, so auto-fill makes its own.
+            val manual = repo.saveCategory(name = "My Earthsea", typeIds = setOf(1))
             repo.autoFill()
             val categories = repo.get().categories
             assertEquals(2, categories.size)
