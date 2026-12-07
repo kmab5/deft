@@ -2,6 +2,7 @@ package com.kmab.deft.library.scanner
 
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.ExtractedMetadata
+import com.kmab.deft.core.model.FilenameMetadata
 import com.kmab.deft.core.model.MetadataException
 import com.kmab.deft.core.model.MetadataExtractor
 import org.junit.Assert.assertEquals

@@ -31,3 +31,5 @@ include(":feature:organization")
 include(":library:notes")
 include(":feature:notes", ":feature:stats")
 include(":data:matching", ":data:exchange", ":data:backup")
+
+include(":format:convert", ":format:mobi")

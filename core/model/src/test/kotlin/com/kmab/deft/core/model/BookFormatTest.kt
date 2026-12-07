@@ -12,6 +12,7 @@ class BookFormatTest {
             "Book.EPUB" to BookFormat.EPUB,
             "a.mobi" to BookFormat.MOBI,
             "a.prc" to BookFormat.MOBI,
+            "edition.KFX" to BookFormat.AZW,
             "a.azw" to BookFormat.AZW,
             "a.azw3" to BookFormat.AZW3,
             "a.kf8" to BookFormat.AZW3,
