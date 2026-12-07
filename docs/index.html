@@ -3,101 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f2eb">
-  <meta name="description" content="Deft is an offline Android ebook reader with built-in reading time, highlights, and a personal reading calendar.">
-  <title>Deft — Offline Android ebook reader</title>
-  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#252030">
+  <meta name="description" content="Bring your books to Deft, the offline Android ebook reader with notes, read-aloud and a personal reading calendar. Try a short sample in your browser.">
+  <title>Deft · Your offline reading room</title>
+  <link rel="icon" href="assets/mark.svg">
   <link rel="stylesheet" href="style.css">
+  <script src="room.js" defer></script>
 </head>
 <body>
+  <div class="scroll-progress" aria-hidden="true"></div>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="wrap masthead">
-    <a class="brand" href="./" aria-label="Deft home"><img src="assets/mark.svg" alt="" width="42" height="42">deft</a>
-    <nav aria-label="Main navigation">
-      <a href="#inside">Inside Deft</a>
-      <a href="#install">Install</a>
-      <a class="source" href="https://github.com/kmab5/deft">GitHub <span aria-hidden="true">↗</span></a>
-    </nav>
-  </header>
+  <header class="mast"><div class="wrap nav">
+    <a class="brand" href="#main" aria-label="Deft home"><img src="assets/mark.svg" width="36" height="36" alt="">deft</a>
+    <nav aria-label="Main navigation"><a href="#tour">Inside Deft</a><a href="#install">Install</a><a href="https://github.com/kmab5/deft">GitHub ↗</a></nav>
+    <button id="motion" class="motion" aria-pressed="false" aria-label="Pause motion" title="Pause motion" hidden>Ⅱ</button>
+  </div></header>
   <main id="main">
-    <section class="wrap hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title">Read like you <em>mean it.</em></h1>
-        <p>An offline ebook reader for Android that keeps track of your reading time. Bring your own books and pick up where you left off.</p>
-        <a class="button primary" href="https://github.com/kmab5/deft/releases/latest">Get Deft for Android <span aria-hidden="true">↓</span></a>
-        <a class="install-link" href="#install">Installation guide <span aria-hidden="true">↘</span></a>
-        <p class="meta">Android 8.0+ <span aria-hidden="true">/</span> Free and open source</p>
-      </div>
-      <div class="cover-art" role="img" aria-label="Deft’s dark library grid and light book details screen showing a saved reading position.">
-        <div class="jacket" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <img class="device rear" src="assets/library.png" alt="" width="393" height="852">
-        <img class="device front" src="assets/book.png" alt="" width="393" height="852">
-      </div>
-    </section>
-    <div class="formats wrap">
-      <strong>Supported formats</strong>
-      <span>EPUB</span><span>PDF</span><span>DjVu</span><span>CBZ</span><span>MOBI</span><span>AZW</span><span>AZW3</span><span>FB2</span><span>TXT</span>
-    </div>
-    <section class="wrap tour" id="inside" aria-labelledby="tour-title">
-      <h2 id="tour-title">Inside Deft</h2>
-      <fieldset class="tour-selector">
-        <legend class="sr-only">Choose an app screen</legend>
-        <div class="options">
-          <label><input type="radio" name="view" value="reader" checked>Reader</label>
-          <label><input type="radio" name="view" value="library">Library</label>
-          <label><input type="radio" name="view" value="stats">Statistics</label>
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap hero-grid">
+        <div class="lead">
+          <p class="eyebrow"><span class="pilot"></span> Offline reader for Android</p>
+          <h1 id="headline">One more<br><em>page.</em></h1>
+          <p class="intro">Bring your own books. Keep the passages you love. Deft remembers where you left off and the time you spent reading.</p>
+          <div class="actions"><a class="primary" href="https://github.com/kmab5/deft/releases/latest">Get Deft for Android <span>↓</span></a><a class="quiet" href="#tour">Explore the app <span>↘</span></a></div>
         </div>
-        <div class="gallery">
-          <article class="view reader">
-            <div><h3>Make the page yours.</h3>
-              <p>Set the typeface, margins and line spacing for reflowable books. Switch between paging and scrolling, mark a passage, or return to your place after following a link.</p>
-              <p>For PDFs, DjVu books and comics, zoom into a page and save a note at a particular spot.</p>
-              <a href="assets/reader.png">View reader screenshot <span aria-hidden="true">↗</span></a>
-            </div>
-            <figure><img src="assets/reader.png" alt="Reader showing A quiet afternoon, a bookmark control, and the return-to-place action." loading="lazy"></figure>
-          </article>
-          <article class="view library">
-            <div><h3>Your shelves, your files.</h3>
-              <p>Choose the folders Deft can read. Browse their books by cover, author or category, and see which ones you have started, paused or finished.</p>
-              <p>Your book files stay read-only. Reading history and notes stay in the library when a file moves or goes missing.</p>
-              <a href="assets/library.png">View library screenshot <span aria-hidden="true">↗</span></a>
-            </div>
-            <figure><img src="assets/library.png" alt="Dark library grid with six books, generated covers, author names and reading states." loading="lazy"></figure>
-          </article>
-          <article class="view stats">
-            <div><h3>See the time you read.</h3>
-              <p>The reader records your sessions as you go. Open the calendar to revisit a day, follow a reading streak, or see how much time you spent with a book.</p>
-              <p>Set goals and look back at a year of reading, including the books you read again.</p>
-              <a href="assets/statistics.png">View statistics screenshot <span aria-hidden="true">↗</span></a>
-            </div>
-            <figure><img src="assets/statistics.png" alt="Reading overview with time read, pages read, a streak and a daily calendar." loading="lazy"></figure>
-          </article>
+        <div class="exhibit" id="exhibit">
+          <div class="orbits" aria-hidden="true"><i></i><i></i><i></i><b></b><b></b></div>
+          <div class="shelf-stage" id="stage">
+            <div class="jacket back far" aria-hidden="true"><img id="far" src="assets/hours.webp" alt=""></div>
+            <div class="jacket back near" aria-hidden="true"><img id="near" src="assets/tide.webp" alt=""></div>
+            <button id="jacket" class="jacket front" aria-label="Read The Night Garden"><img id="cover" width="680" height="960" src="assets/garden.webp" alt="The Night Garden, an illustrated book jacket with flowers beneath a golden moon"><span class="cover-open" aria-hidden="true">Open book ↗</span></button>
+          </div>
+          <div class="shelf-nav enhanced"><button class="round" id="previous-book" aria-label="Previous sample book">←</button>
+            <div class="shelf-label"><small>On the sample shelf</small><span id="shelf-title" aria-live="polite">The Night Garden</span></div>
+            <button class="round" id="next-book" aria-label="Next sample book">→</button>
+          </div>
+          <noscript><p class="no-script">The Night Garden · An illustration from the Deft sample shelf.</p></noscript>
         </div>
-      </fieldset>
-    </section>
-    <section class="install" id="install" aria-labelledby="install-title">
-      <div class="wrap install-grid">
-        <div><h2 id="install-title">Get reading.</h2>
-          <p>Install the signed Android app from the official GitHub release.</p>
-          <a class="button light" href="https://github.com/kmab5/deft/releases/latest">Open GitHub Releases <span aria-hidden="true">↗</span></a>
-        </div>
-        <ol>
-          <li><div><strong>Choose the universal APK.</strong><p>Under Assets, download the APK with just the version in its name. It works across supported Android processors.</p></div></li>
-          <li><div><strong>Open the downloaded file.</strong><p>If Android asks, allow your browser or file manager to install the app. Install future releases over this copy to keep your library.</p></div></li>
-          <li><div><strong>Choose a book folder.</strong><p>Open Deft’s Library settings, add a folder through Android’s picker, and scan to bring its books into your library.</p></div></li>
-        </ol>
       </div>
     </section>
-    <section class="privacy wrap" id="privacy" aria-labelledby="privacy-title">
-      <h2 id="privacy-title">Your reading stays yours.</h2>
-      <div><p>Read, track and back up your books offline. Deft has no account or analytics. An edition search contacts Open Library only when you ask.</p>
-        <p>Export a catalog CSV or a Reading Profile when you want to share. Reviews, notes and quotations each have their own opt-in.</p></div>
+    <div class="formats"><div class="wrap format-list"><strong>Bring your books</strong><span>EPUB</span><span>PDF</span><span>DjVu</span><span>CBZ</span><span>MOBI</span><span>AZW</span><span>AZW3</span><span>FB2</span><span>TXT</span></div></div>
+    <section class="tour wrap" id="tour" aria-labelledby="tour-title">
+      <div class="tour-head"><div><p class="eyebrow">Inside Deft</p><h2 id="tour-title">A closer <em>look.</em></h2></div><p>From the shelf to the last page, your library and reading history live together on your phone.</p></div>
+      <div class="tour-grid">
+        <div class="choices" aria-label="Explore app screens">
+          <button class="choice" data-view="0" aria-expanded="true" aria-controls="tour-image"><strong>Library</strong><span>Browse your shelves, sort your editions and find your next read.</span><i aria-hidden="true">↗</i></button>
+          <button class="choice" data-view="1" aria-expanded="false" aria-controls="tour-image"><strong>Reader</strong><span>Set the type, save a passage and read reflowable books aloud with an installed Android voice.</span><i aria-hidden="true">↗</i></button>
+          <button class="choice" data-view="2" aria-expanded="false" aria-controls="tour-image"><strong>Book details</strong><span>Return to a saved position, rate a read-through and keep the history of a reread.</span><i aria-hidden="true">↗</i></button>
+          <button class="choice" data-view="3" aria-expanded="false" aria-controls="tour-image"><strong>Reading calendar</strong><span>See time spent reading, revisit a day and follow a streak as it grows.</span><i aria-hidden="true">↗</i></button>
+        </div>
+        <figure class="screen-display" id="tour-image"><div class="screen-lines" aria-hidden="true"></div><a id="screenshot-link" href="assets/library.png" aria-label="View full library screenshot"><img id="screen" src="assets/library.png" width="393" height="852" loading="lazy" alt="Deft library in Ink with book covers in a grid"></a><figcaption id="caption" aria-live="polite">Library · Ink</figcaption></figure>
+      </div>
+      <noscript><p><a href="assets/reader.png">Reader screenshot</a> · <a href="assets/book.png">Book details</a> · <a href="assets/statistics.png">Reading calendar</a></p></noscript>
     </section>
+    <section class="install" id="install"><div class="wrap install-grid">
+      <div><p class="eyebrow">Android 8.0 and later</p><h2>Make room<br>for <em>Deft.</em></h2><a class="primary" href="https://github.com/kmab5/deft/releases/latest">Download the APK <span>↓</span></a></div>
+      <div class="guides">
+        <details open><summary>Which APK should I choose?</summary><p>The universal APK works across supported Android devices. Choose an architecture-specific APK if you know your processor. Every official build is signed.</p></details>
+        <details><summary>How do I add my books?</summary><p>Open the APK and follow Android’s installation prompts. In Deft, open Library settings, choose a folder in Android’s picker and scan it. Your original files stay intact.</p></details>
+        <details><summary>What stays on my phone?</summary><p>Books, reading time and notes stay local. Deft has no account or analytics. An edition lookup contacts Open Library when you request it. You choose whether to include notes, reviews and quotations in an export.</p></details>
+        <details><summary>How do updates work?</summary><p>Install the next official release over your current copy to keep your library. Settings also lets you make a local backup or export your reading history.</p></details>
+      </div>
+    </div></section>
   </main>
-  <footer class="wrap">
-    <a class="brand" href="./" aria-label="Deft home"><img src="assets/mark.svg" alt="" width="30" height="30">deft</a>
-    <a href="https://github.com/kmab5/deft">Source code ↗</a>
-    <a href="https://github.com/kmab5/deft/blob/main/LICENSE">GPL-3.0 license ↗</a>
-  </footer>
-</body>
-</html>
+  <footer class="wrap foot"><a class="brand" href="#main"><img src="assets/mark.svg" width="29" height="29" alt="">deft</a><span>Offline. Open source.</span><a href="https://github.com/kmab5/deft">Source ↗</a><a href="https://github.com/kmab5/deft/blob/main/LICENSE">GPL-3.0 ↗</a></footer>
+  <dialog id="reader" aria-labelledby="book-title">
+    <div class="reader-toolbar"><span>Sample reader</span><button id="theme" aria-pressed="false">Ink</button><button id="type" aria-pressed="false" aria-label="Larger text">Aa</button><button id="close" aria-label="Close sample reader">×</button></div>
+    <article class="sheet"><p class="eyebrow" id="book-section"></p><h2 id="book-title"></h2><div id="passage"></div></article>
+    <div class="reader-foot"><button id="bookmark" aria-pressed="false">Bookmark</button><div><button id="prev" aria-label="Previous page">←</button><span id="page-number" aria-live="polite"></span><button id="next" aria-label="Next page">→</button></div></div>
+  </dialog>
+</body></html>
