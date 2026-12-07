@@ -134,6 +134,15 @@ class BackupRoundTripTest {
 
     private suspend fun assertRestoredConvertedBook(copy: AppDatabase) {
         val converted = requireNotNull(copy.bookDao().findByHash("c".repeat(64)))
+        assertEquals(
+            "Converted passage",
+            copy
+                .highlightDao()
+                .observeForBook(converted.id)
+                .first()
+                .single()
+                .text,
+        )
         assertEquals(TXT_OPTIONS, converted.readerPrefsJson)
         assertEquals(CONVERTED_LOCATOR, converted.currentLocator)
         assertEquals(0.6, converted.totalProgression, 0.001)
@@ -161,15 +170,25 @@ class BackupRoundTripTest {
         db: AppDatabase,
         book: com.kmab.deft.core.database.entity.BookEntity,
     ) {
-        db.bookDao().insert(
-            book.copy(
-                id = 0,
-                contentHash = "c".repeat(64),
-                format = com.kmab.deft.core.model.BookFormat.TXT,
-                readerPrefsJson = TXT_OPTIONS,
-                currentLocator = CONVERTED_LOCATOR,
-                totalProgression = 0.6,
-            ),
+        val id =
+            db.bookDao().insert(
+                book.copy(
+                    id = 0,
+                    contentHash = "c".repeat(64),
+                    format = com.kmab.deft.core.model.BookFormat.TXT,
+                    readerPrefsJson = TXT_OPTIONS,
+                    currentLocator = CONVERTED_LOCATOR,
+                    totalProgression = 0.6,
+                ),
+            )
+        val note =
+            db
+                .highlightDao()
+                .observeForBook(book.id)
+                .first()
+                .first()
+        db.highlightDao().insert(
+            note.copy(id = 0, bookId = id, locator = CONVERTED_LOCATOR, text = "Converted passage"),
         )
     }
 
@@ -232,4 +251,4 @@ private const val CONVERTED_LOCATOR =
     """{"href":"chapter.xhtml","type":"application/xhtml+xml",""" +
         """"locations":{"totalProgression":0.6,"deftConverterVersion":1}}"""
 
-private const val TXT_OPTIONS = """{"txt":{"encoding":"windows-1252","joinWrappedLines":true}}"""
+private const val TXT_OPTIONS = """{"scroll":false,"txt":{"encoding":"windows-1252","joinWrappedLines":true}}"""
