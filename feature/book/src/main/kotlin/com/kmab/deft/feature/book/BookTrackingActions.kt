@@ -11,4 +11,5 @@ data class BookTrackingActions(
     val rating: (Double?) -> Unit = {},
     val favorite: (Boolean) -> Unit = {},
     val review: (String) -> Unit = {},
+    val readRating: (Long, Double?) -> Unit = { _, _ -> },
 )

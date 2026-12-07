@@ -16,6 +16,7 @@ data class ReadThrough(
     val outcome: ReadThroughOutcome,
     val finishPromptShown: Boolean = false,
     val endZoneOffsetSeconds: Int? = null,
+    val rating: Double? = null,
 )
 
 /** Cumulative session values. A checkpoint contains only observed, confirmed reading time. */
@@ -72,6 +73,7 @@ data class BookTrackingSnapshot(
     val readThroughs: List<ReadThrough> = emptyList(),
     val sessions: List<ReadingSession> = emptyList(),
     val assessment: BookAssessment = BookAssessment(),
+    val hasRatingOverride: Boolean = false,
 ) {
     val latest: ReadThrough? get() = readThroughs.maxByOrNull { it.id }
     val state: BookState get() =

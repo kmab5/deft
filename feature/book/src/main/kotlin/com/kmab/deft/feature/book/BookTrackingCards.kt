@@ -47,6 +47,7 @@ import com.kmab.deft.core.designsystem.DeftReadingState
 import com.kmab.deft.core.designsystem.DeftShapes
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
+import com.kmab.deft.core.designsystem.RatingBar
 import com.kmab.deft.core.designsystem.StateChip
 import com.kmab.deft.core.designsystem.color
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
@@ -94,6 +95,11 @@ internal fun BookTrackingCards(
             !busy,
         )
         HorizontalDivider(color = LocalDeftColors.current.line)
+        if (snapshot.hasRatingOverride && snapshot.readThroughs.any { it.rating != null }) {
+            androidx.compose.material3.TextButton({ actions.rating(null) }, enabled = !busy) {
+                Text("Use latest read-through rating")
+            }
+        }
         val review = snapshot.assessment.review.orEmpty()
         Row(
             Modifier
@@ -157,6 +163,24 @@ internal fun BookTrackingCards(
                 sheet = null
             }
         }
+        "rate" ->
+            selected?.let { attempt ->
+                TrackingSheet("rate this read-through", { sheet = null }) {
+                    RatingBar(
+                        attempt.rating?.toFloat() ?: 0f,
+                        { value -> actions.readRating(attempt.id, value.toDouble().takeIf { it > 0 }) },
+                        enabled = !busy,
+                    )
+                    if (attempt.rating != null) {
+                        androidx.compose.material3.TextButton(
+                            { actions.readRating(attempt.id, null) },
+                            enabled = !busy,
+                        ) {
+                            Text("Clear read-through rating")
+                        }
+                    }
+                }
+            }
         "dates" ->
             selected?.let { attempt ->
                 TrackingDates(attempt.startedAt, attempt.endedAt, {
@@ -329,6 +353,7 @@ private fun ReadingHistoryCard(
                     ) {
                         Box(Modifier.size(6.dp).background(state.color(c)))
                         Text(state.label, style = DeftTypography.title)
+                        attempt.rating?.let { Text("★ $it", style = DeftTypography.label, color = c.accentText) }
                     }
                     Text(
                         "${attempt.startedAt.localDate()} — ${attempt.endedAt?.localDate(
@@ -365,6 +390,10 @@ private fun HistoryOptions(
             Icon(DeftActionIcons.More, "read-through options, $date", tint = LocalDeftColors.current.muted)
         }
         DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text("rate read-through") }, onClick = {
+                open = false
+                select("rate")
+            })
             DropdownMenuItem(text = { Text("edit dates") }, onClick = {
                 open = false
                 select("dates")

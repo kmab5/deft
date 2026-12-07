@@ -32,6 +32,7 @@ class HighlightsMigrationTest {
                         DatabaseMigrations.FROM_11_TO_12,
                         DatabaseMigrations.FROM_12_TO_13,
                         DatabaseMigrations.FROM_13_TO_14,
+                        DatabaseMigrations.FROM_14_TO_15,
                     ).build()
             try {
                 val sqlite = database.openHelper.writableDatabase
@@ -72,6 +73,7 @@ class HighlightsMigrationTest {
                         DatabaseMigrations.FROM_11_TO_12,
                         DatabaseMigrations.FROM_12_TO_13,
                         DatabaseMigrations.FROM_13_TO_14,
+                        DatabaseMigrations.FROM_14_TO_15,
                     ).build()
             try {
                 db.openHelper.writableDatabase.query("SELECT text, underline FROM highlights").use { cursor ->
