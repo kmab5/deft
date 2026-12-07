@@ -134,6 +134,9 @@
           "minimum": 0,
           "maximum": 5
         },
+        "ratingOverride": {
+          "$ref": "#/$defs/starRating"
+        },
         "favorite": {
           "type": "boolean"
         },
@@ -207,6 +210,12 @@
         }
       }
     },
+    "starRating": {
+      "type": "number",
+      "multipleOf": 0.5,
+      "minimum": 0.5,
+      "maximum": 5
+    },
     "readThrough": {
       "type": "object",
       "additionalProperties": false,
@@ -230,6 +239,9 @@
         "endedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "rating": {
+          "$ref": "#/$defs/starRating"
         }
       }
     },
