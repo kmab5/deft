@@ -7,6 +7,7 @@ import re
 import subprocess
 from release_sdk import resolve_sdk
 from release_publication import SUPPORTED_ABIS, validate_certificate, validate_page_engines
+from release_notices import check_notices
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--allow-ci", action="store_true", help="Permit an explicitly CI-only certificate inside CI")
@@ -28,6 +29,9 @@ if apk.is_file() and not args.apk:
 mapping = root / "app/build/outputs/mapping/release/mapping.txt"
 if not apk.is_file() or not mapping.is_file() or not mapping.stat().st_size:
     raise SystemExit("Signed APK or R8 mapping is missing; run assembleRelease first.")
+print(f"Verified {check_notices(root, apk)} third-party notices in {apk.name}.")
+zipalign = tools[-1] / ("zipalign.exe" if os.name == "nt" else "zipalign")
+subprocess.run([str(zipalign), "-c", "-P", "16", "4", str(apk)], check=True)
 verified = subprocess.run([str(tools[-1] / ("apksigner" + suffix)), "verify", "--print-certs", str(apk)], capture_output=True, text=True, check=True).stdout
 ci_only = "CN=Deft CI Only" in verified
 if ci_only and not (args.allow_ci and os.environ.get("CI") == "true"):

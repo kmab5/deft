@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -36,6 +40,11 @@ private const val AUTHOR_URL = "https://kmab5.github.io"
 @Composable
 internal fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    var showNotices by rememberSaveable { mutableStateOf(false) }
+    if (showNotices) {
+        ThirdPartyNotices { showNotices = false }
+        return
+    }
     val notices = LocalDeftNoticeState.current
     val versionName =
         remember(context) {
@@ -60,6 +69,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
             }
         },
         icon = icon,
+        onNotices = { showNotices = true },
     )
 }
 
@@ -70,6 +80,7 @@ internal fun AboutContent(
     onBack: () -> Unit,
     openUri: (String) -> Unit,
     icon: ImageBitmap? = null,
+    onNotices: () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     SettingsPage("about", onBack) {
@@ -112,6 +123,7 @@ internal fun AboutContent(
                     style = DeftButtonStyle.Secondary,
                     icon = DeftActionIcons.License,
                 )
+                DeftButton("third-party licenses", onNotices, style = DeftButtonStyle.Secondary)
             }
         }
         SettingsPanel {

@@ -8,9 +8,31 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from release_publication import release_version, validate_certificate, validate_page_engines
+from release_notices import check_notices
 
 
 class ReleasePublicationTest(unittest.TestCase):
+    def test_release_contains_both_assets_and_java_resource_notices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = {"assets/licenses/reader.txt": "format/sample/src/main/assets/licenses/reader.txt",
+                     "licenses/encoding.txt": "format/convert/src/main/resources/licenses/encoding.txt"}
+            for source in names.values():
+                path = root / source
+                path.parent.mkdir(parents=True)
+                path.write_bytes(b"upstream terms\r\n")
+            apk = root / "release.apk"
+            for changed in ("missing", "changed", None):
+                with zipfile.ZipFile(apk, "w") as archive:
+                    archive.writestr("assets/licenses/reader.txt", b"upstream terms\n")
+                    if changed != "missing":
+                        archive.writestr("licenses/encoding.txt", b"modified" if changed else b"upstream terms\n")
+                if changed:
+                    with self.assertRaises(ValueError):
+                        check_notices(root, apk)
+                else:
+                    self.assertEqual(2, check_notices(root, apk))
+
     def test_tag_must_match_gradle_including_build_number(self):
         self.assertEqual(('0.4.3', 40302), release_version('v0.4.3-2', 'deft.version=0.4.3-2\n'))
         for tag in ('v0.4.3-1', 'main', 'v0.4.3-2;bad', 'v0.4.3-100'):
