@@ -1,5 +1,6 @@
 package com.kmab.deft.feature.library
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -20,6 +21,7 @@ fun NavGraphBuilder.libraryGraph(
     composable("books") {
         val viewModel: BooksViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
+        ReportDrawnWhen { !state.isLoading }
         val notices = LocalDeftNoticeState.current
         LaunchedEffect(state.error, notices) {
             state.error?.let { message ->
