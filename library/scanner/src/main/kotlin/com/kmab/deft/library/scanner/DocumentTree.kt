@@ -12,6 +12,16 @@ data class DocumentEntry(
     val lastModified: Long,
 )
 
+data class DocumentStamp(
+    val size: Long,
+    val lastModified: Long,
+) {
+    fun matches(
+        size: Long,
+        lastModified: Long,
+    ): Boolean = size >= 0 && lastModified > 0 && this.size == size && this.lastModified == lastModified
+}
+
 /** Read-only provider seam. Walk emits files lazily and throws if enumeration is incomplete.
  * Exclusions are provider document IDs; adapters resolve ancestry, never URI prefixes.
  */
@@ -28,6 +38,9 @@ interface DocumentTree {
         rootUri: String,
         excludedDocumentIds: Set<String>,
     ): Flow<DocumentEntry>
+
+    /** Null means the provider cannot report a reliable fingerprint. */
+    fun stamp(uri: String): DocumentStamp? = null
 
     fun open(uri: String): InputStream
 }

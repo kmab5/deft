@@ -37,6 +37,7 @@ object BackupRecovery {
         targets["settings.pb"] = File(files, "datastore/library.preferences_pb")
         targets[DEFERRED_FOLDERS] = File(files, DEFERRED_FOLDERS)
         targets[FOLDER_PROMPT] = File(files, FOLDER_PROMPT)
+        targets["converted-books"] = File(context.noBackupFilesDir, "converted-books")
         targets["scan-reports"] = File(files, "scan-reports")
         targets["scan-continuation.xml"] = File(context.applicationInfo.dataDir, "shared_prefs/scan-continuation.xml")
         if (rollback.isDirectory) {

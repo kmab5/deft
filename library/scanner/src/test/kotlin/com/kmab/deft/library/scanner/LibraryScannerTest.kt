@@ -117,6 +117,32 @@ class LibraryScannerTest {
             assertEquals(0, tree.opens)
         }
 
+    @Test fun existingTextBookIsPreparedOnceOnUpgradeAndKeepsItsIdentity() =
+        runBlocking {
+            tree.put("text", bytes = "Book".toByteArray())
+            val (entry, bytes) = tree.files.getValue("text")
+            tree.files["text"] = entry.copy(name = "legacy.txt") to bytes
+            val formats = setOf(BookFormat.TXT)
+            scanner.scan(listOf("R"), formats)
+            val id = books().single().id
+            val queued = mutableListOf<Long>()
+            val upgraded =
+                LibraryScanner(
+                    tree,
+                    ContentHasher(),
+                    MetadataExtractorRegistry(setOf(com.kmab.deft.format.convert.TxtConverter)),
+                    FileCoverStore(ApplicationProvider.getApplicationContext<android.content.Context>().filesDir),
+                    db,
+                    TimeSource { Instant.EPOCH },
+                    { queued.add(it) },
+                )
+            assertEquals(1, upgraded.scan(listOf("R"), formats).updated)
+            assertEquals(listOf(id), queued)
+            assertEquals(1, upgraded.scan(listOf("R"), formats).unchanged)
+            assertEquals(listOf(id), queued)
+            assertEquals(id, books().single().id)
+        }
+
     @Test fun retriesLegacyPdfOpenErrorsOnUpgradeOnly() =
         runBlocking {
             tree.put("pdf", bytes = "%PDF-1.4".toByteArray())

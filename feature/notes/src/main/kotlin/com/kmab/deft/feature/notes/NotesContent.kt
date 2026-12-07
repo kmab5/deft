@@ -172,6 +172,12 @@ private fun NoteRow(
                         )
                     }
                 }
+                if (com.kmab.deft.library.notes
+                        .passageNeedsLocating(entry.locator)
+                ) {
+                    Text("Passage needs locating", style = DeftTypography.label)
+                    DeftButton("Locate passage", onOpen, style = DeftButtonStyle.Text)
+                }
                 val location = rememberLocation(entry)
                 val metadata = if (showBook) "${entry.bookTitle} · $location" else location
                 Text(metadata, style = DeftTypography.monoSmall, color = colors.muted)

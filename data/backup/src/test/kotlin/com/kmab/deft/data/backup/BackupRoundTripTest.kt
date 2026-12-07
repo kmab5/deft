@@ -3,6 +3,7 @@ package com.kmab.deft.data.backup
 import android.content.Context
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -45,36 +46,34 @@ class BackupRoundTripTest {
             val db = DatabaseModule.open(context, "deft.db")
             try {
                 val book = requireNotNull(db.bookDao().findByHash("a".repeat(64)))
-                assertEquals(4.5, requireNotNull(book.rating), 0.01)
-                assertEquals("Fixture review", book.review)
-                assertTrue(File(requireNotNull(book.coverPath)).isFile)
-                assertTrue(
-                    db
-                        .bookFileDao()
-                        .getForBook(book.id)
-                        .single()
-                        .missing,
-                )
-                assertTrue(db.libraryFolderDao().getAll().isEmpty())
-                assertFixtureNote(db)
+                assertOriginalFixture(db, book)
                 val goal = intPreferencesKey("annual_book_goal")
                 val secret = stringPreferencesKey("provider_token")
                 assertEquals(12, prefs.data.first()[goal])
-                prefs.edit { it[secret] = "excluded test value" }
+                val cacheLimit = intPreferencesKey("conversion_limit_mib")
+                val background = booleanPreferencesKey("conversion_background")
+                assertNull(prefs.data.first()[cacheLimit])
+                prefs.edit {
+                    it[secret] = "excluded test value"
+                    it[cacheLimit] = 256
+                    it[background] = false
+                }
                 val repo = BackupRepository(context, db, prefs) { error("No folder grant requested") }
                 assertEquals("Books", repo.outstanding().single().name)
                 val zip = temp.newFile("manual.zip")
                 db.bookDao().update(book.copy(review = "Latest committed review"))
                 val (view, pageNote) = seedFixedReading(db, book.id)
+                seedConvertedReading(db, book)
                 repo.save(Uri.fromFile(zip))
                 ZipFile(zip).use { archive ->
                     assertFalse(archive.entries().asSequence().any { it.name.endsWith(".epub") })
                 }
                 val preview = repo.inspect(Uri.fromFile(zip))
-                assertEquals(1, preview.info.books)
+                assertEquals(2, preview.info.books)
                 val copy = DatabaseModule.open(context, File(preview.stage, "new/deft.db").path)
                 try {
                     assertRestoredReading(copy, book.id, view, pageNote)
+                    assertRestoredConvertedBook(copy)
                 } finally {
                     copy.close()
                 }
@@ -84,10 +83,12 @@ class BackupRoundTripTest {
                 val restored = PreferenceDataStoreFactory.create(scope = scope) { check }.data.first()
                 assertEquals(12, restored[goal])
                 assertNull(restored[secret])
+                assertEquals(256, restored[cacheLimit])
+                assertEquals(false, restored[background])
                 assertEquals("Books", readFolders(File(preview.stage, "new/$DEFERRED_FOLDERS")).single().name)
                 assertFalse(BackupRecovery.pending(context).exists())
                 assertThrows(Exception::class.java) { runBlocking { repo.inspect(Uri.fromFile(check)) } }
-                assertEquals(1, db.openHelper.readableDatabase.bookCount())
+                assertEquals(2, db.openHelper.readableDatabase.bookCount())
                 assertTrue(preview.stage.deleteRecursively())
             } finally {
                 db.close()
@@ -129,6 +130,66 @@ class BackupRoundTripTest {
         } finally {
             db.close()
         }
+    }
+
+    private suspend fun assertRestoredConvertedBook(copy: AppDatabase) {
+        val converted = requireNotNull(copy.bookDao().findByHash("c".repeat(64)))
+        assertEquals(
+            "Converted passage",
+            copy
+                .highlightDao()
+                .observeForBook(converted.id)
+                .first()
+                .single()
+                .text,
+        )
+        assertEquals(TXT_OPTIONS, converted.readerPrefsJson)
+        assertEquals(CONVERTED_LOCATOR, converted.currentLocator)
+        assertEquals(0.6, converted.totalProgression, 0.001)
+    }
+
+    private suspend fun assertOriginalFixture(
+        db: AppDatabase,
+        book: com.kmab.deft.core.database.entity.BookEntity,
+    ) {
+        assertEquals(4.5, requireNotNull(book.rating), 0.01)
+        assertEquals("Fixture review", book.review)
+        assertTrue(File(requireNotNull(book.coverPath)).isFile)
+        assertTrue(
+            db
+                .bookFileDao()
+                .getForBook(book.id)
+                .single()
+                .missing,
+        )
+        assertTrue(db.libraryFolderDao().getAll().isEmpty())
+        assertFixtureNote(db)
+    }
+
+    private suspend fun seedConvertedReading(
+        db: AppDatabase,
+        book: com.kmab.deft.core.database.entity.BookEntity,
+    ) {
+        val id =
+            db.bookDao().insert(
+                book.copy(
+                    id = 0,
+                    contentHash = "c".repeat(64),
+                    format = com.kmab.deft.core.model.BookFormat.TXT,
+                    readerPrefsJson = TXT_OPTIONS,
+                    currentLocator = CONVERTED_LOCATOR,
+                    totalProgression = 0.6,
+                ),
+            )
+        val note =
+            db
+                .highlightDao()
+                .observeForBook(book.id)
+                .first()
+                .first()
+        db.highlightDao().insert(
+            note.copy(id = 0, bookId = id, locator = CONVERTED_LOCATOR, text = "Converted passage"),
+        )
     }
 
     private suspend fun assertRestoredReading(
@@ -185,3 +246,9 @@ class BackupRoundTripTest {
         BackupRecovery.applyPending(context)
     }
 }
+
+private const val CONVERTED_LOCATOR =
+    """{"href":"chapter.xhtml","type":"application/xhtml+xml",""" +
+        """"locations":{"totalProgression":0.6,"deftConverterVersion":1}}"""
+
+private const val TXT_OPTIONS = """{"scroll":false,"txt":{"encoding":"windows-1252","joinWrappedLines":true}}"""

@@ -54,6 +54,8 @@ fun BookDetailScreen(
     personalRecord: List<String> = emptyList(),
     clearRecord: () -> Unit = {},
     onMatch: () -> Unit = {},
+    preparing: Boolean = false,
+    backgroundPreparation: Boolean = false,
 ) {
     val colors = LocalDeftColors.current
     val notices = LocalDeftNoticeState.current
@@ -133,6 +135,8 @@ fun BookDetailScreen(
                         state.metrics,
                         personalRecord,
                         clearRecord,
+                        preparing,
+                        backgroundPreparation,
                     ) {
                         val reason = readBlockReason(state.details)
                         if (reason == null) onRead() else notices?.show(reason)
@@ -217,6 +221,5 @@ internal fun readBlockReason(details: BookDetails): String? =
         details.book.ignored -> "Un-ignore this book to read it. Its saved position and bookmarks are kept."
         details.book.drmProtected -> "This file is DRM-protected. Deft can't open it."
         details.files.none { !it.missing } -> "Deft can't find this file anymore. Its history is safe."
-        !details.book.format.readable -> "${details.book.format.displayName} reading comes in a later update."
         else -> null
     }

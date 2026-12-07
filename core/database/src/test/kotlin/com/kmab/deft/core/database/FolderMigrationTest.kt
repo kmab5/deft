@@ -43,6 +43,7 @@ class FolderMigrationTest {
                         DatabaseMigrations.FROM_10_TO_11,
                         DatabaseMigrations.FROM_11_TO_12,
                         DatabaseMigrations.FROM_12_TO_13,
+                        DatabaseMigrations.FROM_13_TO_14,
                     ).build()
             try {
                 assertEquals(

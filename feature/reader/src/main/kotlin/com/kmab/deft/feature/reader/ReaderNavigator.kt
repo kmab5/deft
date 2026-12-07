@@ -23,6 +23,7 @@ import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.services.locateProgression
 import org.readium.r2.shared.util.Url
 
 internal data class ReaderMediaActions(
@@ -251,6 +252,28 @@ internal class ReaderNavigator(
         locator: Locator,
         remember: Boolean = true,
         search: Boolean = false,
+    ) {
+        if (!locator.matchesVersion(session.converterVersion)) {
+            val progress = locator.locations.totalProgression
+            activity.lifecycleScope.launch {
+                val resolved = progress?.let { session.opened.publication.locateProgression(it) }
+                if (resolved !=
+                    null
+                ) {
+                    go(resolved, remember)
+                } else {
+                    model.notice("That location is unavailable in this book.")
+                }
+            }
+            return
+        }
+        goToCurrentLocator(locator, remember, search)
+    }
+
+    private fun goToCurrentLocator(
+        locator: Locator,
+        remember: Boolean,
+        search: Boolean,
     ) {
         automatedPage = false
         continuous?.let {

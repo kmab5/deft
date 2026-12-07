@@ -111,6 +111,18 @@ class SafDocumentTree
                 visit(documentId(root), folderName(root))
             }.flowOn(Dispatchers.IO)
 
+        override fun stamp(uri: String): DocumentStamp? =
+            query(Uri.parse(uri)).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    DocumentStamp(
+                        cursor.number(Document.COLUMN_SIZE, -1),
+                        cursor.number(Document.COLUMN_LAST_MODIFIED, 0),
+                    )
+                } else {
+                    null
+                }
+            }
+
         override fun open(uri: String): InputStream =
             resolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Cannot open document")
 
@@ -165,16 +177,6 @@ class SafDocumentTree
             resolver.query(uri, PROJECTION, android.os.Bundle.EMPTY, null)?.also(::verifyComplete)
                 ?: throw IOException("Provider returned no listing")
 
-        private fun verifyComplete(cursor: Cursor) {
-            val extras = cursor.extras
-            if (extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
-                extras.containsKey(DocumentsContract.EXTRA_ERROR)
-            ) {
-                cursor.close()
-                throw IOException("Provider listing is incomplete")
-            }
-        }
-
         companion object {
             fun documentId(uri: Uri): String =
                 if (uri.pathSegments.firstOrNull() == "document" ||
@@ -195,6 +197,16 @@ class SafDocumentTree
                 )
         }
     }
+
+private fun verifyComplete(cursor: Cursor) {
+    val extras = cursor.extras
+    if (extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+        extras.containsKey(DocumentsContract.EXTRA_ERROR)
+    ) {
+        cursor.close()
+        throw IOException("Provider listing is incomplete")
+    }
+}
 
 private fun Cursor.string(column: String): String =
     getString(getColumnIndexOrThrow(column)) ?: throw IOException("Missing document metadata")

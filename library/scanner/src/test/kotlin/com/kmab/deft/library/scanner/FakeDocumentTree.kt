@@ -46,6 +46,8 @@ class FakeDocumentTree : DocumentTree {
         if (rootUri in failWalk) throw IOException("Incomplete enumeration")
     }
 
+    override fun stamp(uri: String): DocumentStamp? = files[uri]?.first?.let { DocumentStamp(it.size, it.lastModified) }
+
     override fun open(uri: String): InputStream {
         opens++
         if (uri in failOpen) throw IOException("Cannot open")

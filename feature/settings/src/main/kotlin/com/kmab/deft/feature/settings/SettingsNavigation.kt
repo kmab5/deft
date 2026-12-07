@@ -23,7 +23,11 @@ fun NavGraphBuilder.settingsGraph(
             { navController.navigate("settings/goals") },
             { navController.navigate("settings/matching") },
             { navController.navigate("settings/exchange") },
+            { navController.navigate("settings/storage") },
         )
+    }
+    composable("settings/storage") { entry ->
+        ConversionStorageScreen(rememberDestinationBack(navController, entry))
     }
     composable("settings/goals") { entry ->
         GoalsSettingsScreen(rememberDestinationBack(navController, entry))

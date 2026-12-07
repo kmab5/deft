@@ -237,6 +237,12 @@ private fun ReaderAnnotationRow(
                 .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (com.kmab.deft.library.notes
+                    .passageNeedsLocating(entry.locator)
+            ) {
+                Text("Passage needs locating", style = MaterialTheme.typography.labelLarge)
+                androidx.compose.material3.TextButton(onClick = onOpen) { Text("Locate passage") }
+            }
             Text(entry.text, fontStyle = FontStyle.Italic, maxLines = 3, overflow = TextOverflow.Ellipsis)
             entry.note?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,0 +1,2 @@
+-keep class com.kmab.deft.format.mobi.MobiNative { *; }
+-keepclassmembers class com.kmab.deft.format.mobi.MobiEpub { void part(java.lang.String,byte[]); }

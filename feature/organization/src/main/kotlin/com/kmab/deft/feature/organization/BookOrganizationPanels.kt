@@ -3,10 +3,11 @@ package com.kmab.deft.feature.organization
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -20,13 +21,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kmab.deft.core.database.entity.AuthorEntity
 import com.kmab.deft.core.designsystem.DeftButton
 import com.kmab.deft.core.designsystem.DeftButtonStyle
 import com.kmab.deft.core.designsystem.DeftDialog
 import com.kmab.deft.core.designsystem.DeftNoticeKind
+import com.kmab.deft.core.designsystem.DeftSheet
 import com.kmab.deft.core.designsystem.DeftTypography
 import com.kmab.deft.core.designsystem.LocalDeftColors
 import com.kmab.deft.core.designsystem.LocalDeftNoticeState
@@ -43,7 +47,7 @@ fun BookAuthorLinks(
     val snapshot = state.snapshot
     val authors =
         remember(snapshot, bookId) {
-            val byId = snapshot?.authors.orEmpty().associateBy { it.author.id }
+            val byId = snapshot?.authors.orEmpty().associate { it.author.id to it.author }
             snapshot
                 ?.books
                 ?.firstOrNull { it.book.id == bookId }
@@ -52,19 +56,78 @@ fun BookAuthorLinks(
                 .mapNotNull(byId::get)
         }
     if (authors.isEmpty()) {
-        Text(fallback, style = DeftTypography.body, color = LocalDeftColors.current.muted)
+        BookAuthorText(fallback)
     } else {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            authors.forEach { entry ->
-                val author = entry.author
-                androidx.compose.foundation.layout.Box(
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button) { openAuthor(author.id) }
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(author.name, style = DeftTypography.body, color = LocalDeftColors.current.accentText)
+        BookByline(authors, openAuthor)
+    }
+}
+
+@Composable
+fun BookAuthorText(names: String) {
+    var expanded by rememberSaveable(names) { mutableStateOf(false) }
+    var overflows by remember(names) { mutableStateOf(false) }
+    Column {
+        Text(
+            names,
+            style = DeftTypography.body,
+            color = LocalDeftColors.current.muted,
+            maxLines = if (expanded) Int.MAX_VALUE else 2,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        )
+        if (expanded || overflows) {
+            DeftButton(
+                if (expanded) "show fewer" else "show all authors",
+                { expanded = !expanded },
+                style = DeftButtonStyle.Text,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BookByline(
+    authors: List<AuthorEntity>,
+    openAuthor: (Long) -> Unit,
+) {
+    val colors = LocalDeftColors.current
+    val lead = authors.first()
+    val others = authors.size - 1
+    var showAuthors by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
+            if (others == 0) openAuthor(lead.id) else showAuthors = true
+        },
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(lead.name, style = DeftTypography.body, color = colors.accentText)
+        if (others > 0) {
+            Text(
+                if (others == 1) "1 more author" else "$others more authors",
+                style = DeftTypography.label,
+                color = colors.muted,
+            )
+        }
+    }
+    if (showAuthors) {
+        DeftSheet({ showAuthors = false }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("authors", Modifier.weight(1f), style = DeftTypography.headline)
+                IconButton({ showAuthors = false }) { Icon(DeftActionIcons.Close, "close") }
+            }
+            LazyColumn {
+                items(authors, key = { it.id }) { author ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
+                            showAuthors = false
+                            openAuthor(author.id)
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(author.name, Modifier.weight(1f), style = DeftTypography.body)
+                        Icon(DeftActionIcons.ChevronRight, null, tint = colors.muted)
+                    }
                 }
             }
         }

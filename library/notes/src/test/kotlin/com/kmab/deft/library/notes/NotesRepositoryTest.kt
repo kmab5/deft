@@ -34,6 +34,21 @@ class NotesRepositoryTest {
 
     @After fun close() = db.close()
 
+    @Test fun relocatingKeepsTheOriginalNoteAndRejectsAStaleAttempt() =
+        runBlocking {
+            val book = insertBook("Converted", format = BookFormat.TXT)
+            val original = draft(book).copy(note = "my note", underline = true)
+            val id = requireNotNull(repository.saveHighlight(original))
+            val moved = """{"href":"new.xhtml","locations":{"totalProgression":0.4}}"""
+            assertTrue(repository.relocateHighlight(book, id, original.locator, moved, original.text, 0.4))
+            assertEquals(false, repository.relocateHighlight(book, id, original.locator, moved, "stale", 0.4))
+            val saved = db.highlightDao().findById(id)!!
+            assertEquals(moved, saved.locator)
+            assertEquals(original.text, saved.text)
+            assertTrue(saved.underline)
+            assertEquals("my note", saved.note)
+        }
+
     @Test fun recoloredPagePinsRemainNotesAndCanBeFilteredByColor() =
         runBlocking {
             val book = insertBook("Comic", format = BookFormat.CBZ)

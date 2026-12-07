@@ -9,7 +9,7 @@ enum class BookFormat(
 ) {
     EPUB("EPUB", listOf("epub"), LayoutKind.REFLOWABLE),
     MOBI("MOBI", listOf("mobi", "prc"), LayoutKind.REFLOWABLE),
-    AZW("AZW", listOf("azw"), LayoutKind.REFLOWABLE),
+    AZW("AZW", listOf("azw", "kfx"), LayoutKind.REFLOWABLE),
     AZW3("AZW3", listOf("azw3", "kf8"), LayoutKind.REFLOWABLE),
     FB2("FB2", listOf("fb2", "fb2.zip"), LayoutKind.REFLOWABLE),
     TXT("TXT", listOf("txt"), LayoutKind.REFLOWABLE),
@@ -18,7 +18,7 @@ enum class BookFormat(
     CBZ("CBZ", listOf("cbz"), LayoutKind.FIXED),
     ;
 
-    val readable: Boolean get() = this == EPUB || layout == LayoutKind.FIXED
+    val needsConversion: Boolean get() = layout == LayoutKind.REFLOWABLE && this != EPUB
 
     companion object {
         private val extensionsByLength =

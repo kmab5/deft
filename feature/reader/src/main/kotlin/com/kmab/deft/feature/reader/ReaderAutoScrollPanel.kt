@@ -18,7 +18,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,15 +27,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 import com.kmab.deft.core.model.ReaderPreferences
-import kotlin.math.ln
-import kotlin.math.pow
+import com.kmab.deft.feature.readersettings.PlaybackIntervalSlider
 import kotlin.math.roundToInt
 
 @Composable
@@ -79,27 +74,6 @@ internal fun ReaderAutoScrollPanel(
             Icon(DeftActionIcons.Play, null, Modifier.size(18.dp))
             Text(if (preferences.scroll) "Start scrolling" else "Start turning pages", Modifier.padding(start = 8.dp))
         }
-    }
-}
-
-@Composable
-internal fun PlaybackIntervalSlider(
-    scroll: Boolean,
-    seconds: Int,
-    change: (Int) -> Unit,
-) {
-    val range = ReaderPreferences.AUTO_SCROLL_RANGE
-    val max = range.last.toDouble()
-    val unit = if (scroll) "screen" else "page"
-    val description = "$seconds seconds per $unit"
-    Column {
-        Text(description, style = MaterialTheme.typography.titleSmall)
-        // A log scale leaves room for fine control at common intervals while retaining the full hour.
-        Slider(
-            value = (ln(seconds.coerceIn(range).toDouble()) / ln(max)).toFloat(),
-            onValueChange = { change(max.pow(it.toDouble()).roundToInt().coerceIn(range)) },
-            modifier = Modifier.fillMaxWidth().testTag("playbackInterval").semantics { stateDescription = description },
-        )
     }
 }
 

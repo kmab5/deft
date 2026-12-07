@@ -2,6 +2,7 @@ package com.kmab.deft.library.notes
 
 import androidx.room.withTransaction
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.dao.HighlightDao
 import com.kmab.deft.core.database.dao.NoteRow
 import com.kmab.deft.core.database.entity.HighlightEntity
 import com.kmab.deft.core.model.HighlightColor
@@ -34,7 +35,7 @@ class NotesRepository
             validate(draft)
             return db.withTransaction {
                 require(db.bookDao().getById(draft.bookId)?.ignored == false) { "This book is unavailable in Notes." }
-                val existing = findExisting(draft)
+                val existing = highlights.findExisting(draft)
                 val note = draft.note?.takeUnless(String::isBlank)
                 if (draft.color == HighlightColor.NONE && note == null) {
                     existing?.let { highlights.remove(it.id) }
@@ -55,6 +56,20 @@ class NotesRepository
             val updatedAt = Instant.ofEpochMilli(System.currentTimeMillis())
             val changed = highlights.updatePin(bookId, id, color, updatedAt, note)
             check(changed == 1) { "This annotation was removed." }
+        }
+
+        /** Compare the old anchor in the update so reopening a book cannot overwrite a concurrent edit. */
+        @Suppress("LongParameterList")
+        suspend fun relocateHighlight(
+            bookId: Long,
+            id: Long,
+            oldLocator: String,
+            newLocator: String,
+            text: String,
+            progression: Double,
+        ): Boolean {
+            validate(HighlightDraft(bookId, newLocator, text, totalProgression = progression))
+            return highlights.relocate(bookId, id, oldLocator, newLocator, text, progression) == 1
         }
 
         suspend fun deleteHighlight(id: Long) = highlights.remove(id)
@@ -78,15 +93,6 @@ class NotesRepository
                     )
                 }
             return notesMarkdown(title, authors, notes)
-        }
-
-        private suspend fun findExisting(draft: HighlightDraft): HighlightEntity? {
-            val id = draft.id ?: return highlights.findAt(draft.bookId, draft.locator)
-            val existing = requireNotNull(highlights.findById(id)) { "This annotation was removed." }
-            require(existing.bookId == draft.bookId && existing.locator == draft.locator) {
-                "This annotation belongs to a different reading location."
-            }
-            return existing
         }
 
         private suspend fun save(
@@ -121,6 +127,15 @@ class NotesRepository
     }
 
 private const val MAX_LOCATOR_LENGTH = 65_536
+
+private suspend fun HighlightDao.findExisting(draft: HighlightDraft): HighlightEntity? {
+    val id = draft.id ?: return findAt(draft.bookId, draft.locator)
+    val existing = requireNotNull(findById(id)) { "This annotation was removed." }
+    require(existing.bookId == draft.bookId && existing.locator == draft.locator) {
+        "This annotation belongs to a different reading location."
+    }
+    return existing
+}
 
 private fun validate(draft: HighlightDraft) {
     require(draft.text.isNotBlank()) { "Select a passage to annotate." }

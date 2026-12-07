@@ -70,17 +70,19 @@ class ReadingRepositoryTest {
             )
         }
 
-    @Test fun continueSkipsIgnoredProtectedUnsupportedAndMissingBooks() =
+    @Test fun continueIncludesConvertedBooksAndSkipsIgnoredOrProtectedBooks() =
         runBlocking {
             val readable = addBook("Readable")
             val protected = addBook("Protected", protected = true)
             val pdf = addBook("PDF", format = BookFormat.PDF)
-            val unsupported = addBook("MOBI", format = BookFormat.MOBI)
-            listOf(readable, protected, pdf, unsupported).forEach { id ->
+            val converted = addBook("MOBI", format = BookFormat.MOBI)
+            listOf(readable, protected, pdf, converted).forEach { id ->
                 now = now.plusSeconds(1)
                 repository.recordOpened(id)
                 repository.savePosition(id, position)
             }
+            assertEquals(converted, repository.observeContinueReading().first()?.id)
+            repository.setIgnored(converted, true)
             assertEquals(pdf, repository.observeContinueReading().first()?.id)
             repository.setIgnored(pdf, true)
             assertEquals(readable, repository.observeContinueReading().first()?.id)

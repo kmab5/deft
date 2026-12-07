@@ -9,7 +9,7 @@ The full 1.0 roadmap includes:
 - **Tracker:** accurate reading time, sessions, streaks, goals, per-book/category/author stats, and a year in review.
 - **Portable:** optional edition matching, export to Goodreads/StoryGraph/Hardcover CSV, and local zip backups.
 
-Latest accepted version: **0.8.4**, build `v0.8.4-1` ([releases](https://github.com/kmab5/deft/releases)). M1–M8 are merged: EPUB reading/search, folder scanning, automatic reading sessions, states, ratings, favorites, categories with bulk actions, category creation from selected books, series and authors. TXT, FB2 and MOBI-family reading is planned for M9. The signed APK is built and published by GitHub Actions using the persistent release key.
+Latest accepted version: **0.9.1**, build `v0.9.1-1` ([releases](https://github.com/kmab5/deft/releases)). M1–M9 are merged: EPUB reading/search, folder scanning, automatic reading sessions, states, ratings, favorites, categories with bulk actions, category creation from selected books, series and authors. The reader opens TXT, FB2 and unprotected Kindle books alongside EPUB. See the [0.9.1 device checklist](plans/m9-test-checklist.md). The signed APK is built and published by GitHub Actions using the persistent release key.
 
 M5 adds persistent EPUB highlights/notes in both reading modes, global and per-book Notes, selection actions and Markdown sharing. See [the M5 checklist](plans/m5-test-checklist.md).
 
@@ -23,7 +23,7 @@ The remaining order is:
 
 | Milestone | Scope | Initial version |
 |---|---|---|
-| M9 | TXT, FB2 and MOBI/AZW/AZW3 conversion | 0.9.0 |
+| M9 | TXT, FB2 and MOBI/AZW/AZW3 conversion | 0.9.1 |
 | M10 | Final polish, accessibility, performance and signed GitHub release | 1.0.0 |
 
 See the [roadmap](plans/2026-11-13-deft-roadmap.md), [documentation index](plans/README.md) and [accepted M4 checklist](plans/m4-test-checklist.md).

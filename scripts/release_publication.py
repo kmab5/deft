@@ -31,10 +31,11 @@ SUPPORTED_ABIS = {'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'}
 
 def validate_page_engines(apk, abis):
     with zipfile.ZipFile(apk) as archive:
-        engines = {name.split('/')[1] for name in archive.namelist()
-                   if re.fullmatch(r'lib/[^/]+/libdeftpages\.so', name)}
-        if engines != abis:
-            raise ValueError(f'{apk.name} has fixed-layout engines for {sorted(engines)}, expected {sorted(abis)}')
+        for library in ('libdeftpages.so', 'libdeftmobi.so'):
+            engines = {name.split('/')[1] for name in archive.namelist()
+                       if re.fullmatch(r'lib/[^/]+/' + re.escape(library), name)}
+            if engines != abis:
+                raise ValueError(f'{apk.name} contains {library} for {sorted(engines)}, expected {sorted(abis)}')
 
 
 def stage(tag):

@@ -3,15 +3,21 @@ package com.kmab.deft.feature.reader
 import android.content.Context
 import android.net.Uri
 import com.kmab.deft.core.database.model.BookDetails
-import com.kmab.deft.core.model.BookFormat
+import com.kmab.deft.core.model.LayoutKind
 import com.kmab.deft.core.model.ReaderFont
+import com.kmab.deft.core.model.ReaderPreferences
 import com.kmab.deft.feature.readersettings.ReaderFontRepository
 import com.kmab.deft.format.readium.OfflineEpubEngine
 import com.kmab.deft.format.readium.OpenedEpub
 import com.kmab.deft.format.readium.ReaderOpenException
+import com.kmab.deft.format.readium.recoverPassages
 import com.kmab.deft.library.scanner.BookRepository
+import com.kmab.deft.library.scanner.ReaderBookPreparation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.locate
 import org.readium.r2.shared.publication.services.locateProgression
 import org.readium.r2.shared.publication.services.positions
@@ -21,40 +27,35 @@ internal class ReaderSessionLoader(
     private val context: Context,
     private val books: BookRepository,
     private val fonts: ReaderFontRepository,
+    private val preparation: ReaderBookPreparation,
 ) {
     suspend fun load(
         bookId: Long,
         restored: String?,
+        defaults: ReaderPreferences,
+        preparing: () -> Unit,
     ): ReaderSession {
         val details = books.getBook(bookId) ?: throw ReaderOpenException("This book is no longer in Deft.")
         unreadableReason(details)?.let { throw ReaderOpenException(it) }
         val catalog = fonts.awaitReady()
-        val opened = openPresentCopy(details, catalog)
+        var version: Int? = null
+        val opened =
+            if (details.book.format.needsConversion) {
+                preparing()
+                val lease = preparation.open(details)
+                version = lease.version
+                OfflineEpubEngine(context).openPrepared(lease.file, catalog, lease::close)
+            } else {
+                openPresentCopy(details, catalog)
+            }
         var retained = false
         try {
             val publication = opened.publication
             val positions = withContext(Dispatchers.Default) { publication.positions() }
-            val saved =
-                sequenceOf(restored, details.book.currentLocator).mapNotNull(::parseLocator).firstOrNull { point ->
-                    publication.readingOrder.any {
-                        it.href.toString().substringBefore('#') ==
-                            point.href.toString().substringBefore('#')
-                    }
-                }
-            val initial =
-                saved?.let { point ->
-                    publication.locate(point)?.let { resolved ->
-                        point.copy(
-                            locations =
-                                point.locations.copy(
-                                    totalProgression =
-                                        point.locations.totalProgression ?: resolved.locations.totalProgression,
-                                    position = point.locations.position ?: resolved.locations.position,
-                                ),
-                        )
-                    }
-                }
-                    ?: publication.locateProgression(details.book.totalProgression.coerceIn(0.0, 1.0))
+            val requested = parseLocator(restored) ?: parseLocator(details.book.currentLocator)
+            val highlight = publication.openedHighlight(restored, requested, version)
+            val progress = requested?.locations?.totalProgression ?: details.book.totalProgression
+            val initial = publication.initialLocation(highlight.locator, version, progress)
             val session =
                 ReaderSession(
                     bookId,
@@ -63,6 +64,9 @@ internal class ReaderSessionLoader(
                     catalog,
                     positions,
                     initial,
+                    version,
+                    highlight.unresolved,
+                    openingScroll = books.openingScroll(bookId, defaults),
                 )
             retained = true
             return session
@@ -92,9 +96,57 @@ internal class ReaderSessionLoader(
         when {
             details.book.ignored -> "This book is ignored. Restore it in Library settings before reading."
             details.book.drmProtected -> "Protected books cannot be opened in Deft."
-            details.book.format != BookFormat.EPUB ->
-                "Deft currently opens EPUB books. This format is not supported yet."
+            details.book.format.layout == LayoutKind.FIXED -> "Open this book with the fixed-layout reader."
             details.files.none { !it.missing } -> "This book is missing. Reconnect its library folder and scan again."
             else -> null
         }
+}
+
+private data class OpenedHighlight(
+    val locator: Locator?,
+    val unresolved: Long? = null,
+)
+
+/** A Notes launch may be the first open after reconversion. Recover its requested excerpt before navigation. */
+private suspend fun Publication.openedHighlight(
+    restored: String?,
+    requested: Locator?,
+    version: Int?,
+): OpenedHighlight {
+    val request = restored?.let { runCatching { JSONObject(it) }.getOrNull() }
+    val id = request?.optLong("deftSourceHighlight")?.takeIf { it > 0 }
+    val previous = requested?.locations?.otherLocations?.get("deftConverterVersion") as? Number
+    val stale = version != null && previous?.toInt() != version
+    return if (id != null && requested != null && stale) {
+        val recovered = recoverPassages(listOf(requested))[requested]
+        OpenedHighlight(recovered?.forVersion(version), id.takeIf { recovered == null })
+    } else {
+        val unresolved = request?.optJSONObject("locations")?.optBoolean("deftPassageNeedsLocating") == true
+        OpenedHighlight(requested.takeUnless { unresolved }, id.takeIf { unresolved })
+    }
+}
+
+private suspend fun Publication.initialLocation(
+    requested: Locator?,
+    version: Int?,
+    progress: Double,
+): Locator? {
+    val saved =
+        requested?.takeIf { point ->
+            point.matchesVersion(version) &&
+                readingOrder.any {
+                    it.href.toString().substringBefore('#') == point.href.toString().substringBefore('#')
+                }
+        }
+    return saved?.let { point ->
+        locate(point)?.let { resolved ->
+            point.copy(
+                locations =
+                    point.locations.copy(
+                        totalProgression = point.locations.totalProgression ?: resolved.locations.totalProgression,
+                        position = point.locations.position ?: resolved.locations.position,
+                    ),
+            )
+        }
+    } ?: locateProgression(progress.coerceIn(0.0, 1.0))
 }

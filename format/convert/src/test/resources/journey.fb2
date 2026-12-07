@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description><title-info><author><first-name>Ada</first-name><last-name>Lane</last-name></author><book-title>River &amp; Sea</book-title><coverpage><image l:href="#map"/></coverpage><lang>en</lang><sequence name="Journeys" number="2"/></title-info></description>
+<body><section id="ch"><title><p>Departure</p></title><p>See <emphasis>the map</emphasis><a type="note" l:href="#n">1</a>.</p><image l:href="#map"/><section><title><p>Crossing</p></title><subtitle>Wind from <emphasis>the sea</emphasis></subtitle><poem><stanza><v>Across the river.</v></stanza></poem></section></section></body>
+<body name="notes"><section id="n"><title><p>Note one</p></title><p>A footnote.</p></section></body>
+<binary id="map" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0XkAAAAASUVORK5CYII=</binary>
+</FictionBook>

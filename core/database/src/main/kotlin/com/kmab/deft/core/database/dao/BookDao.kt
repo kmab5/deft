@@ -25,6 +25,15 @@ abstract class BookDao {
     )
     abstract suspend fun fixedBooksWithoutMetadata(): List<Long>
 
+    @Query(
+        "SELECT id FROM books WHERE format IN (:formats) " +
+            "AND (converterMetadataVersion IS NULL OR converterMetadataVersion != :version)",
+    )
+    abstract suspend fun booksNeedingConverterMetadata(
+        formats: Set<BookFormat>,
+        version: Int,
+    ): List<Long>
+
     @Insert abstract suspend fun insert(book: BookEntity): Long
 
     @Update abstract suspend fun update(book: BookEntity)
@@ -92,7 +101,7 @@ abstract class BookDao {
  COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
  COALESCE((SELECT f.displayPath FROM book_files f WHERE f.bookId = b.id ORDER BY f.missing, f.displayPath COLLATE NOCASE, f.id LIMIT 1), '') AS fileLocation,
  NOT EXISTS (SELECT 1 FROM book_files f WHERE f.bookId = b.id AND f.missing = 0) AS missing, b.drmProtected
- FROM books b  WHERE b.ignored = 0 AND b.drmProtected = 0 AND b.format IN ('EPUB', 'PDF', 'DJVU', 'CBZ')
+ FROM books b  WHERE b.ignored = 0 AND b.drmProtected = 0
       AND b.currentLocator IS NOT NULL AND b.lastOpenedAt IS NOT NULL
       AND EXISTS (SELECT 1 FROM book_files f WHERE f.bookId = b.id AND f.missing = 0)
       ORDER BY b.lastOpenedAt DESC, b.id DESC LIMIT 1

@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -44,6 +47,21 @@ class OrganizationRenderTest {
     @get:Rule val compose = createComposeRule()
 
     @After fun resetFont() = RuntimeEnvironment.setFontScale(1f)
+
+    @Test fun anthologyOpensEveryAuthorFromACompactByline() {
+        val authors = (1L..30L).map { AuthorEntity(it, "Author $it", "", "") }
+        var opened = 0L
+        compose.setContent {
+            DeftTheme(darkTheme = true) {
+                BookByline(authors) { opened = it }
+            }
+        }
+        compose.onNodeWithText("Author 30").assertDoesNotExist()
+        compose.onNodeWithText("29 more authors").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Author 30"))
+        compose.onNodeWithText("Author 30").performClick()
+        assertEquals(30L, opened)
+    }
 
     @Test fun paperCategoryShowsRatingOverrideAndOpensExactCategory() {
         var opened = 0L

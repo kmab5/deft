@@ -50,6 +50,7 @@ internal fun ReaderPreferencesContent(
     onDeleteTheme: (ReaderTheme) -> Unit,
     modifier: Modifier = Modifier,
     manageAssets: Boolean = false,
+    changeReadingMode: (Boolean) -> Unit = { mode -> update { it.copy(scroll = mode) } },
 ) {
     val pager = rememberPagerState { READER_SETTINGS_PAGE_COUNT }
     val scope = rememberCoroutineScope()
@@ -68,7 +69,7 @@ internal fun ReaderPreferencesContent(
                 when (selected) {
                     0 -> TextPreferences(preferences, fonts, update, onChooseFont)
                     1 -> ThemePreferences(preferences, themes, update, onEditTheme, onDeleteTheme, manageAssets)
-                    else -> PagePreferences(preferences, update, manageAssets)
+                    else -> PagePreferences(preferences, update, manageAssets, changeReadingMode)
                 }
             }
         }
@@ -166,11 +167,16 @@ private fun PagePreferences(
     p: ReaderPreferences,
     update: PreferenceUpdate,
     manageAssets: Boolean,
+    changeReadingMode: (Boolean) -> Unit,
 ) {
     ReaderSettingGroup("navigation") {
-        Choices("reading mode", listOf(false, true), p.scroll, { if (it) "scroll" else "paged" }) { value ->
-            update { it.copy(scroll = value) }
-        }
+        Choices(
+            "reading mode",
+            listOf(false, true),
+            p.scroll,
+            { if (it) "scroll" else "paged" },
+            change = changeReadingMode,
+        )
         SettingDivider()
         PreferenceToggle(if (p.scroll) "auto-scroll" else "automatic page turns", p.autoScrollEnabled) { value ->
             update { it.copy(autoScrollEnabled = value) }
@@ -187,11 +193,21 @@ private fun PagePreferences(
         }
     }
     if (manageAssets) {
+        ReaderSettingGroup("automatic reading pace") {
+            PreferenceToggle("use measured pace when available", p.autoScrollMeasured) { measured ->
+                update { it.copy(autoScrollMeasured = measured) }
+            }
+            SettingDivider()
+            SavedIntervalSlider(
+                p.scroll,
+                p.autoScrollSeconds,
+            ) { seconds -> update { it.copy(autoScrollSeconds = seconds) } }
+        }
         ReaderSettingGroup("on launch") {
             PreferenceToggle("open last book", p.openLastBook) { value -> update { it.copy(openLastBook = value) } }
         }
     }
-    if (manageAssets) FixedStartSettings(p, update)
+    if (manageAssets) BookStartSettings(p, update)
     ReaderSettingGroup("while reading") {
         PreferenceToggle("fullscreen reading", p.fullScreen) { value -> update { it.copy(fullScreen = value) } }
         SettingDivider()

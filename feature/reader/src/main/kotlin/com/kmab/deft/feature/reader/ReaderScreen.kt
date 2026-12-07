@@ -246,16 +246,7 @@ internal fun ReaderScreen(
                         }
                     }
                 }
-                if (state.loading) {
-                    Column(
-                        Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        CircularProgressIndicator(Modifier.size(32.dp))
-                        Text("Opening your book…")
-                    }
-                }
+                OpeningBook(state, Modifier.align(Alignment.Center))
                 state.error?.let { error ->
                     Column(
                         Modifier.align(Alignment.Center).padding(28.dp),
@@ -267,6 +258,7 @@ internal fun ReaderScreen(
                         FilledTonalButton(onClick = activity::finish) { Text("back to library") }
                     }
                 }
+                ReattachmentPrompt(model, state.rendered, Modifier.align(Alignment.TopCenter))
                 ReaderIdleOverlay(
                     visible =
                         tracking.idle && state.rendered && !tracking.finishPrompt &&
@@ -496,8 +488,8 @@ private fun ReaderState.chromeState() =
     ReaderChromeState(
         title = session?.title.orEmpty(),
         progress = (locator?.locations?.totalProgression ?: 0.0).toFloat().coerceIn(0f, 1f),
-        section = sectionLabel(this),
-        ticks = session?.let(::chapterTicks).orEmpty(),
+        section = session?.chapters?.title(locator) ?: "reading progress",
+        ticks = session?.chapterTicks.orEmpty(),
         bookmarked = locator?.let { place -> bookmarks.any { bookmarkMatches(it, place) } } == true,
         rendered = rendered,
         canReturn = canReturn,
@@ -673,27 +665,6 @@ internal fun ReaderChrome(
     }
 }
 
-private fun chapterTicks(session: ReaderSession): List<Float> =
-    session.positions
-        .distinctBy {
-            it.href
-        }.mapNotNull { it.locations.totalProgression?.toFloat() }
-
-private fun sectionLabel(state: ReaderState): String =
-    chapterLabel(
-        state.locator,
-        state.session
-            ?.opened
-            ?.publication
-            ?.tableOfContents
-            .orEmpty(),
-        state.session
-            ?.opened
-            ?.publication
-            ?.readingOrder
-            .orEmpty(),
-    )
-
 @Composable
 private fun ReaderWindowEffect(
     activity: ReaderActivity,
@@ -758,7 +729,14 @@ private fun ReaderSheets(
                     options = model.search::options,
                 )
             }
-            ReaderSheet.SETTINGS -> ReaderPreferencesPanel(Modifier.fillMaxWidth(), manageAssets = false)
+            ReaderSheet.SETTINGS -> {
+                val preferences by model.preferences.collectAsStateWithLifecycle()
+                ReaderPreferencesPanel(
+                    Modifier.fillMaxWidth(),
+                    currentMode = preferences.scroll,
+                    onReadingModeChange = model::changeReadingMode,
+                )
+            }
             ReaderSheet.CONTENTS -> {
                 val annotations by model.annotations.state.collectAsStateWithLifecycle()
                 ReaderContentsPanel(
@@ -783,6 +761,11 @@ private fun ReaderSheets(
                     onRemove = model::removeBookmark,
                     savedAnnotations = annotations.highlights,
                     onAnnotation = { annotation ->
+                        if (com.kmab.deft.library.notes
+                                .passageNeedsLocating(annotation.locator)
+                        ) {
+                            model.reattachment.begin(annotation.id)
+                        }
                         parseLocator(annotation.locator)?.let { navigator?.go(it) }
                         dismiss()
                     },
@@ -792,6 +775,23 @@ private fun ReaderSheets(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun OpeningBook(
+    state: ReaderState,
+    modifier: Modifier,
+) {
+    if (state.loading) {
+        Column(
+            modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(32.dp))
+            Text(if (state.preparing) "Preparing your book…" else "Opening your book…")
         }
     }
 }

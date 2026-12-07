@@ -117,6 +117,35 @@ class ScanIntegrationTest {
 
     private fun requests() = manager.getWorkInfosForUniqueWork(ScanScheduler.WORK_NAME).get()
 
+    @Test fun backgroundPreparationDeduplicatesAndRequiresChargingAndHealthyStorage() =
+        runBlocking {
+            val file = temp.root.resolve("conversion.preferences_pb")
+            val conversion =
+                com.kmab.deft.core.datastore.ConversionSettingsRepository(
+                    PreferenceDataStoreFactory.create(scope = scope) { file },
+                )
+            val scheduler = PreparationScheduler(manager, db, conversion)
+            val book =
+                com.kmab.deft.core.database.entity.BookEntity(
+                    contentHash = "a".repeat(64),
+                    format = com.kmab.deft.core.model.BookFormat.TXT,
+                    title = "text",
+                    sortTitle = "text",
+                    addedAt = now,
+                    converterMetadataVersion = 1,
+                )
+            val id = db.bookDao().insert(book)
+            conversion.setBackground(false)
+            scheduler.enqueue(id)
+            assertTrue(manager.getWorkInfosByTag("prepare-book-$id").get().isEmpty())
+            conversion.setBackground(true)
+            scheduler.enqueue(id)
+            scheduler.enqueue(id)
+            val work = manager.getWorkInfosByTag("prepare-book-$id").get().single()
+            assertTrue(work.constraints.requiresCharging())
+            assertTrue(work.constraints.requiresStorageNotLow())
+        }
+
     @Test fun exclusionsRequireStrictProviderDescendantsAndCanBeUndone() =
         runBlocking {
             val root = android.provider.DocumentsContract.buildTreeDocumentUri("deft.fake", "opaque-root")

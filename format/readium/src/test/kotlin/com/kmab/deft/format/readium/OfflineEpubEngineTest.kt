@@ -20,6 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.util.Url
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -33,6 +34,35 @@ import java.util.zip.ZipOutputStream
 @Config(sdk = [35])
 class OfflineEpubEngineTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test fun reconversionVerifiesTheSavedRangeThenRecoversOnlyUnambiguousQuotes() =
+        runTest {
+            val source = epub()
+            register(source)
+            OfflineEpubEngine(context).open(URI, hash(source.readBytes()), emptyList()).use { opened ->
+                val pub = opened.publication
+                val first = requireNotNull(pub.locatorFromLink(pub.readingOrder.first()))
+                val quote =
+                    org.readium.r2.shared.publication.Locator
+                        .Text(highlight = "A readable")
+                val ambiguous = first.copy(text = quote)
+                val moved = first.copy(text = quote.copy(after = " second chapter."))
+                val missing = first.copy(text = quote.copy(highlight = "absent"))
+                val reflowed = first.copy(text = quote.copy(highlight = "A   readable", after = " first chapter."))
+                val recovered = pub.recoverPassages(listOf(ambiguous, moved, missing, reflowed))
+                assertEquals(first.href, recovered[reflowed]?.href)
+                assertNull(recovered[ambiguous])
+                assertNull(recovered[missing])
+                val anchor = requireNotNull(recovered[moved])
+                assertTrue(anchor.href.toString().endsWith("two.xhtml"))
+                // Even with matching quotes elsewhere, the verified stored DOM range wins.
+                val json = anchor.copy(text = quote).toJSON()
+                val range = json.getJSONObject("locations").getJSONObject("domRange")
+                range.getJSONObject("start").put("childOffset", 0)
+                val exact = requireNotNull(Locator.fromJSON(json))
+                assertEquals(anchor.href, pub.recoverPassages(listOf(exact))[exact]?.href)
+            }
+        }
 
     @Test fun bundledFontsUseThePublicationOriginAndServeTheOriginalAssetBytes() =
         runTest {

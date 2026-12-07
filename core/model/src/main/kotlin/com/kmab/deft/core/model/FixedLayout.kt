@@ -17,10 +17,17 @@ data class FixedPosition(
     }
 }
 
-/** Opening mode and fit applied only when a fixed-layout book first acquires its view settings. */
+/** Opening choices for a new book. A null direction adopts the comic metadata. */
 data class FixedStart(
     val continuous: Boolean,
     val fit: FixedFit,
+    val inverted: Boolean = false,
+    val crop: Boolean = false,
+    val rtl: Boolean? = null,
+    val horizontal: Boolean = false,
+    val animateScroll: Boolean = true,
+    val lineSweep: Boolean = false,
+    val sweepSeconds: Int = FixedPreferences.DEFAULT_SWEEP_SECONDS,
 )
 
 fun ReaderPreferences.fixedStart(
@@ -29,7 +36,17 @@ fun ReaderPreferences.fixedStart(
 ): FixedPreferences {
     val defaults = FixedPreferences.defaults(format, comicRtl)
     val choice = fixedDefaults[format] ?: return defaults
-    return defaults.copy(continuous = choice.continuous, fit = choice.fit)
+    return FixedPreferences(
+        continuous = choice.continuous,
+        fit = choice.fit,
+        inverted = choice.inverted,
+        crop = choice.crop,
+        rtl = choice.rtl ?: defaults.rtl,
+        horizontal = choice.horizontal,
+        animateScroll = choice.animateScroll,
+        lineSweep = choice.lineSweep,
+        sweepSeconds = choice.sweepSeconds,
+    )
 }
 
 data class FixedPreferences(

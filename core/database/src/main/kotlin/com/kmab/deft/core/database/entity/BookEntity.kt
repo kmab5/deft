@@ -38,4 +38,5 @@ data class BookEntity(
     val currentLocator: String? = null,
     @ColumnInfo(defaultValue = "0.0") val totalProgression: Double = 0.0,
     val readerPrefsJson: String? = null,
+    val converterMetadataVersion: Int? = null,
 )

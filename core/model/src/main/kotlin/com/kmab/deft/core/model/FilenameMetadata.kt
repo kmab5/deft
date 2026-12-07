@@ -1,6 +1,4 @@
-package com.kmab.deft.library.scanner
-
-import com.kmab.deft.core.model.ExtractedMetadata
+package com.kmab.deft.core.model
 
 /** Filename fallback, ordered from specific series patterns to author/title. */
 object FilenameMetadata {

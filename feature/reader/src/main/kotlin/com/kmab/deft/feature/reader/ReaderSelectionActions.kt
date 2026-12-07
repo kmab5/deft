@@ -44,7 +44,10 @@ internal fun handleReaderSelection(
     val session = model.state.value.session ?: return ReaderSelectionResult.NONE
     return when (action) {
         ReaderSelectionAction.HIGHLIGHT, ReaderSelectionAction.NOTE -> {
-            model.annotations.select(session.bookId, locator, action == ReaderSelectionAction.HIGHLIGHT)
+            val point = locator.forVersion(session.converterVersion)
+            if (!model.reattachment.select(point)) {
+                model.annotations.select(session.bookId, point, action == ReaderSelectionAction.HIGHLIGHT)
+            }
             ReaderSelectionResult.EDITOR
         }
         ReaderSelectionAction.SEARCH -> {

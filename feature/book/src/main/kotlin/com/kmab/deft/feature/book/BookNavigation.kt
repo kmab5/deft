@@ -2,6 +2,7 @@ package com.kmab.deft.feature.book
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -14,6 +15,7 @@ import com.kmab.deft.core.designsystem.LocalDeftNoticeState
 import com.kmab.deft.core.designsystem.popDestination
 import com.kmab.deft.core.designsystem.rememberDestinationBack
 import com.kmab.deft.feature.notes.NotesPane
+import kotlinx.coroutines.launch
 
 private val bookArguments =
     listOf(
@@ -42,33 +44,30 @@ fun NavGraphBuilder.bookGraph(
         val viewModel: BookDetailViewModel = hiltViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
         val notices = LocalDeftNoticeState.current
-        LaunchedEffect(state.error, state.forgotten) {
-            state.error?.let { message ->
-                if (notices != null) {
-                    notices.show(message, DeftNoticeKind.Error)
-                    viewModel.dismissError()
-                }
-            }
-            if (state.forgotten) {
-                notices?.show("Book forgotten. Its original file is unchanged.")
-                navController.popDestination(entry)
-            }
-        }
+        BookNotices(state, viewModel, navController, entry)
+        val opening: BookOpeningViewModel = hiltViewModel()
+        val preparing by opening.preparing.collectAsStateWithLifecycle()
+        val activeBooks by opening.activeBooks.collectAsStateWithLifecycle()
+        val scope = rememberCoroutineScope()
+        val reportError: (String) -> Unit = { notices?.show(it, DeftNoticeKind.Error) }
         val bookId = requireNotNull(entry.arguments).getLong("bookId")
-        val record by entry.savedStateHandle
-            .getStateFlow(
-                "personalRecords",
-                arrayListOf<String>(),
-            ).collectAsStateWithLifecycle()
+        val savedRecords = entry.savedStateHandle.getStateFlow("personalRecords", arrayListOf<String>())
+        val record by savedRecords.collectAsStateWithLifecycle()
         NotesPane(onOpenNote, bookId) { count, pane ->
             BookDetailScreen(
                 state,
                 onBack,
                 {
-                    state.details
-                        ?.book
-                        ?.id
-                        ?.let(onRead)
+                    state.details?.let { book ->
+                        scope.launch {
+                            opening.openWhenReady(
+                                book,
+                                { entry.lifecycle.currentState },
+                                onRead,
+                                reportError,
+                            )
+                        }
+                    }
                 },
                 { state.details?.book?.let { viewModel.setIgnored(!it.ignored) } },
                 viewModel::forget,
@@ -78,6 +77,8 @@ fun NavGraphBuilder.bookGraph(
                     openCategory = { navController.navigate("category/$it") },
                     openBook = { navController.navigate("book/$it") },
                 ),
+                preparing = preparing,
+                backgroundPreparation = state.details?.book?.contentHash in activeBooks,
                 onMatch = { onMatch(setOf(bookId)) },
                 annotationCount = count,
                 notes = pane,
@@ -146,5 +147,27 @@ private fun BookCompletion(
             busy = state.busy,
             moment = result,
         )
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun BookNotices(
+    state: BookDetailState,
+    viewModel: BookDetailViewModel,
+    navController: NavController,
+    entry: androidx.navigation.NavBackStackEntry,
+) {
+    val notices = LocalDeftNoticeState.current
+    LaunchedEffect(state.error, state.forgotten) {
+        state.error?.let { message ->
+            if (notices != null) {
+                notices.show(message, DeftNoticeKind.Error)
+                viewModel.dismissError()
+            }
+        }
+        if (state.forgotten) {
+            notices?.show("Book forgotten. Its original file is unchanged.")
+            navController.popDestination(entry)
+        }
     }
 }

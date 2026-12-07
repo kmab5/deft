@@ -25,6 +25,9 @@ import com.kmab.deft.library.notes.HighlightDraft
 import com.kmab.deft.library.notes.NoteEntry
 import com.kmab.deft.library.notes.NoteFilter
 import com.kmab.deft.library.notes.NoteType
+import com.kmab.deft.library.notes.passageNeedsLocating
+import com.kmab.deft.library.notes.requestPassageLocation
+import org.json.JSONObject
 
 /** Hosts the notes pane and exposes its unfiltered count to the book's tabs. */
 @Composable
@@ -94,7 +97,11 @@ internal fun NotesScreen(
             onRetry = { retry++ },
             onOpen = { entry ->
                 val reason = entry.openBlockReason()
-                if (reason == null) onOpen(entry.bookId, entry.locator) else notices?.show(reason)
+                if (reason == null) {
+                    onOpen(entry.bookId, entry.readerTarget())
+                } else {
+                    notices?.show(reason)
+                }
             },
             onEdit = model::edit,
             onExport =
@@ -116,6 +123,14 @@ internal fun NotesScreen(
         }
     }
 }
+
+private fun NoteEntry.readerTarget(): String =
+    when {
+        passageNeedsLocating(locator) -> requestPassageLocation(locator, id)
+        bookFormat.needsConversion && type != NoteType.BOOKMARK ->
+            JSONObject(locator).put("deftSourceHighlight", id).toString()
+        else -> locator
+    }
 
 private fun markdownSendIntent(): Intent = Intent(Intent.ACTION_SEND).setType("text/markdown")
 
@@ -145,7 +160,6 @@ internal fun NoteEntry.openBlockReason(): String? =
     when {
         drmProtected -> "This file is DRM-protected. You can still edit or share its notes."
         missing -> "Deft can't find this file. You can still edit or share its notes."
-        !bookFormat.readable -> "${bookFormat.displayName} reading comes in a later update."
         else -> null
     }
 

@@ -35,7 +35,7 @@ class ExportScopeTest {
 
     @Test fun missingAndUnsupportedBooksKeepSeparateHistoriesAndScopedStreaks() =
         runBlocking {
-            val first = book("a", 3.0)
+            val first = book("a", 3.0, format = BookFormat.MOBI)
             val second = book("b", 5.0)
             val ignored = book("c", 1.0, ignored = true)
             val category =
@@ -69,6 +69,9 @@ class ExportScopeTest {
                 ).model(ExportPrivacy(notes = true), "test", now)
             val onlyBook = subset.getJSONArray("books").getJSONObject(0)
             assertEquals("a".repeat(64), onlyBook.getString("contentHash"))
+            assertEquals("MOBI", onlyBook.getString("format"))
+            assertEquals(3.0, onlyBook.getDouble("rating"), 0.0)
+            assertEquals(120, onlyBook.getInt("activeSeconds"))
             assertEquals("OL1M", onlyBook.getJSONObject("editionMatch").getString("editionId"))
             val mark = onlyBook.getJSONArray("annotations").getJSONObject(0)
             assertEquals("my words", mark.getString("note"))
