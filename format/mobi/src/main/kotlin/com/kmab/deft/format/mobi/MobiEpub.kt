@@ -6,6 +6,7 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 import org.jsoup.parser.Parser
+import java.io.File
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -14,9 +15,13 @@ import java.util.zip.ZipOutputStream
 internal class MobiEpub(
     private val archive: ZipOutputStream,
     private val title: String,
+    private val staging: File,
 ) {
     private var opf: Document? = null
     private var ncx: Document? = null
+    private var ncxName: String? = null
+    private val ncxLinks = mutableMapOf<Element, Element>()
+    private val markup = mutableListOf<String>()
 
     init {
         val type = "application/epub+zip".toByteArray()
@@ -43,19 +48,11 @@ internal class MobiEpub(
             name == "content.opf" -> opf = xml(bytes)
             name.endsWith(".ncx") -> {
                 ncx = xml(bytes)
-                resource(name, bytes)
+                ncxName = name
             }
             name.endsWith(".html") || name.endsWith(".xhtml") -> {
-                val html = Jsoup.parse(bytes.toString(Charsets.UTF_8))
-                html.selectFirst("html")!!.attr("xmlns", "http://www.w3.org/1999/xhtml")
-                if (html.title().isBlank()) html.title(title)
-                // Legacy MOBI uses pagebreak elements and named anchors in a single HTML flow.
-                html
-                    .select(
-                        "mbp|pagebreak",
-                    ).forEach { it.tagName("div").attr("style", "break-before:page;page-break-before:always") }
-                html.select("a[name]").filter { !it.hasAttr("id") }.forEach { it.attr("id", it.attr("name")) }
-                resource(name, serialize(html))
+                staging.resolve(name).writeBytes(bytes)
+                markup += name
             }
             else -> resource(name, bytes)
         }
@@ -77,18 +74,23 @@ internal class MobiEpub(
             )
         val list = nav.selectFirst("ol")!!
         ncx?.selectFirst("navMap")?.let { appendNavigation(it, list) }
-        if (list.children().isEmpty()) {
-            readingOrder.forEachIndexed { index, href ->
-                list.appendElement("li").appendElement("a").attr("href", href).text(
-                    if (readingOrder.size ==
-                        1
-                    ) {
-                        title
-                    } else {
-                        "Section ${index + 1}"
-                    },
-                )
+        val chapters = KindleChapters(staging, title)
+        val missingOutline = list.select("a").size <= 1
+        for (name in markup) {
+            val sections = chapters.prepare(name, list, missingOutline && name in readingOrder)
+            val item = items.values.firstOrNull { it.attr("href") == name } ?: continue
+            val ref = pkg.select("spine > itemref").firstOrNull { it.attr("idref") == item.id() } ?: continue
+            sections.drop(1).asReversed().forEach { path ->
+                val id = path.substringBeforeLast('.')
+                item.after(item.clone().attr("id", id).attr("href", path))
+                ref.after(ref.clone().attr("idref", id))
             }
+        }
+        chapters.write { path, doc -> resource(path, serialize(doc)) }
+        for (a in list.select("a")) a.attr("href", chapters.destination("", a.attr("href")))
+        ncx?.let { index ->
+            ncxLinks.forEach { (content, anchor) -> content.attr("src", anchor.attr("href")) }
+            resource(requireNotNull(ncxName), serialize(index))
         }
         pkg.selectFirst("package")!!.attr("version", "3.0")
         val metadata = pkg.selectFirst("metadata") ?: throw MetadataException("Missing Kindle package metadata.")
@@ -110,7 +112,7 @@ internal class MobiEpub(
         list: Element,
     ) {
         for (point in parent.children().filter { it.normalName() == "navpoint" }) {
-            val href = point.children().firstOrNull { it.normalName() == "content" }?.attr("src") ?: continue
+            val content = point.children().firstOrNull { it.normalName() == "content" } ?: continue
             val label =
                 point
                     .children()
@@ -118,7 +120,9 @@ internal class MobiEpub(
                     ?.text()
                     .orEmpty()
             val item = list.appendElement("li")
-            item.appendElement("a").attr("href", href).text(label.ifBlank { title })
+            val anchor = item.appendElement("a").attr("href", content.attr("src"))
+            anchor.text(Parser.unescapeEntities(label, false).ifBlank { title })
+            ncxLinks[content] = anchor
             if (point.children().any { it.normalName() == "navpoint" }) {
                 appendNavigation(
                     point,

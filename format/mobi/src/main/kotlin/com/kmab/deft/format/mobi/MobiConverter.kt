@@ -9,7 +9,7 @@ import java.util.zip.ZipOutputStream
 
 object MobiConverter : BookConverter {
     override val formats = setOf(BookFormat.MOBI, BookFormat.AZW, BookFormat.AZW3)
-    override val version = 1
+    override val version = 2
 
     override fun extract(
         input: InputStream,
@@ -21,19 +21,23 @@ object MobiConverter : BookConverter {
         fileName: String,
         out: File,
     ) {
-        val spool = File.createTempFile("kindle-", ".pdb", out.absoluteFile.parentFile)
+        val staging =
+            java.nio.file.Files
+                .createTempDirectory(out.absoluteFile.parentFile.toPath(), "kindle-")
+                .toFile()
+        val spool = staging.resolve("source.pdb")
         try {
             spool.outputStream().use { input.copyTo(it) }
             val metadata = spool.inputStream().use(::mobiMetadata)
             if (metadata.drmProtected) throw MetadataException("This book is protected.")
             ZipOutputStream(out.outputStream().buffered()).use { archive ->
-                val epub = MobiEpub(archive, metadata.title ?: fileName.substringBeforeLast('.'))
+                val epub = MobiEpub(archive, metadata.title ?: fileName.substringBeforeLast('.'), staging)
                 val status = MobiNative.decode(spool.absolutePath, epub)
                 if (status != 0) throw MetadataException("Could not decode this Kindle book (libmobi $status).")
                 epub.finish()
             }
         } finally {
-            spool.delete()
+            staging.deleteRecursively()
         }
     }
 }

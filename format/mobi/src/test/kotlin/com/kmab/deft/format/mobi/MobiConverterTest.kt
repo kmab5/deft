@@ -75,6 +75,40 @@ class MobiConverterTest {
         }
     }
 
+    @Test fun eachKindleContentsDestinationHasItsOwnReadingOrderItem() {
+        for (name in listOf("ncx", "cp1252")) {
+            val target = File.createTempFile("kindle-chapters", ".epub")
+            try {
+                MobiConverter.convert(sample(name).inputStream(), name, target)
+                java.util.zip.ZipFile(target).use { zip ->
+                    fun read(path: String) =
+                        zip.getInputStream(zip.getEntry("OEBPS/$path")).bufferedReader().use { it.readText() }
+                    val nav = org.jsoup.Jsoup.parse(read("nav.xhtml"))
+                    val paths = nav.select("a").map { it.attr("href").substringBefore('#') }
+                    assertEquals("Distinct sections in $name", paths.size, paths.distinct().size)
+                    for (anchor in nav.select("a")) {
+                        val href = anchor.attr("href")
+                        val section = org.jsoup.Jsoup.parse(read(href.substringBefore('#')))
+                        assertTrue(!href.contains('#') || section.getElementById(href.substringAfter('#')) != null)
+                    }
+                    if (name == "cp1252") {
+                        val first = org.jsoup.Jsoup.parse(read(paths.first()))
+                        val codeLink = first.selectFirst("p a")!!.attr("href")
+                        assertEquals(paths.last(), codeLink.substringBefore('#'))
+                        assertTrue(
+                            org.jsoup.Jsoup
+                                .parse(read(paths.last()))
+                                .select("pre")
+                                .isNotEmpty(),
+                        )
+                    }
+                }
+            } finally {
+                target.delete()
+            }
+        }
+    }
+
     @Test fun ignoresAStaleCompoundPointerWithoutItsBoundaryMarker() {
         val data = sample("ncx")
         val directory = ByteBuffer.wrap(data)
