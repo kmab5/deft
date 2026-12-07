@@ -29,6 +29,7 @@ import org.readium.r2.shared.util.Url
 internal data class ReaderMediaActions(
     val image: (Url) -> Unit = {},
     val external: (String) -> Unit = {},
+    val stopSpeech: () -> Unit = {},
 )
 
 // Keeps navigator commands on the same host across paged and continuous renderers.
@@ -39,7 +40,6 @@ internal class ReaderNavigator(
     private val session: ReaderSession,
     private val mediaActions: ReaderMediaActions = ReaderMediaActions(),
     private val annotationActions: ReaderAnnotationActions = ReaderAnnotationActions(),
-    private val beforeNavigation: () -> Unit = {},
     private val toggleChrome: () -> Unit,
 ) {
     private var fragment: EpubNavigatorFragment? = null
@@ -93,7 +93,7 @@ internal class ReaderNavigator(
     }
 
     fun manualGesture() {
-        beforeNavigation()
+        mediaActions.stopSpeech()
         automatedPage = false
         playback.stop()
         model.interaction.userInput()
@@ -228,7 +228,7 @@ internal class ReaderNavigator(
     }
 
     fun go(link: Link) {
-        beforeNavigation()
+        mediaActions.stopSpeech()
         automatedPage = false
         pagedAnnotations.pendingRange = null
         pagedAnnotations.clearSearch()
@@ -256,7 +256,7 @@ internal class ReaderNavigator(
         remember: Boolean = true,
         search: Boolean = false,
     ) {
-        beforeNavigation()
+        mediaActions.stopSpeech()
         if (!locator.matchesVersion(session.converterVersion)) {
             val progress = locator.locations.totalProgression
             activity.lifecycleScope.launch {

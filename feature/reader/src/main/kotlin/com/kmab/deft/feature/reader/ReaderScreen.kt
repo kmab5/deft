@@ -142,9 +142,9 @@ internal fun ReaderScreen(
                     activity,
                     model,
                     it,
-                    beforeNavigation = speech.onNavigate(),
                     mediaActions =
                         ReaderMediaActions(
+                            stopSpeech = speech.onNavigate(),
                             image = { url -> imageHref = url.toString() },
                             external = { url -> externalHref = url },
                         ),

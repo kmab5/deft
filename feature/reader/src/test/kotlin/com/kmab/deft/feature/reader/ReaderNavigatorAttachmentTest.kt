@@ -88,7 +88,11 @@ class ReaderNavigatorAttachmentTest {
     ) {
         val expected = JSONObject(request).optLong("deftSourceHighlight").takeUnless { it == 0L }
         assertEquals(expected, session.initialReattachment)
-        val finalChapter = session.opened.publication.readingOrder.last().href.toString()
+        val finalChapter =
+            session.opened.publication.readingOrder
+                .last()
+                .href
+                .toString()
         assertEquals(finalChapter, session.initialLocator?.href.toString())
     }
 
