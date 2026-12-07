@@ -40,6 +40,7 @@ fun SettingsHomeScreen(
     onGoals: () -> Unit = {},
     onMatching: () -> Unit = {},
     onExchange: () -> Unit = {},
+    onStorage: () -> Unit = {},
 ) {
     val colors = LocalDeftColors.current
     Scaffold(containerColor = colors.bg, contentColor = colors.text, topBar = {
@@ -78,6 +79,8 @@ fun SettingsHomeScreen(
                         DeftActionIcons.Backup,
                         onExchange,
                     )
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
+                    SettingsCategory("storage", "Prepared books and cache size.", DeftActionIcons.Folder, onStorage)
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
                     SettingsCategory("about", "Version, license and privacy.", DeftActionIcons.Info, onAbout)
                 }

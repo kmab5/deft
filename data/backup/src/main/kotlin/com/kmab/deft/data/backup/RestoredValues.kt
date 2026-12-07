@@ -27,9 +27,15 @@ internal fun validateRestoredValues(db: SupportSQLiteDatabase) {
     db.query(invalidSession, arrayOf(maxOffset)).use {
         require(!it.moveToFirst()) { "Invalid reading session in backup." }
     }
-    db.query("SELECT DISTINCT readerPrefsJson FROM books WHERE readerPrefsJson IS NOT NULL").use { rows ->
+    db.query("SELECT DISTINCT format, readerPrefsJson FROM books WHERE readerPrefsJson IS NOT NULL").use { rows ->
         while (rows.moveToNext()) {
-            require(fixedPreferences(rows.getString(0)) != null) { "Invalid fixed-layout preferences in backup." }
+            val json = rows.getString(1)
+            if (rows.getString(0) == BookFormat.TXT.name) {
+                com.kmab.deft.core.model.TxtOptions
+                    .fromJson(json)
+            } else {
+                require(fixedPreferences(json) != null) { "Invalid fixed-layout preferences in backup." }
+            }
         }
     }
     db.query("SELECT canonicalAuthors FROM edition_matches").use { rows ->

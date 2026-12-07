@@ -15,6 +15,7 @@ private val settingTypes =
     buildMap<String, kotlin.reflect.KClass<*>> {
         listOf(
             "advanced_search",
+            "conversion_background",
             "appearance_celebrations",
             "author_reverse",
             "book_favorites_only",
@@ -33,6 +34,7 @@ private val settingTypes =
         put("book_minimum_rating", Double::class)
         listOf(
             "annual_book_goal",
+            "conversion_limit_mib",
             "daily_reading_goal",
             "streak_minutes",
             "tracking_fixed_layout_idle_minutes",
