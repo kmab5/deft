@@ -18,6 +18,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -125,6 +126,7 @@ class ReaderNativeImageSurfaceTest {
                 Manifest(metadata = Metadata(), resources = listOf(Link(href, mediaType = MediaType.SVG))),
                 SingleResourceContainer(href, StringResource(svg)),
             )
-        compose.setContent { ReaderImageViewer(publication, href, close) }
+        // Decoding stays on the test thread: a result resumed on a worker would apply its frame off the main thread.
+        compose.setContent { ReaderImageViewer(publication, href, close, Dispatchers.Unconfined) }
     }
 }
