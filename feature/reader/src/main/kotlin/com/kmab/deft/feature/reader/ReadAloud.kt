@@ -58,7 +58,7 @@ internal class ReadAloud(
                     notice(failure.localizedMessage ?: "Read-aloud stopped.")
                     pause()
                 } catch (failure: SecurityException) {
-                    notice("Android denied access to the speech engine.")
+                    notice(failure.localizedMessage ?: "Android denied access to the speech engine.")
                     pause()
                 }
             }

@@ -4,8 +4,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.kmab.deft.core.database.AppDatabase
-import com.kmab.deft.core.database.dao.REFRESH_BOOK_RATINGS
 import com.kmab.deft.core.database.DatabaseModule
+import com.kmab.deft.core.database.dao.REFRESH_BOOK_RATINGS
 import java.io.File
 
 internal fun SupportSQLiteDatabase.bookCount(): Int =
