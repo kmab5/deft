@@ -29,7 +29,8 @@ keystore.properties
 Thumbs.db
 
 # Claude Code local settings
-.claude/settings.local.json
+/.claude/
+/CLAUDE.md
 
 # Python tooling
 __pycache__/
@@ -37,6 +38,7 @@ __pycache__/
 
 # Private development and device-review records
 /plans/
+/deft-local/
 /m[0-9]*-tests*/
 /hs_err_pid*.log
 /replay_pid*.log
