@@ -275,6 +275,7 @@ internal class ReaderNavigator(
     }
 
     fun followSpeech(locator: Locator) {
+        model.interaction.readOn()
         goToCurrentLocator(locator, remember = false, search = false, automated = true)
     }
 

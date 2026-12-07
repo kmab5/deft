@@ -135,7 +135,6 @@ internal class FixedReaderActivity : ComponentActivity() {
             error = false
             try {
                 model.prepare(document.bookId, active.source.pageCount, active.source.rightToLeft, jump)
-                document.markJumpHandled()
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: IllegalStateException) {
@@ -147,6 +146,10 @@ internal class FixedReaderActivity : ComponentActivity() {
             } catch (_: java.io.IOException) {
                 error = true
             }
+        }
+        // A peeked note stays the launch target across restoration until the reader reads on from it.
+        LaunchedEffect(state.ready, state.peeking) {
+            if (state.ready && !state.peeking) document.markJumpHandled()
         }
         if (error) {
             AlertDialog(
@@ -185,6 +188,7 @@ internal class FixedReaderActivity : ComponentActivity() {
                         lifecycleScope.launch { settings.update { it.copy(autoScrollSeconds = seconds) } }
                     },
                 initialPin = remember(jump) { jump?.let { noteEntry("", it) } },
+                returnTo = state.returnTo,
             )
         }
         ReaderIdleOverlay(tracking.idle && state.ready && !tracking.finishPrompt, model::resume)

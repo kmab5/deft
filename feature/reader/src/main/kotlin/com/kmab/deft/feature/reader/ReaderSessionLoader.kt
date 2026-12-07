@@ -33,6 +33,7 @@ internal class ReaderSessionLoader(
         bookId: Long,
         restored: String?,
         defaults: ReaderPreferences,
+        peek: Boolean = false,
         preparing: () -> Unit,
     ): ReaderSession {
         val details = books.getBook(bookId) ?: throw ReaderOpenException("This book is no longer in Deft.")
@@ -56,6 +57,12 @@ internal class ReaderSessionLoader(
             val highlight = publication.openedHighlight(restored, requested, version)
             val progress = requested?.locations?.totalProgression ?: details.book.totalProgression
             val initial = publication.initialLocation(highlight.locator, version, progress)
+            // A Notes launch keeps the saved place as its way back until the reader reads on from the note.
+            val returnTo =
+                parseLocator(details.book.currentLocator)
+                    ?.takeIf { peek }
+                    ?.let { publication.initialLocation(it, version, details.book.totalProgression) }
+                    ?.takeUnless { it == initial }
             val session =
                 ReaderSession(
                     bookId,
@@ -67,6 +74,7 @@ internal class ReaderSessionLoader(
                     version,
                     highlight.unresolved,
                     openingScroll = books.openingScroll(bookId, defaults),
+                    peekReturn = returnTo,
                 )
             retained = true
             return session

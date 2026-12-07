@@ -257,6 +257,55 @@ class SessionTrackerTest {
         assertTrue(ended.finalized)
     }
 
+    @Test fun listeningKeepsTheSessionAliveAndCountsItsTimeWithoutPagesOrDistance() {
+        show()
+        clock.advance(60)
+        tracker.interact(start, ReadingActivity.PAGE)
+        assertTrue(tracker.listening(true).isEmpty())
+        clock.advance(900)
+        val heard = tracker.tick().single()
+        assertFalse(heard.finalized)
+        assertEquals(960L, heard.activeSeconds)
+        assertTrue(tracker.active)
+        tracker.position(ReadingPosition("spoken", 0.5, 40))
+        clock.advance(300)
+        assertTrue(tracker.listening(false).isEmpty())
+        clock.advance(299)
+        assertTrue(tracker.tick().none { it.finalized })
+        clock.advance(1)
+        val ended = tracker.tick().single()
+        assertTrue(ended.finalized)
+        assertEquals(1260L, ended.activeSeconds)
+        assertEquals(1, ended.pagesTurned)
+        assertEquals(0, ended.manualPositionDelta)
+        assertEquals("spoken", ended.endLocator)
+        assertFalse(tracker.active)
+    }
+
+    @Test fun listeningAfterTheTimeoutStartsAnotherSessionWithoutCountingTheIdleGap() {
+        show()
+        clock.advance(400)
+        val idle = tracker.listening(true).single()
+        assertEquals(0L, idle.activeSeconds)
+        assertTrue(tracker.active)
+        clock.advance(600)
+        tracker.listening(false)
+        val heard = tracker.hide().single()
+        assertEquals(600L, heard.activeSeconds)
+        assertEquals(0, heard.pagesTurned)
+    }
+
+    @Test fun listeningHoldsTheScreenAwakeWhenIdleDetectionIsOff() {
+        show(idle = null)
+        tracker.listening(true)
+        clock.advance(1_000)
+        assertTrue(tracker.keepAwake)
+        tracker.listening(false)
+        clock.advance(900)
+        assertFalse(tracker.keepAwake)
+        assertEquals(1_900L, tracker.hide().single().activeSeconds)
+    }
+
     private fun show(idle: Long? = 300_000) = tracker.show(1, null, false, start, idle)
 
     private class FakeClock : TrackingClock {

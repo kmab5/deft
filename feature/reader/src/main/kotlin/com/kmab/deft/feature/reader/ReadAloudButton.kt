@@ -34,11 +34,14 @@ internal fun rememberReadAloud(
     activity: ReaderActivity,
     session: ReaderSession?,
     notice: (String) -> Unit,
+    listening: (Long, Boolean) -> Unit,
 ): ReadAloud? {
     val scope = rememberCoroutineScope()
     val speech =
         remember(session) {
-            session?.takeIf { it.reflowable }?.let { ReadAloud(activity, scope, it.opened.publication, notice) }
+            session?.takeIf { it.reflowable }?.let { book ->
+                ReadAloud(activity, scope, book.opened.publication, notice) { listening(book.bookId, it) }
+            }
         }
     DisposableEffect(activity, speech) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) speech?.pause() }

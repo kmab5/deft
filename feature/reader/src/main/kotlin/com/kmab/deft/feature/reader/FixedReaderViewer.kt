@@ -60,6 +60,7 @@ internal fun FixedReaderViewer(
     onAddNote: (Int, String, Float?, Float?, HighlightColor) -> Unit,
     onUpdatePin: (Long, HighlightColor, String?) -> Unit,
     initialPin: FixedReaderEntry? = null,
+    returnTo: FixedPosition? = null,
     onChromeChanged: (Boolean) -> Unit = {},
     turns: Flow<Int>? = null,
     edgeTaps: Boolean = true,
@@ -68,7 +69,7 @@ internal fun FixedReaderViewer(
 ) {
     val ui =
         rememberSaveable(source, saver = FixedReaderUi.saver(initialPosition, initialPreferences)) {
-            FixedReaderUi(initialPosition, initialPreferences, initialPin)
+            FixedReaderUi(initialPosition, initialPreferences, initialPin).apply { returnTo?.let { history.add(it) } }
         }
     val interact = {
         ui.activityTick++

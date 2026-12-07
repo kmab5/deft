@@ -135,6 +135,7 @@ internal class ReaderTracking(
 
     suspend fun prepare(id: Long): BookTrackingSnapshot =
         request {
+            save(tracker.listening(false))
             save(tracker.hide())
             val snapshot = readThroughs.get(id)
             preferences = settings.preferences.first()
@@ -198,6 +199,24 @@ internal class ReaderTracking(
             save(writes)
             maybePrompt()
         }
+
+    /**
+     * Read-aloud that is audibly speaking is reading: the session stays alive and its time counts until
+     * speech pauses, stops or loses audio focus. It is kept apart from manual reading so it never trains pace.
+     */
+    fun listening(
+        book: Long,
+        speaking: Boolean,
+    ) = enqueue {
+        if (book != bookId) return@enqueue
+        val place = position?.takeIf { speaking && readerVisible }
+        if (place != null && tracker.active) {
+            save(tracker.hide())
+            save(show(book, place))
+        }
+        if (speaking) unmeasuredInterval = readerVisible
+        save(tracker.listening(speaking))
+    }
 
     private suspend fun beginJump(event: ReaderEvent.Jump): List<ReadingSession> {
         unmeasuredInterval = true

@@ -2,6 +2,7 @@ package com.kmab.deft.feature.reader
 
 import android.os.SystemClock
 import com.kmab.deft.core.model.ReaderPreferences
+import com.kmab.deft.core.model.ReadingPosition
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -20,6 +21,11 @@ internal class ReaderInteraction(
 ) {
     private val navigation = ReadingNavigation<Locator>()
     private var generation = 0L
+
+    /** A Notes launch shows its target without moving the saved reading position until the reader reads on. */
+    var peeking = false
+        private set
+
     private val visibility =
         ReaderVisibility { visible ->
             val current = state.value
@@ -28,7 +34,7 @@ internal class ReaderInteraction(
                 navigation.cancelInput()
                 val position = current.locator?.toPosition()
                 val session = current.session
-                if (position != null && session != null) writer.save(session.bookId, position)
+                if (position != null && session != null && !peeking) writer.save(session.bookId, position)
             }
         }
     private val visible get() = visibility.visible
@@ -53,7 +59,10 @@ internal class ReaderInteraction(
     ) {
         if (token != generation) return
         if (!state.value.rendered) {
-            state.value.session?.let { writer.save(it.bookId, locator.forVersion(it.converterVersion).toPosition()) }
+            val opened = state.value.session
+            if (opened != null && !peeking) {
+                writer.save(opened.bookId, locator.forVersion(opened.converterVersion).toPosition())
+            }
             state.update { it.copy(rendered = true, locator = locator.forVersion(it.session?.converterVersion)) }
             visibility.rendered(true)
         }
@@ -74,18 +83,25 @@ internal class ReaderInteraction(
         val motion = navigation.arrived(locator, SystemClock.elapsedRealtime())
         if (!current.rendered) return
         val position = tagged.toPosition()
-        if (current.locator != tagged) writer.save(session.bookId, position)
-        if (visible) {
-            val event =
-                when {
-                    automatic -> ReaderEvent.AutoLocation(session.bookId, position)
-                    motion == ReadingMotion.PAGE -> ReaderEvent.PageTurn(session.bookId, position)
-                    motion == ReadingMotion.SCROLL -> ReaderEvent.ScrollStep(session.bookId, position)
-                    else -> ReaderEvent.Location(session.bookId, position)
-                }
-            events.emit(event)
-        }
+        val moved = current.locator != tagged
+        // A manual turn or scroll, or playback the reader started, reads on from a peeked note.
+        if (moved && (automatic || motion != null)) peeking = false
+        if (moved && !peeking) writer.save(session.bookId, position)
+        if (visible) events.emit(locationEvent(session.bookId, position, automatic, motion))
     }
+
+    private fun locationEvent(
+        bookId: Long,
+        position: ReadingPosition,
+        automatic: Boolean,
+        motion: ReadingMotion?,
+    ): ReaderEvent =
+        when {
+            automatic -> ReaderEvent.AutoLocation(bookId, position)
+            motion == ReadingMotion.PAGE -> ReaderEvent.PageTurn(bookId, position)
+            motion == ReadingMotion.SCROLL -> ReaderEvent.ScrollStep(bookId, position)
+            else -> ReaderEvent.Location(bookId, position)
+        }
 
     fun userInput() = navigation.userInput(preferences.value.scroll, SystemClock.elapsedRealtime())
 
@@ -100,8 +116,26 @@ internal class ReaderInteraction(
     fun returnPoint(): Locator? =
         navigation.takeReturnPoint().also {
             if (it != null) announceJump()
+            // The last way back from a peek is the saved place itself, so saving resumes there.
+            if (navigation.returnPoint == null) peeking = false
             state.update { it.copy(canReturn = navigation.returnPoint != null) }
         }
+
+    /** Offers the saved place as the way back from a Notes launch and suspends saving until reading resumes. */
+    fun peek(returnTo: Locator) {
+        navigation.jumpFrom(returnTo)
+        peeking = true
+        state.update { it.copy(canReturn = navigation.returnPoint != null) }
+    }
+
+    /** Read-aloud started from a peeked note reads on from it, however the renderer reports its motion. */
+    fun readOn() {
+        if (!peeking) return
+        peeking = false
+        val current = state.value
+        val position = current.locator?.toPosition()
+        if (current.rendered && position != null) current.session?.let { writer.save(it.bookId, position) }
+    }
 
     private fun announceJump() {
         val current = state.value
