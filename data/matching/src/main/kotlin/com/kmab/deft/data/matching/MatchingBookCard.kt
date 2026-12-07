@@ -185,7 +185,10 @@ private fun ReviewChoices(
     act: MatchAction,
 ) {
     val choices = remember(row.entry.candidates) { decodeCandidates(row.entry.candidates) }
-    var selectedId by rememberSaveable(row.entry.candidates) { mutableStateOf(choices.singleOrNull()?.id) }
+    val suggestedId = remember(choices, row.local) { choices.suggested(row.local)?.id }
+    var selectedId by rememberSaveable(row.entry.candidates) {
+        mutableStateOf(suggestedId ?: choices.singleOrNull()?.id)
+    }
     val colors = LocalDeftColors.current
     MatchHeading("choose an edition")
     choices.forEach { candidate ->
@@ -200,6 +203,13 @@ private fun ReviewChoices(
         ) {
             RadioButton(selected, null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (candidate.id == suggestedId) {
+                    Text(
+                        "suggested · same ISBN, title and author",
+                        style = DeftTypography.label,
+                        color = colors.accentText,
+                    )
+                }
                 Text(candidate.title, style = DeftTypography.title)
                 Text(candidate.authors.joinToString().ifBlank { "<no-author>" }, style = DeftTypography.body)
                 if (selected) {

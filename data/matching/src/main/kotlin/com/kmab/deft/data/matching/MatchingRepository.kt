@@ -111,9 +111,8 @@ internal class MatchingRepository(
 
     suspend fun prepare(ids: List<Long>) =
         db.withTransaction {
-            val singleId = ids.singleOrNull()
-            ids.distinct().chunked(QUEUE_INSERT_SIZE).forEach { chunk -> dao.enqueue(chunk, ids.size > 1) }
-            if (singleId != null) dao.requireReview(singleId)
+            // Every lookup ends in review, so new rows never carry the retired automatic flag.
+            ids.distinct().chunked(QUEUE_INSERT_SIZE).forEach { chunk -> dao.enqueue(chunk, false) }
         }
 
     suspend fun prepareCatalog(unmatchedOnly: Boolean): List<Long> =
@@ -151,7 +150,6 @@ internal class MatchingRepository(
         progress: (Int, Int) -> Unit,
     ): String? {
         check(consented)
-        ids.singleOrNull()?.let { dao.requireReview(it) }
         val selection = ids.toSet()
         val remaining = unmatchedOnly
         val pending =
@@ -232,13 +230,14 @@ internal class MatchingRepository(
         book: MatchingBook,
         result: SearchResult,
     ) {
-        val accepted = if (book.entry.automatic && book.match == null) result.automatic(book.local) else null
-        val status = if (result.editions.isEmpty()) NONE else REVIEW
-        val candidates = JSONArray(result.editions.map { it.json() }).toString()
+        // Only the reader's confirmation saves an edition match. A unique exact hit is offered first.
+        val suggested = result.editions.suggested(book.local)
+        val editions = listOfNotNull(suggested) + result.editions.filter { it.id != suggested?.id }
+        val status = if (editions.isEmpty()) NONE else REVIEW
+        val candidates = JSONArray(editions.map { it.json() }).toString()
         db.withTransaction {
             if (dao.entry(book.entry.bookId) != null) {
-                dao.queue(book.entry.copy(status = status, candidates = candidates))
-                accepted?.let { confirm(book.entry.bookId, it.id) }
+                dao.queue(book.entry.copy(status = status, candidates = candidates, automatic = false))
             }
         }
     }

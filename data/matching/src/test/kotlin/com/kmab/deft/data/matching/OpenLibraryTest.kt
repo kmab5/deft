@@ -5,11 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -19,7 +20,12 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class OpenLibraryTest {
-    @Test fun incompleteAlgorithmEditionsDoNotDiscardUsableResultsOrQualifyForAutomaticMatching() {
+    @Test fun userAgentNamesTheInstalledVersionAndTheProjectUrl() {
+        assertEquals("Deft/1.0.1 (https://github.com/kmab5/deft)", deftUserAgent("1.0.1"))
+        assertEquals("Deft/unknown (https://github.com/kmab5/deft)", deftUserAgent(null))
+    }
+
+    @Test fun incompleteAlgorithmEditionsDoNotDiscardUsableResultsOrCountAsComplete() {
         val result =
             parseSearch(
                 """{"numFound":2,"docs":[
@@ -27,12 +33,13 @@ class OpenLibraryTest {
                 {"key":"/books/OL10087127M","title":"Algorithmics"}]}""",
             )
         assertEquals(listOf("OL22235116M"), result.editions.map { it.id })
-        assertNull(result.automatic(Lookup("Algorithms", null, "9780618640157")))
+        assertFalse(result.complete)
     }
 
     @Test fun identicalSearchUsesDiskCacheAfterServerCloses() =
         runBlocking {
             val context: Context = ApplicationProvider.getApplicationContext()
+            shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).versionName = "1.2.3"
             val executor = Executors.newSingleThreadExecutor()
             val listener = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
             val endpoint = "http://127.0.0.1:${listener.localPort}/search/editions.json".toHttpUrl()
@@ -58,7 +65,7 @@ class OpenLibraryTest {
                 val headers = request.get(5, TimeUnit.SECONDS)
                 assertTrue(headers.first().contains("9780441172719"))
                 assertTrue(headers.none { it.contains("Private") || it.contains("writer") })
-                assertTrue(headers.any { it.startsWith("User-Agent: Deft/") })
+                assertTrue(headers.contains("User-Agent: Deft/1.2.3 (https://github.com/kmab5/deft)"))
             } finally {
                 listener.close()
                 executor.shutdownNow()
