@@ -15,13 +15,14 @@ Deft is an offline Android ebook reader with a reading tracker. Open your own bo
 ## Reading and tracking
 
 - Read EPUB, PDF, DjVu and CBZ. Open supported DRM-free MOBI, AZW, AZW3, FB2 and plain text through local conversion. Protected books remain labeled in the library.
+- Open a book file from another app with Deft, or make Deft the default for a book format. Deft adds it to your library by its contents, so a book you already have keeps its history.
 - Organize books into categories, save notes and highlights, and track repeat reads. A read-through can have its own rating. The book uses the latest rated read-through unless you choose a custom rating.
 - See your reading calendar, goals and year in review. Read aloud in reflowable books using an installed offline Android voice.
 - Back up your library database, or exchange reading data through a Reading Profile or CSV. Preview matches before importing and choose which editions to group for an export.
 
 ## Privacy
 
-Deft has no account or analytics. Android’s folder picker grants read access to folders you choose. Deft never modifies your book files. Edition matching contacts Open Library when you request it. You control which reading data leaves your device through export or sharing.
+Deft has no account or analytics. Android’s folder picker grants read access to folders you choose, and opening a file with Deft grants access to that file only. Deft never modifies your book files. Edition matching contacts Open Library when you request it. You control which reading data leaves your device through export or sharing.
 
 ## Building
 
