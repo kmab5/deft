@@ -3,6 +3,7 @@ package com.kmab.deft.library.scanner
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
@@ -14,6 +15,9 @@ interface FolderAccess {
     fun takeRead(uri: Uri)
 
     fun releaseRead(uri: Uri)
+
+    /** Read-only grants Deft keeps on single documents, such as books opened from other apps. */
+    fun documentReads(): List<Uri> = emptyList()
 }
 
 class SafFolderAccess
@@ -38,4 +42,9 @@ class SafFolderAccess
         override fun releaseRead(uri: Uri) {
             if (hasRead(uri)) resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+
+        override fun documentReads(): List<Uri> =
+            resolver.persistedUriPermissions
+                .filter { it.isReadPermission && !it.isWritePermission && !DocumentsContract.isTreeUri(it.uri) }
+                .map { it.uri }
     }

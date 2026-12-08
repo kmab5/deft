@@ -1,6 +1,7 @@
 package com.kmab.deft.library.scanner
 
 import kotlinx.coroutines.flow.Flow
+import java.io.IOException
 import java.io.InputStream
 
 data class DocumentEntry(
@@ -43,4 +44,18 @@ interface DocumentTree {
     fun stamp(uri: String): DocumentStamp? = null
 
     fun open(uri: String): InputStream
+
+    /** False when the document is gone or Deft no longer holds read access to it. Nothing is read. */
+    fun isReadable(uri: String): Boolean =
+        try {
+            open(uri).close()
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            // Some providers reject a document ID they no longer know.
+            false
+        }
 }

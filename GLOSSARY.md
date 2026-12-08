@@ -12,6 +12,10 @@ _Avoid_: Title, item, edition
 A place on the device where a book's content was found. One book can have several.
 _Avoid_: Copy, path
 
+**Opened file**:
+A book file another app handed to Deft ("Open with"), outside every library folder. Deft reads it in place and it can go missing like any book file.
+_Avoid_: Imported file, copy
+
 **Missing**:
 A book none of whose book files can currently be found. It keeps all its history.
 _Avoid_: Deleted, removed

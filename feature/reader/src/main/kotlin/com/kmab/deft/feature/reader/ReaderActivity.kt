@@ -76,6 +76,7 @@ class ReaderActivity : FragmentActivity() {
             restored ?: launched,
             // A Notes launch peeks at its target. Restoration keeps a peek the reader has not read on from.
             peek = if (restored != null) savedInstanceState?.getBoolean(PEEK) == true else launched != null,
+            allowIgnored = intent.getBooleanExtra(ReaderLauncher.ALLOW_IGNORED, false),
         )
         setContent { ReaderScreen(model, this) }
     }

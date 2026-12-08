@@ -66,6 +66,78 @@ class LibraryScanner(
             }
         }
 
+    /**
+     * Adds a file another app handed to Deft, matched by content exactly like a scanned file. It may run beside a
+     * scan: both look the content hash up again inside their write transactions, so neither creates a second book.
+     * A known book gains this location only when none of its present locations can be read.
+     */
+    suspend fun addOpened(
+        entry: DocumentEntry,
+        format: BookFormat,
+    ): OpenedBookFile =
+        withContext(Dispatchers.IO) {
+            val hash = tree.open(entry.uri).use(hasher::hash)
+            currentCoroutineContext().ensureActive()
+            val existing = files.findByUri(entry.uri)
+            // The same document may already be listed under a library folder; keep it there.
+            val located =
+                existing
+                    ?.takeIf { it.rootUri != OPENED_FILES_ROOT }
+                    ?.let { entry.copy(rootUri = it.rootUri, displayPath = it.displayPath) }
+                    ?: entry
+            val known = books.findByHash(hash.hex)
+            if (known != null && attachOpened(known, located)) {
+                OpenedBookFile(known.id, added = false)
+            } else {
+                val session =
+                    ScanSession(emptyList(), setOf(format), emptyList(), {}, { false }, mutableSetOf(), txtDefaults())
+                val id = session.extractBook(located, format, hash, files.findByUri(entry.uri))
+                OpenedBookFile(id, added = id != known?.id)
+            }
+        }
+
+    /** False when [known] was forgotten meanwhile, so the caller adds the file as a new book. */
+    private suspend fun attachOpened(
+        known: BookEntity,
+        entry: DocumentEntry,
+    ): Boolean {
+        val available =
+            files
+                .getForBook(known.id)
+                .filter { !it.missing && it.uri != entry.uri }
+                .any { tree.isReadable(it.uri) }
+        val attached =
+            db.withTransaction {
+                val present = books.getById(known.id) != null
+                val same = files.findByUri(entry.uri)
+                if (present && (!available || same?.bookId == known.id)) saveFile(same, entry, known.id)
+                present
+            }
+        if (attached && !available) queueIfConvertible(known)
+        return attached
+    }
+
+    /**
+     * Re-checks files opened from other apps where a scan re-checks its folders: an unreadable one becomes missing.
+     * Once its book can be read from a library folder, the opened location is redundant and is dropped.
+     */
+    private suspend fun refreshOpenedFiles() {
+        for (file in files.getForRoot(OPENED_FILES_ROOT)) {
+            currentCoroutineContext().ensureActive()
+            val inLibrary =
+                files
+                    .getForBook(file.bookId)
+                    .filter { it.rootUri != OPENED_FILES_ROOT && !it.missing }
+                    .any { tree.isReadable(it.uri) }
+            if (inLibrary) {
+                files.deleteById(file.id)
+            } else {
+                val readable = tree.isReadable(file.uri)
+                if (readable == file.missing) files.setMissing(file.id, missing = !readable)
+            }
+        }
+    }
+
     private suspend fun missingMetadata(): MutableSet<Long> =
         books.fixedBooksWithoutMetadata().toMutableSet().apply {
             for (converter in registry.converters) {
@@ -287,7 +359,7 @@ class LibraryScanner(
             if (known != null && existing == null) candidateEntries.getOrPut(bookId) { mutableListOf() }.add(entry)
         }
 
-        private suspend fun extractBook(
+        suspend fun extractBook(
             entry: DocumentEntry,
             format: BookFormat,
             hash: ContentHash,
@@ -382,6 +454,7 @@ class LibraryScanner(
         suspend fun finish(removedRoots: List<String>): ScanReport {
             currentCoroutineContext().ensureActive()
             if (!needsContinuation) {
+                refreshOpenedFiles()
                 db.withTransaction {
                     removedRoots.forEach { files.markMissingForRoot(it) }
                     files.pruneMissingWherePresentCopyExists()

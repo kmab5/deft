@@ -58,9 +58,31 @@ class ScanRunner
                 if (!report.needsContinuation) {
                     settings.setLastScanAt(time.now())
                     dao.acknowledgeRemovals(removed)
+                    releaseUnusedGrants()
                 }
                 report
             }
+
+        /**
+         * Releases grants on opened files whose location the scan dropped or the reader forgot. Grants are listed
+         * before locations are read: an import takes its grant only after its location exists, so a grant taken
+         * meanwhile is never in the list and is never released by mistake.
+         */
+        private suspend fun releaseUnusedGrants() {
+            val grants = access.documentReads()
+            val used =
+                db
+                    .bookFileDao()
+                    .getForRoot(OPENED_FILES_ROOT)
+                    .mapTo(mutableSetOf()) { it.uri }
+            for (grant in grants.filterNot { it.toString() in used }) {
+                try {
+                    access.releaseRead(grant)
+                } catch (_: SecurityException) {
+                    // Already revoked by the provider.
+                }
+            }
+        }
     }
 
 internal class SeriesOrganizationException(
