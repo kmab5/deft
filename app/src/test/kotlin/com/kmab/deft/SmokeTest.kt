@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -62,7 +63,9 @@ class SmokeTest {
     }
 
     @Test fun launchesFiveWorkingDestinations() {
-        compose.onNodeWithTag("books_screen").assertIsDisplayed()
+        // The first frame waits for the saved theme, which is read off the main thread.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("books_screen").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("books_screen").assertIsDisplayed() }.isSuccess }
         compose.onNodeWithText("categories").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("new category").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("new category").assertIsDisplayed()

@@ -958,6 +958,24 @@ $("apk-choices").addEventListener("click", event => {
   $("apk-advice").replaceChildren(name, " " + advice);
 });
 
+/* ---------- Download: open Deft when it is already installed ---------- */
+
+/* On Android, a download button does two things: it asks for deft://open, which brings Deft forward when it is
+   installed, and it opens GitHub Releases in a new tab, so the download is there either way. The deft:// request
+   has to happen in the click itself, before the new tab takes the foreground. Desktop links download as before.
+   Without this script the links download as before too. */
+const RELEASES = "https://github.com/kmab5/deft/releases/latest";
+if (/Android/i.test(navigator.userAgent)) {
+  for (const link of document.querySelectorAll('a[href="' + RELEASES + '"]')) {
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.addEventListener("click", event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      location.href = "deft://open";
+    });
+  }
+}
+
 /* ---------- The rail: the reader's progress bar, for the page ---------- */
 
 const chapters = Array.from(document.querySelectorAll("[data-chapter]"));
