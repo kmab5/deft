@@ -43,16 +43,6 @@
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
             </intent-filter>
-            <!-- Links to Deft's site open the app. kmab5.github.io/.well-known/assetlinks.json verifies them. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="kmab5.github.io" />
-                <data android:path="/deft" />
-                <data android:pathPrefix="/deft/" />
-            </intent-filter>
         </activity>
         <activity android:name=".MainActivity" android:label="@string/app_name" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>

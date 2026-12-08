@@ -71,23 +71,8 @@ class OpenedFileIntentTest {
         assertEquals(0, forwarded.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     }
 
-    @Test fun siteLinksResolveToDeftAndResumeItWithoutClearingAnOpenBook() {
-        val packages = context.packageManager
-        val site = "https://kmab5.github.io"
-        val links = listOf("$site/deft", "$site/deft/", "$site/deft/#reader")
-        for (link in links) {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
-            val handlers = packages.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            assertTrue(link, handlers.any { it.activityInfo.name == OpenWithActivity::class.java.name })
-        }
-        val others = listOf("$site/deft-social/", "$site/", "http://kmab5.github.io/deft/")
-        for (other in others) {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(other)).addCategory(Intent.CATEGORY_BROWSABLE)
-            val handlers = packages.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            assertTrue(other, handlers.none { it.activityInfo.packageName == context.packageName })
-        }
-        val link = Intent(Intent.ACTION_VIEW, Uri.parse("$site/deft/"))
-        val forwarded = OpenedFileIntent.forward(context, link)
+    @Test fun anythingButAFileResumesDeftWithoutClearingAnOpenBook() {
+        val forwarded = OpenedFileIntent.forward(context, view(Uri.parse("https://kmab5.github.io/deft/")))
         assertEquals(MainActivity::class.java.name, forwarded.component?.className)
         assertEquals(Intent.ACTION_MAIN, forwarded.action)
         assertNull(forwarded.data)
