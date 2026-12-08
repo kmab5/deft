@@ -24,14 +24,14 @@ abstract class NetworkIsolationCheck : DefaultTask() {
     @TaskAction
     fun verify() {
         val violations = linkedSetOf<String>()
-        project.subprojects.filter { it.path != ":data:matching" }.forEach { module ->
+        project.subprojects.filter { it.path !in networkModules }.forEach { module ->
             module.fileTree("src/main") { it.include("**/*.kt", "**/*.java") }.forEach { file ->
                 if (platformNetworkAccess.containsMatchIn(file.readText())) {
                     violations += "${module.path} opens a network connection in ${file.name}"
                 }
             }
             module.configurations.filter { it.isCanBeResolved && it.name.endsWith("RuntimeClasspath") }.forEach { config ->
-                outsideMatching(config.incoming.resolutionResult.rootComponent.get()).forEach { component ->
+                outsideNetworkModules(config.incoming.resolutionResult.rootComponent.get()).forEach { component ->
                     component.moduleVersion?.let { id ->
                         if (forbiddenNetworkDependency(id.group, id.name)) {
                             violations += "${module.path} contains prohibited network dependency $id"
@@ -42,22 +42,25 @@ abstract class NetworkIsolationCheck : DefaultTask() {
         }
         check(violations.isEmpty()) { violations.joinToString("\n") }
         val appRuntime = project.project(":app").configurations.getByName("releaseRuntimeClasspath")
-        val matchingIncluded = appRuntime.incoming.resolutionResult.allComponents.any {
-            (it.id as? ProjectComponentIdentifier)?.projectPath == ":data:matching"
+        val networkModuleIncluded = appRuntime.incoming.resolutionResult.allComponents.any {
+            (it.id as? ProjectComponentIdentifier)?.projectPath in networkModules
         }
-        validateReleaseNetworkManifest(mergedReleaseManifest.get().asFile, matchingIncluded)
+        validateReleaseNetworkManifest(mergedReleaseManifest.get().asFile, networkModuleIncluded)
     }
 }
 
-// Traverse each path independently of matching. A client also reachable through another
+/** The only modules that may open a network connection: edition matching and the update check. */
+internal val networkModules = setOf(":data:matching", ":data:updates")
+
+// Traverse each path independently of the network modules. A client also reachable through another
 // library still fails even if Gradle resolves both edges to the same component.
-private fun outsideMatching(root: ResolvedComponentResult): Set<ResolvedComponentResult> {
+private fun outsideNetworkModules(root: ResolvedComponentResult): Set<ResolvedComponentResult> {
     val checked = mutableSetOf<ResolvedComponentResult>()
     val remaining = ArrayDeque<ResolvedComponentResult>()
     remaining.add(root)
     while (remaining.isNotEmpty()) {
         val item = remaining.removeFirst()
-        if ((item.id as? ProjectComponentIdentifier)?.projectPath == ":data:matching" || !checked.add(item)) continue
+        if ((item.id as? ProjectComponentIdentifier)?.projectPath in networkModules || !checked.add(item)) continue
         item.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { remaining.add(it.selected) }
     }
     return checked
@@ -72,7 +75,7 @@ internal fun forbiddenNetworkDependency(group: String, name: String): Boolean =
         (group == "io.ktor" && name.startsWith("ktor-client")) ||
         (group == "io.coil-kt.coil3" && name.startsWith("coil-network-"))
 
-internal fun validateReleaseNetworkManifest(file: File, matchingIncluded: Boolean) {
+internal fun validateReleaseNetworkManifest(file: File, networkModuleIncluded: Boolean) {
     val factory = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
         setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -82,7 +85,9 @@ internal fun validateReleaseNetworkManifest(file: File, matchingIncluded: Boolea
         permissions.item(it).attributes.getNamedItemNS("http://schemas.android.com/apk/res/android", "name")?.nodeValue ==
             "android.permission.INTERNET"
     }
-    check(matchingIncluded == internet) { ":app INTERNET permission must correspond to :data:matching" }
+    check(networkModuleIncluded == internet) {
+        ":app INTERNET permission must correspond to ${networkModules.joinToString(" or ")}"
+    }
 }
 
 class NetworkIsolationPlugin : Plugin<Project> {

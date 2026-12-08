@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":data:matching"))
     implementation(project(":data:exchange"))
     implementation(project(":data:backup"))
+    implementation(project(":data:updates"))
     implementation(project(":feature:organization"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":feature:book"))

@@ -1,3 +1,4 @@
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -16,13 +17,17 @@ class NetworkIsolationCheckTest {
         assertFalse(forbiddenNetworkDependency("io.ktor", "ktor-io"))
     }
 
-    @Test fun catchesPlatformNetworkingOutsideMatching() {
+    @Test fun catchesPlatformNetworkingOutsideNetworkModules() {
         assertTrue(platformNetworkAccess.containsMatchIn("address.openConnection()"))
         assertTrue(platformNetworkAccess.containsMatchIn("import java.net.Socket"))
         assertFalse(platformNetworkAccess.containsMatchIn("resolver.openInputStream(uri)"))
     }
 
-    @Test fun mergedManifestCannotEnableInternetWithoutMatching() {
+    @Test fun onlyMatchingAndUpdatesMayUseTheNetwork() {
+        assertEquals(setOf(":data:matching", ":data:updates"), networkModules)
+    }
+
+    @Test fun mergedManifestCannotEnableInternetWithoutANetworkModule() {
         val manifest = temporary.newFile("AndroidManifest.xml")
         manifest.writeText("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/></manifest>""")
         assertThrows(IllegalStateException::class.java) { validateReleaseNetworkManifest(manifest, false) }

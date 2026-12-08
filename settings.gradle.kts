@@ -30,6 +30,6 @@ include(":library:organization")
 include(":feature:organization")
 include(":library:notes")
 include(":feature:notes", ":feature:stats")
-include(":data:matching", ":data:exchange", ":data:backup")
+include(":data:matching", ":data:exchange", ":data:backup", ":data:updates")
 
 include(":format:convert", ":format:mobi")
