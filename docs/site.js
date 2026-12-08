@@ -960,18 +960,18 @@ $("apk-choices").addEventListener("click", event => {
 
 /* ---------- Download: open Deft when it is already installed ---------- */
 
-/* On Android, a download button first asks for deft://open. Chrome and the browsers built on it open Deft when
-   it is installed and otherwise follow the fallback to GitHub Releases. Other browsers go straight to the releases
-   page, since an unknown scheme can leave them on an error page. Without this script the links download as before. */
+/* On Android, a download button does two things: it asks for deft://open, which brings Deft forward when it is
+   installed, and it opens GitHub Releases in a new tab, so the download is there either way. The deft:// request
+   has to happen in the click itself, before the new tab takes the foreground. Desktop links download as before.
+   Without this script the links download as before too. */
 const RELEASES = "https://github.com/kmab5/deft/releases/latest";
-const openDeft = "intent://open#Intent;scheme=deft;package=com.kmab.deft;S.browser_fallback_url=" +
-  encodeURIComponent(RELEASES) + ";end";
-if (/Android/i.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent)) {
+if (/Android/i.test(navigator.userAgent)) {
   for (const link of document.querySelectorAll('a[href="' + RELEASES + '"]')) {
+    link.target = "_blank";
+    link.rel = "noopener";
     link.addEventListener("click", event => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      location.href = openDeft;
+      location.href = "deft://open";
     });
   }
 }
