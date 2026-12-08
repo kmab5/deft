@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -134,7 +135,8 @@ internal fun ReaderScreen(
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
-    val speech = rememberReadAloud(activity, session, model::notice, model::listening)
+    val speech = rememberReadAloud(activity, session, preferences.readAloud, model::notice, model::listening)
+    val currentSpeech by rememberUpdatedState(speech)
     val navigator =
         remember(session) {
             session?.let {
@@ -144,7 +146,7 @@ internal fun ReaderScreen(
                     it,
                     mediaActions =
                         ReaderMediaActions(
-                            stopSpeech = speech.onNavigate(),
+                            stopSpeech = { currentSpeech?.reset() },
                             image = { url -> imageHref = url.toString() },
                             external = { url -> externalHref = url },
                         ),
@@ -246,7 +248,10 @@ internal fun ReaderScreen(
                         },
                         onReturn = { model.interaction.returnPoint()?.let { navigator.go(it, remember = false) } },
                     ) {
-                        SpeechControls(speech, chrome, state, navigator)
+                        SpeechControls(speech, chrome, state.rendered) {
+                            navigator.playback.stop()
+                            it.play(state.locator, navigator::followSpeech)
+                        }
                         ReaderPlaybackControl(preferences, state, tracking, chrome, overlays, navigator.playback) {
                             sheet = ReaderSheet.AUTO_SCROLL
                         }

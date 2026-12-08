@@ -220,6 +220,12 @@ private fun PagePreferences(
         PreferenceToggle("volume keys turn pages", p.volumeKeys) { value -> update { it.copy(volumeKeys = value) } }
         SettingDivider()
         PreferenceToggle("keep screen on", p.keepScreenOn) { value -> update { it.copy(keepScreenOn = value) } }
+        SettingDivider()
+        PreferenceToggle(
+            "read aloud",
+            p.readAloud,
+            "Show the read aloud button in books that have text.",
+        ) { value -> update { it.copy(readAloud = value) } }
     }
 }
 

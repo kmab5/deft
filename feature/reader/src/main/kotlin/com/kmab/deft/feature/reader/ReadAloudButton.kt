@@ -33,21 +33,33 @@ internal fun ReadAloudButton(
 internal fun rememberReadAloud(
     activity: ReaderActivity,
     session: ReaderSession?,
+    enabled: Boolean,
     notice: (String) -> Unit,
     listening: (Long, Boolean) -> Unit,
 ): ReadAloud? {
     val scope = rememberCoroutineScope()
-    val speech =
-        remember(session) {
-            session?.takeIf { it.reflowable }?.let { book ->
-                ReadAloud(activity, scope, book.opened.publication, notice) { listening(book.bookId, it) }
-            }
-        }
-    DisposableEffect(activity, speech) {
+    return rememberSpeech(activity.lifecycle, session?.takeIf { it.reflowable }, enabled) { book ->
+        ReadAloud(activity, scope, book.opened.publication, notice, listening = { listening(book.bookId, it) })
+    }
+}
+
+/**
+ * Read-aloud exists only for a book with text while the reader keeps it switched on. Switching it off, like
+ * leaving the book, stops the voice and tells tracking that listening has ended.
+ */
+@Composable
+internal fun <T : Any> rememberSpeech(
+    lifecycle: Lifecycle,
+    book: T?,
+    enabled: Boolean,
+    create: (T) -> ReadAloud,
+): ReadAloud? {
+    val speech = remember(book, enabled) { book?.takeIf { enabled }?.let(create) }
+    DisposableEffect(lifecycle, speech) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) speech?.pause() }
-        activity.lifecycle.addObserver(observer)
+        lifecycle.addObserver(observer)
         onDispose {
-            activity.lifecycle.removeObserver(observer)
+            lifecycle.removeObserver(observer)
             speech?.reset()
         }
     }
@@ -58,19 +70,12 @@ internal fun rememberReadAloud(
 internal fun SpeechControls(
     speech: ReadAloud?,
     chrome: Boolean,
-    state: ReaderState,
-    navigator: ReaderNavigator,
+    rendered: Boolean,
+    play: (ReadAloud) -> Unit,
 ) {
-    if (speech == null || !state.rendered) return
+    if (speech == null || !rendered) return
     if (chrome || speech.playing) {
-        ReadAloudButton(speech.playing) {
-            if (speech.playing) {
-                speech.pause()
-            } else {
-                navigator.playback.stop()
-                speech.play(state.locator, navigator::followSpeech)
-            }
-        }
+        ReadAloudButton(speech.playing) { if (speech.playing) speech.pause() else play(speech) }
     }
 }
 

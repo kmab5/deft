@@ -37,6 +37,7 @@ data class ReaderPreferences(
     val fixedDefaults: Map<BookFormat, FixedStart> = emptyMap(),
     val reflowDefaults: Map<BookFormat, Boolean> = emptyMap(),
     val txtDefaults: TxtOptions = TxtOptions(),
+    val readAloud: Boolean = true,
 ) {
     fun normalized(): ReaderPreferences =
         copy(

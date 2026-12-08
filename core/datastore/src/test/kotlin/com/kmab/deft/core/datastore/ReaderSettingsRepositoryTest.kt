@@ -76,6 +76,7 @@ class ReaderSettingsRepositoryTest {
                             BookFormat.CBZ to
                                 FixedStart(true, FixedFit.PAGE, rtl = false, horizontal = true, lineSweep = true),
                         ),
+                    readAloud = false,
                 )
             try {
                 first.upsertTheme(custom)
@@ -115,6 +116,30 @@ class ReaderSettingsRepositoryTest {
                 assertEquals("Inter", reader.preferences.first().fontFamily)
                 assertTrue(reader.preferences.first().scroll)
                 assertEquals(false, library.settings.first().gridView)
+            } finally {
+                scope.coroutineContext.job.cancelAndJoin()
+            }
+        }
+
+    @Test fun readAloudStaysOnForSettingsStoredBeforeTheSwitchExisted() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val store = PreferenceDataStoreFactory.create(scope = scope) { temp.root.resolve("older.preferences_pb") }
+            try {
+                val reader = ReaderSettingsRepository(store)
+                assertTrue(reader.preferences.first().readAloud)
+                store.edit {
+                    it[stringPreferencesKey("reader_preferences")] = """{"tapToTurn":false,"volumeKeys":true}"""
+                }
+                val older = reader.preferences.first()
+                assertEquals(false, older.tapToTurn)
+                assertTrue(older.volumeKeys)
+                assertTrue(older.readAloud)
+                reader.update { it.copy(readAloud = false) }
+                assertEquals(false, reader.preferences.first().readAloud)
+                val off = ReaderSettingsCodec.encode(older.copy(readAloud = false))
+                assertEquals(false, ReaderSettingsCodec.decode(off).readAloud)
+                assertTrue(ReaderSettingsCodec.decode(ReaderSettingsCodec.encode(older)).readAloud)
             } finally {
                 scope.coroutineContext.job.cancelAndJoin()
             }

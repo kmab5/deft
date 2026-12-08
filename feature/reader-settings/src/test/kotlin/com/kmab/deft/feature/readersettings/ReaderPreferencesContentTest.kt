@@ -7,6 +7,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -171,6 +173,39 @@ class ReaderPreferencesContentTest {
             assertEquals(false, state.value.tapToTurn)
             assertEquals(ReaderOrientation.LANDSCAPE, state.value.orientation)
         }
+    }
+
+    @Test fun readAloudSwitchIsOfferedInTheReaderSheet() = assertReadAloudSwitch(manageAssets = false)
+
+    @Test fun readAloudSwitchIsOfferedInAppSettings() = assertReadAloudSwitch(manageAssets = true)
+
+    private fun assertReadAloudSwitch(manageAssets: Boolean) {
+        val state = mutableStateOf(ReaderPreferences())
+        compose.setContent {
+            DeftTheme {
+                ReaderPreferencesContent(
+                    state.value,
+                    emptyList(),
+                    ReaderFontCatalog.bundled,
+                    { state.value = it(state.value).normalized() },
+                    {},
+                    {},
+                    {},
+                    manageAssets = manageAssets,
+                )
+            }
+        }
+        compose.onNodeWithText("page", useUnmergedTree = true).performClick()
+        val switch = compose.onNodeWithText("read aloud")
+        switch.performScrollTo().assertIsDisplayed().assertIsOn()
+        compose
+            .onNodeWithText("Show the read aloud button in books that have text.", useUnmergedTree = true)
+            .assertIsDisplayed()
+        switch.performClick()
+        compose.runOnIdle { assertEquals(ReaderPreferences(readAloud = false), state.value) }
+        switch.assertIsOff()
+        switch.performClick()
+        compose.runOnIdle { assertEquals(ReaderPreferences(), state.value) }
     }
 
     @Test
