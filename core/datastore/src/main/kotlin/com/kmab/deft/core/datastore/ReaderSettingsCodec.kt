@@ -59,6 +59,7 @@ internal object ReaderSettingsCodec {
                 orientation =
                     ReaderOrientation.entries.find { it.name == json.optString("orientation") }
                         ?: defaults.orientation,
+                readAloud = json.optBoolean("readAloud", defaults.readAloud),
             ).normalized()
         } catch (_: JSONException) {
             ReaderPreferences()
@@ -92,6 +93,7 @@ internal object ReaderSettingsCodec {
                 put("autoScrollMeasured", value.autoScrollMeasured)
                 put("autoScrollSeconds", value.autoScrollSeconds)
                 put("orientation", value.orientation.name)
+                put("readAloud", value.readAloud)
                 put("txtEncoding", value.txtDefaults.encoding)
                 put("txtJoinWrappedLines", value.txtDefaults.joinWrappedLines)
                 put("reflowDefaults", JSONObject(value.reflowDefaults.mapKeys { it.key.name }))

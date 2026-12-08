@@ -44,7 +44,7 @@ node scripts/tests/test_continuous_reader.cjs
 
 The first consumes the real publication/font fixtures exported by the unit tests; the second verifies continuous chapter scrolling and resource isolation.
 
-Deft requests Android’s `INTERNET` permission for explicit Open Library edition searches and cover downloads. Reading, tracking, exports and backups run locally. The build checks network dependencies and platform network calls outside `:data:matching`.
+Deft requests Android’s `INTERNET` permission for explicit Open Library edition searches and cover downloads, and for the GitHub release check that can be turned off in About. An update downloads only when the reader asks, and installing it uses Android’s `REQUEST_INSTALL_PACKAGES` permission. Reading, tracking, exports and backups run locally. The build checks network dependencies and platform network calls outside `:data:matching` and `:data:updates`.
 
 Component screenshot tests compare ink/paper galleries, dialogs and sheets with committed PNGs. To intentionally update baselines, run `./gradlew :core:designsystem:testDebugUnitTest -Pdeft.recordScreenshots=true` (quote the dotted `-P` argument in PowerShell), then inspect every changed image. Normal `check` never updates baselines.
 

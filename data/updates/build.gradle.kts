@@ -1,0 +1,17 @@
+plugins {
+    id("deft.android.library")
+    id("deft.android.compose")
+    id("deft.android.hilt")
+}
+
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation(project(":core:datastore"))
+    implementation(project(":core:designsystem"))
+    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation("androidx.test:core:1.7.0")
+}

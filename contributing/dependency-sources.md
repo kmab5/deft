@@ -26,7 +26,7 @@ Pinned versions are defined in `gradle/libs.versions.toml`, the build convention
 - Android API 36: https://developer.android.com/about/versions/16/setup-sdk
 - AndroidX / Compose / Room / Navigation / Activity are Apache-2.0: https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt
 - Hilt / Dagger (Apache-2.0): https://github.com/google/dagger
-- OkHttp 4.12.0 (Apache-2.0) supplies cancellable HTTPS and disk caching in `:data:matching`. [Published dependency and license](https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.pom).
+- OkHttp 4.12.0 (Apache-2.0) supplies cancellable HTTPS and disk caching in `:data:matching`, and the release check and update download in `:data:updates`. [Published dependency and license](https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.pom).
 - Coil 3.3.0 core and Compose core (Apache-2.0), verified from its published POM: https://repo.maven.apache.org/maven2/io/coil-kt/coil3/coil-core/3.3.0/coil-core-3.3.0.pom . No Coil network module is included; image requests accept app-private files only.
 - Kotlin / KSP (Apache-2.0): https://github.com/JetBrains/kotlin and https://github.com/google/ksp
 - Robolectric (MIT), JUnit (EPL-1.0), ktlint (MIT), detekt (Apache-2.0): JVM-only build/test dependencies, never packaged into the app.
@@ -36,7 +36,7 @@ Pinned versions are defined in `gradle/libs.versions.toml`, the build convention
 - Original outline icon geometry follows Lucide (ISC): https://github.com/lucide-icons/lucide/blob/main/LICENSE . Only used icons are included, with square caps/joins.
 - Palette source: https://github.com/kmab5/kmab-brand/blob/main/design-tokens.css . Full purple/green/amber scales are preserved; semantic paper accessibility adjustments are logged in the spec.
 
-No app dependency adds Google Play Services, Firebase, analytics, or proprietary binaries. Readium's HTTP interface is supplied with a deny-all implementation; only the opt-in Open Library matching module supplies the app’s INTERNET permission.
+No app dependency adds Google Play Services, Firebase, analytics, or proprietary binaries. Readium's HTTP interface is supplied with a deny-all implementation; only the opt-in Open Library matching module and the GitHub update module supply the app’s INTERNET permission.
 - XMLPull API 1.1.3.1 (Public Domain): https://repo.maven.apache.org/maven2/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.pom and https://www.xmlpull.org/ . Compile-only in the pure-JVM EPUB module; Android supplies the public factory/API and tokenizer at runtime. Namespace-aware token parsing rejects DTD declarations and unresolved entities before metadata assembly; it never resolves external XML resources.
 - kXML2 2.3.0: BSD-style license for org.kxml2 and Public Domain XmlPull API, verified from the published upstream POM: https://repo.maven.apache.org/maven2/net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.pom . JVM test runtime only, supplying the XMLPull factory implementation outside Android. Neither the full jar nor kxml2-min is packaged into the app: both published artifacts contain copies of Android's XMLPull API classes, which break R8's library/program class relationship. The full jar also has XMLPull's legacy comma-separated factory metadata, interpreted as an invalid Java service entry by R8.
 

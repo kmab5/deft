@@ -8,7 +8,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.Closeable
 import java.io.IOException
 import java.util.Locale
 import java.util.UUID
@@ -17,7 +16,7 @@ import java.util.UUID
 internal class AndroidSpeech(
     context: Context,
     onFocusLost: () -> Unit,
-) : Closeable {
+) : SpeechEngine {
     private val ready = CompletableDeferred<Boolean>()
     private val engine = TextToSpeech(context.applicationContext) { ready.complete(it == TextToSpeech.SUCCESS) }
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -34,7 +33,7 @@ internal class AndroidSpeech(
             .setOnAudioFocusChangeListener { change -> if (change < 0) onFocusLost() }
             .build()
 
-    suspend fun start(language: String?) {
+    override suspend fun start(language: String?) {
         if (withTimeoutOrNull(ENGINE_START_TIMEOUT_MS) { ready.await() } != true) {
             throw IOException("Android speech could not start. Check your text-to-speech settings.")
         }
@@ -66,7 +65,7 @@ internal class AndroidSpeech(
         }
     }
 
-    suspend fun speak(text: String) {
+    override suspend fun speak(text: String) {
         val completed = CompletableDeferred<Boolean>()
         val id = UUID.randomUUID().toString()
         engine.setOnUtteranceProgressListener(

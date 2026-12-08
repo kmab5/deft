@@ -43,6 +43,8 @@ import com.kmab.deft.core.designsystem.LocalDeftNoticeState
 import com.kmab.deft.core.designsystem.rememberDeftNoticeState
 import com.kmab.deft.data.backup.RestoreFolderPrompt
 import com.kmab.deft.data.backup.RestoreFoldersEntry
+import com.kmab.deft.data.updates.UpdateLaunchPrompt
+import com.kmab.deft.data.updates.UpdatesPanel
 import com.kmab.deft.feature.book.ReadingReturn
 import com.kmab.deft.feature.book.bookGraph
 import com.kmab.deft.feature.library.ScanDetailsSheet
@@ -115,6 +117,7 @@ internal fun DeftApp(
                 RestoreFolderPrompt {
                     navController.navigate("settings/exchange") { launchSingleTop = true }
                 }
+                UpdateLaunchPrompt()
                 LaunchedEffect(completedBook) {
                     completedBook?.let {
                         navController.navigate("book/$it?celebrate=true&visitStart=${completedVisitStart ?: -1L}") {
@@ -207,7 +210,7 @@ private fun DeftNavigation(
                     openDetails,
                     hasScanDetails,
                 ) { navController.openExchange("export", it) }
-                settingsGraph(navController, onScanDetails = openDetails) {
+                settingsGraph(navController, onScanDetails = openDetails, updates = { UpdatesPanel() }) {
                     RestoreFoldersEntry { navController.navigate("settings/exchange") }
                 }
                 exchangeGraph(navController)

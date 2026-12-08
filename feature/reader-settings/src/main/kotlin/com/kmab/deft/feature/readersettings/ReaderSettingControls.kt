@@ -112,6 +112,7 @@ internal fun Stepper(
 internal fun PreferenceToggle(
     label: String,
     checked: Boolean,
+    supporting: String? = null,
     onChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -123,7 +124,12 @@ internal fun PreferenceToggle(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(label, Modifier.weight(1f), style = DeftTypography.body)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = DeftTypography.body)
+            if (supporting != null) {
+                Text(supporting, style = DeftTypography.label, color = LocalDeftColors.current.muted)
+            }
+        }
         DeftSwitch(
             checked = checked,
             onCheckedChange = null,

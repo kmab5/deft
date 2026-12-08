@@ -14,19 +14,28 @@ import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.content.Content
 import org.readium.r2.shared.publication.services.content.content
+import java.io.Closeable
 import java.io.IOException
 
+/** The voice that speaks a book. It exists only while read-aloud is playing. */
+internal interface SpeechEngine : Closeable {
+    suspend fun start(language: String?)
+
+    suspend fun speak(text: String)
+}
+
 internal class ReadAloud(
-    private val context: Context,
+    context: Context,
     private val scope: CoroutineScope,
     private val publication: Publication,
     private val notice: (String) -> Unit,
     private val listening: (Boolean) -> Unit = {},
+    private val engine: (onFocusLost: () -> Unit) -> SpeechEngine = { AndroidSpeech(context, it) },
 ) {
     var playing by mutableStateOf(false)
         private set
     private var job: Job? = null
-    private var speech: AndroidSpeech? = null
+    private var speech: SpeechEngine? = null
     private var iterator: Content.Iterator? = null
     private var pending: Iterator<String> = emptyList<String>().iterator()
     private var current: String? = null
@@ -41,7 +50,7 @@ internal class ReadAloud(
         job =
             scope.launch {
                 try {
-                    val speaker = AndroidSpeech(context, ::pause)
+                    val speaker = engine(::pause)
                     speech = speaker
                     speaker.start(publication.metadata.languages.firstOrNull())
                     markAudible(true)
@@ -135,5 +144,3 @@ internal fun speechChunks(text: String): Sequence<String> =
             end = breaks.next()
         }
     }
-
-internal fun ReadAloud?.onNavigate(): () -> Unit = { this?.reset() }
