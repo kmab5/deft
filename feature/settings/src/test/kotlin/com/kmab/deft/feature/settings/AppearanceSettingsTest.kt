@@ -1,9 +1,11 @@
 package com.kmab.deft.feature.settings
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -83,7 +85,52 @@ class AppearanceSettingsTest {
     @Test fun aboutLightThemeShowsCompactLinkGroup() {
         compose.setContent { DeftTheme(darkTheme = false) { AboutContent("0.3.2", {}, {}) } }
         compose.onNodeWithText("kmab").assertExists()
+        // Without an updates slot the section leaves no empty panel behind.
+        compose.onNodeWithTag("about-updates").assertDoesNotExist()
         capture("settings-about-paper")
+    }
+
+    @Test fun aboutFeedbackOpensThePrefilledFormOnlyWhenTapped() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        var openedUri: String? = null
+        compose.setContent {
+            DeftTheme(darkTheme = true) { AboutContent("1.1.0-2", {}, { openedUri = it }, androidRelease = "16") }
+        }
+        compose.onNodeWithText("feedback").performScrollTo().assertExists()
+        compose
+            .onNodeWithText("Opens the feedback page in your browser. Nothing is sent until you submit the form.")
+            .performScrollTo()
+            .assertExists()
+        assertEquals(null, openedUri)
+        val form = "https://kmab5.github.io/kmab-feedback/?product=deft"
+        val context = "source=android&version=1.1.0-2&ctx_android=16"
+        compose.onNodeWithText("report a bug").performScrollTo().performClick()
+        assertEquals("$form&type=bug&$context", openedUri)
+        compose.onNodeWithText("suggest an idea").performScrollTo().performClick()
+        assertEquals("$form&type=idea&$context", openedUri)
+        compose.onNodeWithText("other feedback").performScrollTo().performClick()
+        assertEquals("$form&type=other&$context", openedUri)
+    }
+
+    @Test fun aboutPlacesTheUpdatesSlotInItsOwnPanel() {
+        compose.setContent {
+            DeftTheme(darkTheme = false) {
+                AboutContent("1.1.0", {}, {}, updates = { Text("updates slot") })
+            }
+        }
+        compose.onNodeWithTag("about-updates").assertExists()
+        compose.onNodeWithText("updates slot").assertExists()
+        compose.onNodeWithText("privacy").performScrollTo().assertExists()
+        capture("settings-about-paper-updates")
+    }
+
+    @Test fun aboutPrivacyDescribesEveryNetworkRequest() {
+        compose.setContent { DeftTheme(darkTheme = false) { AboutContent("1.1.0", {}, {}) } }
+        compose
+            .onNodeWithText("asks GitHub whether a newer release exists", substring = true)
+            .performScrollTo()
+            .assertExists()
+        compose.onNodeWithText("Feedback opens a web page in your browser.", substring = true).assertExists()
     }
 
     private fun capture(name: String) {

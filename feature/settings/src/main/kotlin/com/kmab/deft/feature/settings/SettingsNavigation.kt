@@ -1,15 +1,24 @@
 package com.kmab.deft.feature.settings
 
+import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.kmab.deft.core.designsystem.rememberDestinationBack
 import com.kmab.deft.feature.readersettings.ReaderSettingsScreen
 
+/** The default updates slot. Its identity tells the About screen to leave the section out. */
+private val noUpdates: @Composable () -> Unit = {}
+
+/**
+ * [updates] draws the whole updates section of the About screen, heading included, so this module needs no
+ * dependency on the code that checks for releases.
+ */
 fun NavGraphBuilder.settingsGraph(
     navController: NavController,
     onScanDetails: () -> Unit = {},
-    restoreFolders: @androidx.compose.runtime.Composable () -> Unit = {},
+    updates: @Composable () -> Unit = noUpdates,
+    restoreFolders: @Composable () -> Unit = {},
 ) {
     composable("settings") { entry ->
         val onBack = rememberDestinationBack(navController, entry)
@@ -39,7 +48,10 @@ fun NavGraphBuilder.settingsGraph(
         AppearanceSettingsScreen(rememberDestinationBack(navController, entry))
     }
     composable("settings/about") { entry ->
-        AboutScreen(rememberDestinationBack(navController, entry))
+        AboutScreen(
+            onBack = rememberDestinationBack(navController, entry),
+            updates = updates.takeUnless { it === noUpdates },
+        )
     }
     composable("settings/library") { entry ->
         LibrarySettingsScreen(

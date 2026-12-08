@@ -87,7 +87,12 @@ fun SettingsHomeScreen(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
                     SettingsCategory("storage", "Prepared books and cache size.", DeftActionIcons.Folder, onStorage)
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.line)
-                    SettingsCategory("about", "Version, license and privacy.", DeftActionIcons.Info, onAbout)
+                    SettingsCategory(
+                        "about",
+                        "Version, updates, feedback and licenses.",
+                        DeftActionIcons.Info,
+                        onAbout,
+                    )
                 }
             }
         }
