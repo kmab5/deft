@@ -50,6 +50,7 @@ internal class FixedDocumentModel
         private val handle: SavedStateHandle,
     ) : ViewModel() {
         val bookId = requireNotNull(handle.get<Long>(ReaderLauncher.BOOK_ID))
+        private val allowIgnored = handle.get<Boolean>(ReaderLauncher.ALLOW_IGNORED) == true
         private val mutable = MutableStateFlow<FixedOpen>(FixedOpen.Loading)
         val state = mutable.asStateFlow()
 
@@ -72,7 +73,8 @@ internal class FixedDocumentModel
                     val details = books.getBook(bookId) ?: throw IOException("This book is no longer in Deft.")
                     val unavailable =
                         when {
-                            details.book.ignored -> "Restore this book in Library settings before reading."
+                            details.book.ignored && !allowIgnored ->
+                                "Restore this book in Library settings before reading."
                             details.book.drmProtected -> "This book is protected."
                             else -> null
                         }

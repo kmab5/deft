@@ -48,6 +48,8 @@ class FakeDocumentTree : DocumentTree {
 
     override fun stamp(uri: String): DocumentStamp? = files[uri]?.first?.let { DocumentStamp(it.size, it.lastModified) }
 
+    override fun isReadable(uri: String) = uri in files && uri !in failOpen
+
     override fun open(uri: String): InputStream {
         opens++
         if (uri in failOpen) throw IOException("Cannot open")

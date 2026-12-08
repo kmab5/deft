@@ -30,6 +30,9 @@ object ScannerModule {
     fun access(access: SafFolderAccess): FolderAccess = access
 
     @Provides @Singleton
+    fun openedDocuments(documents: ContentOpenedDocuments): OpenedDocuments = documents
+
+    @Provides @Singleton
     fun time(): TimeSource = SystemTimeSource
 
     @Provides @Singleton

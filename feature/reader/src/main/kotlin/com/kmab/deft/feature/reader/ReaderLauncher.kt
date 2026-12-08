@@ -76,6 +76,9 @@ class ReaderLauncher
 
         fun open(bookId: Long) = launch(bookId, null)
 
+        /** A file another app handed to Deft opens even when its book is ignored, which stays ignored. */
+        fun openFromOtherApp(bookId: Long) = launch(bookId, null, allowIgnored = true)
+
         fun openAt(
             bookId: Long,
             locatorJson: String,
@@ -84,6 +87,7 @@ class ReaderLauncher
         private fun launch(
             bookId: Long,
             locatorJson: String?,
+            allowIgnored: Boolean = false,
         ) {
             require(bookId > 0)
             returned.value = null
@@ -105,6 +109,7 @@ class ReaderLauncher
                             BOOK_ID,
                             bookId,
                         ).putExtra(LOCATOR, locatorJson)
+                            .putExtra(ALLOW_IGNORED, allowIgnored)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 }
@@ -113,5 +118,6 @@ class ReaderLauncher
         internal companion object {
             const val BOOK_ID = "bookId"
             const val LOCATOR = "initialLocator"
+            const val ALLOW_IGNORED = "allowIgnored"
         }
     }

@@ -77,6 +77,9 @@ internal fun DeftApp(
     returnedVisit: ReadingVisit? = null,
     onReturnHandled: () -> Unit = {},
     completedVisitStart: Long? = null,
+    openedFile: OpenedFileState = OpenedFileState.Idle,
+    onReadOpenedFile: (Long) -> Unit = onRead,
+    onOpenedFileHandled: (OpenedFileState) -> Unit = {},
 ) {
     val notices = rememberDeftNoticeState()
     val scan by observer.status.collectAsStateWithLifecycle(ScanStatus())
@@ -118,6 +121,7 @@ internal fun DeftApp(
                     navController.navigate("settings/exchange") { launchSingleTop = true }
                 }
                 UpdateLaunchPrompt()
+                OpenedFileEffect(openedFile, notices, navController, onReadOpenedFile, onOpenedFileHandled)
                 LaunchedEffect(completedBook) {
                     completedBook?.let {
                         navController.navigate("book/$it?celebrate=true&visitStart=${completedVisitStart ?: -1L}") {

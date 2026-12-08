@@ -31,6 +31,15 @@ abstract class BookFileDao {
     @Query("SELECT * FROM book_files WHERE bookId = :bookId ORDER BY id")
     abstract suspend fun getForBook(bookId: Long): List<BookFileEntity>
 
+    @Query("SELECT * FROM book_files WHERE rootUri = :rootUri ORDER BY id")
+    abstract suspend fun getForRoot(rootUri: String): List<BookFileEntity>
+
+    @Query("UPDATE book_files SET missing = :missing WHERE id = :id")
+    abstract suspend fun setMissing(
+        id: Long,
+        missing: Boolean,
+    )
+
     @Query("UPDATE book_files SET missing = 1 WHERE rootUri = :rootUri")
     abstract suspend fun markMissingForRoot(rootUri: String)
 

@@ -23,7 +23,7 @@ import javax.inject.Singleton
 class SafDocumentTree
     @Inject
     constructor(
-        @ApplicationContext context: Context,
+        @ApplicationContext private val context: Context,
     ) : DocumentTree {
         private val resolver = context.contentResolver
 
@@ -111,8 +111,11 @@ class SafDocumentTree
                 visit(documentId(root), folderName(root))
             }.flowOn(Dispatchers.IO)
 
-        override fun stamp(uri: String): DocumentStamp? =
-            query(Uri.parse(uri)).use { cursor ->
+        override fun stamp(uri: String): DocumentStamp? {
+            val document = Uri.parse(uri)
+            // Files opened from other apps may come from providers without document columns.
+            if (!DocumentsContract.isDocumentUri(context, document)) return null
+            return query(document).use { cursor ->
                 if (cursor.moveToFirst()) {
                     DocumentStamp(
                         cursor.number(Document.COLUMN_SIZE, -1),
@@ -122,6 +125,7 @@ class SafDocumentTree
                     null
                 }
             }
+        }
 
         override fun open(uri: String): InputStream =
             resolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Cannot open document")

@@ -148,6 +148,7 @@ internal class ReaderViewModel
             bookId: Long,
             restored: String?,
             peek: Boolean = false,
+            allowIgnored: Boolean = false,
         ) {
             if (started) return
             started = true
@@ -157,9 +158,10 @@ internal class ReaderViewModel
                     val snapshot = tracking.prepare(bookId)
                     val defaults = settings.preferences.first()
                     val session =
-                        ReaderSessionLoader(context, books, fonts, preparation).load(bookId, restored, defaults, peek) {
-                            mutableState.update { it.copy(preparing = true) }
-                        }
+                        ReaderSessionLoader(context, books, fonts, preparation, allowIgnored)
+                            .load(bookId, restored, defaults, peek) {
+                                mutableState.update { it.copy(preparing = true) }
+                            }
                     bookScroll.value = session.openingScroll
                     tracking.navigation(
                         session.positions.size,

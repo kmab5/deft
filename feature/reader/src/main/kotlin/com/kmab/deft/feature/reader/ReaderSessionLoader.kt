@@ -28,6 +28,7 @@ internal class ReaderSessionLoader(
     private val books: BookRepository,
     private val fonts: ReaderFontRepository,
     private val preparation: ReaderBookPreparation,
+    private val allowIgnored: Boolean = false,
 ) {
     suspend fun load(
         bookId: Long,
@@ -102,7 +103,8 @@ internal class ReaderSessionLoader(
 
     private fun unreadableReason(details: BookDetails): String? =
         when {
-            details.book.ignored -> "This book is ignored. Restore it in Library settings before reading."
+            details.book.ignored && !allowIgnored ->
+                "This book is ignored. Restore it in Library settings before reading."
             details.book.drmProtected -> "Protected books cannot be opened in Deft."
             details.book.format.layout == LayoutKind.FIXED -> "Open this book with the fixed-layout reader."
             details.files.none { !it.missing } -> "This book is missing. Reconnect its library folder and scan again."
