@@ -1,21 +1,18 @@
 package com.kmab.deft.feature.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.kmab.deft.core.designsystem.DeftButton
-import com.kmab.deft.core.designsystem.DeftButtonStyle
-import com.kmab.deft.core.designsystem.DeftTypography
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
 /** Discover the notices actually shipped in the installed release, including Java resource notices. */
@@ -25,75 +22,65 @@ internal fun packagedNotice(path: String): Boolean {
         name.startsWith("license") || name == "notice" || name.startsWith("notice.")
 }
 
-private fun noticeTitle(path: String): String {
-    val file = path.substringAfterLast('/')
-    val name = file.removeSuffix(".txt").removeSuffix(".md")
-    return when {
-        name == "native-pages" -> "PDFium, DjVuLibre and supporting libraries"
-        name.startsWith("LICENSE-") -> name.removePrefix("LICENSE-")
-        name.equals("license", true) || name.equals("notice", true) -> path.substringBeforeLast('/').replace('/', ' ')
-        else -> name.replace('-', ' ')
-    }
-}
-
 @Composable
 internal fun ThirdPartyNotices(onBack: () -> Unit) {
     val apk = LocalContext.current.applicationInfo.sourceDir
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val leave = { if (selected == null) onBack() else selected = null }
     BackHandler(onBack = leave)
-    val path = selected
-    val rows by produceState<List<String>?>(null, apk, path) {
-        value = null
-        value = withContext(Dispatchers.IO) { readNotices(apk, path) }
+    // The list and its scroll position outlive an opened notice, so going back lands where the reader was.
+    val entries by produceState<List<NoticeEntry>?>(null, apk) {
+        value = withContext(Dispatchers.IO) { readNoticeEntries(apk) }
     }
-    key(path) {
-        SettingsPage("third-party licenses", leave) {
-            val content = rows
-            when {
-                content == null -> Text("Loading licenses…")
-                content.isEmpty() -> Text("The packaged notices could not be read.")
-                path == null ->
-                    content.forEach { item ->
-                        DeftButton(noticeTitle(item), { selected = item }, style = DeftButtonStyle.Secondary)
-                    }
-                else -> {
-                    Text(noticeTitle(path), style = DeftTypography.title)
-                    content.forEach { Text(it, style = DeftTypography.body) }
-                }
-            }
+    val listScroll = rememberScrollState()
+    val path = selected
+    if (path == null) {
+        NoticeList(entries, listScroll, leave) { selected = it.path }
+    } else {
+        val blocks by produceState<List<NoticeBlock>?>(null, apk, path) {
+            value = withContext(Dispatchers.IO) { readNoticeBlocks(apk, path) }
         }
+        NoticeDetail(entries?.firstOrNull { it.path == path } ?: noticeEntry(path), blocks, leave)
     }
 }
 
-private const val LINES_PER_BLOCK = 24
+private const val HEAD_CHARS = 2000
 
-private fun readNotices(
-    apk: String,
-    selected: String?,
-): List<String> =
+private fun readNoticeEntries(apk: String): List<NoticeEntry> =
     try {
         ZipFile(apk).use { zip ->
-            if (selected == null) {
-                zip
-                    .entries()
-                    .asSequence()
-                    .filter { !it.isDirectory && packagedNotice(it.name) }
-                    .map { it.name }
-                    .sortedBy { noticeTitle(it).lowercase() }
-                    .toList()
-            } else {
-                zip.noticeText(selected)
-            }
+            zip
+                .entries()
+                .asSequence()
+                .filter { !it.isDirectory && packagedNotice(it.name) }
+                .map { noticeEntry(it.name, zip.head(it)) }
+                .toList()
         }
     } catch (_: IOException) {
         emptyList()
     }
 
-private fun ZipFile.noticeText(path: String): List<String> {
-    val entry = getEntry(path) ?: return emptyList()
-    return getInputStream(entry).bufferedReader().useLines { lines ->
-        // Keep long license texts within Android's accessible text layout limits.
-        lines.chunked(LINES_PER_BLOCK).map { it.joinToString("\n") }.toList()
+// The start of the text is read only when the file name does not already name the license.
+private fun ZipFile.head(entry: ZipEntry): String {
+    if (licenseKind(entry.name) != null) return ""
+    return getInputStream(entry).bufferedReader().use { reader ->
+        val buffer = CharArray(HEAD_CHARS)
+        val count = reader.read(buffer)
+        if (count > 0) String(buffer, 0, count) else ""
     }
+}
+
+private fun readNoticeBlocks(
+    apk: String,
+    path: String,
+): List<NoticeBlock> =
+    try {
+        ZipFile(apk).use { zip -> formatNotice(zip.text(path)) }
+    } catch (_: IOException) {
+        emptyList()
+    }
+
+private fun ZipFile.text(path: String): String {
+    val entry = getEntry(path) ?: return ""
+    return getInputStream(entry).bufferedReader().use { it.readText() }
 }
