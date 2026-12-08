@@ -80,6 +80,17 @@ class OpenedFileIntentTest {
         assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, forwarded.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+    @Test fun deftLinksOpenDeftAndAreNotFiles() {
+        val packages = context.packageManager
+        for (link in listOf("deft://", "deft://open", "deft://hardcover/callback?code=1&state=2")) {
+            val intent = view(Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
+            val handlers = packages.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            assertTrue(link, handlers.any { it.activityInfo.name == OpenWithActivity::class.java.name })
+            assertNull(link, OpenedFileIntent.request(intent))
+            assertEquals(link, Intent.ACTION_MAIN, OpenedFileIntent.forward(context, intent).action)
+        }
+    }
+
     @Test fun everySupportedBookTypeResolvesToDeftForContentOnly() {
         val packages = context.packageManager
         for (type in BOOK_TYPES) {

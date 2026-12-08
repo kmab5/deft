@@ -66,6 +66,14 @@ class OpenWithLaunchTest {
         }
     }
 
+    @Test fun deftLinkStartsTheLibraryWithoutOpeningAFile() {
+        launch(Uri.parse("deft://open")).use {
+            awaitLibrary()
+            assertTrue(compose.onAllNodesWithText(UNSUPPORTED_FILE).fetchSemanticsNodes().isEmpty())
+            assertTrue(readers().isEmpty())
+        }
+    }
+
     @Test fun fileThatIsNotABookIsDeclinedWithANotice() {
         Robolectric.setupContentProvider(SentFiles::class.java, AUTHORITY)
         SentFiles.name = "holiday.zip"
