@@ -92,7 +92,7 @@ class BrowserPublicationFixtureTest {
         }
         val original =
             """
-            <html xmlns="http://www.w3.org/1999/xhtml" style="font-size:1.136rem"><head><title>Rendering regression</title>
+            <html xmlns="http://www.w3.org/1999/xhtml" style="font-size:1.136rem"><head><title/><link rel="StyleSheet" href="publisher.css"/>
             <style>@font-face {font-family:Probe;src:url('https://readium_package/__deft_fonts/probe.font')}</style>
             <script>window.bookScriptRan=true</script></head><body onload="window.bookHandlerRan=true">
             <h1>Chapter one</h1><p id="sample">A readable paragraph with a local image.</p>
@@ -110,6 +110,7 @@ class BrowserPublicationFixtureTest {
                     "</head>",
                     "<script src=\"https://readium_assets/readium/scripts/readium-reflowable.js\"></script></head>",
                 )
+        File(directory, "publisher.css").writeText("h1 { text-align: center }")
         File(directory, "chapter.xhtml").writeText(injected)
         File(directory, "image.svg").writeText(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"32\">" +

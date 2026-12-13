@@ -7,6 +7,7 @@ import org.jsoup.nodes.DocumentType
 import org.jsoup.nodes.Entities
 import org.jsoup.nodes.XmlDeclaration
 import org.jsoup.parser.Parser
+import org.jsoup.parser.Tag
 import java.net.URI
 import java.net.URLDecoder
 
@@ -25,11 +26,14 @@ object PublicationPolicy {
                     .none { it == ".." }
         }.getOrDefault(false)
 
-    fun sanitizeHtml(html: String): String = sanitizeDocument(Jsoup.parse(html))
+    fun sanitizeHtml(html: String): String = sanitizeDocument(Jsoup.parse(html, "", chapterParser()))
 
-    fun sanitizeHtml(bytes: ByteArray): String =
+    fun sanitizeHtml(
+        bytes: ByteArray,
+        xhtml: Boolean = true,
+    ): String =
         bytes.inputStream().use {
-            sanitizeDocument(Jsoup.parse(it, null, ""))
+            sanitizeDocument(Jsoup.parse(it, null, "", if (xhtml) chapterParser() else Parser.htmlParser()))
         }
 
     private fun sanitizeDocument(document: Document): String {
@@ -91,6 +95,11 @@ object PublicationPolicy {
 
     private fun cleanElements(document: org.jsoup.nodes.Document) {
         document.allElements.forEach { element ->
+            // Downstream consumers also parse our XHTML as HTML. Emit both tags for empty non-void elements.
+            val tag = element.tag()
+            if (tag.namespace() == Parser.NamespaceHtml && !tag.isEmpty && tag.`is`(Tag.SeenSelfClose)) {
+                tag.clear(Tag.SelfClose).clear(Tag.SeenSelfClose)
+            }
             if (element.normalName().substringAfter(':').lowercase() in
                 setOf("script", "foreignobject", "iframe", "object", "embed", "animate", "set")
             ) {
@@ -138,3 +147,11 @@ object PublicationPolicy {
             "media-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; " +
             "base-uri 'none'; form-action 'none'"
 }
+
+// Honor XML empty-element syntax while retaining HTML recovery for damaged chapters.
+private fun chapterParser(): Parser =
+    Parser.htmlParser().apply {
+        tagSet().onNewTag { tag ->
+            if (tag.namespace() == Parser.NamespaceHtml) tag.set(Tag.SelfClose)
+        }
+    }

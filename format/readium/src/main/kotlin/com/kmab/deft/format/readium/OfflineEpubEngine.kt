@@ -209,7 +209,7 @@ class OfflineEpubEngine(
                                         },
                             )
                         val links = manifest.readingOrder + manifest.resources
-                        val html = links.filter { it.mediaType?.isHtml == true }.map { it.url() }.toSet()
+                        val html = links.filter { it.mediaType?.isHtml == true }.associate { it.url() to it.mediaType }
                         val svg = links.filter { it.mediaType?.toString() == "image/svg+xml" }.map { it.url() }.toSet()
                         container = OfflineContainer(container, fonts, html, svg, context.assets, bundledFonts)
                     })

@@ -96,6 +96,8 @@ async function main() {
       if (await evaluate(`document.readyState === 'complete'`)) break;
       await pause(50);
     }
+    assert.equal(await evaluate(`document.querySelectorAll('body p').length`), 41);
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('h1')).textAlign`), 'center');
     assert.equal(await evaluate(`typeof window.readium?.setProperty`), 'function', logs.join('\n'));
     assert.equal(await evaluate(`Boolean(window.bookScriptRan || window.bookHandlerRan)`), false);
     assert.equal(await evaluate(`document.querySelector('#local-image').naturalWidth`), 48, logs.join('\n'));

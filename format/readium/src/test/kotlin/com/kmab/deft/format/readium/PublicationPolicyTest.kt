@@ -1,5 +1,7 @@
 package com.kmab.deft.format.readium
 
+import org.jsoup.Jsoup
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,6 +10,33 @@ import java.io.StringReader
 import javax.xml.parsers.DocumentBuilderFactory
 
 class PublicationPolicyTest {
+    @Test fun emptyXhtmlTitlePreservesStylesAndEveryParagraphWhenReparsedAsHtml() {
+        val chapter =
+            """<html><head><title/><link rel="StyleSheet" href="book.css"/></head>
+                <body><h1>Opening</h1><p>First</p><p>Middle</p><p>Last</p></body></html>"""
+        val document = Jsoup.parse(PublicationPolicy.sanitizeHtml(chapter.toByteArray()))
+        assertEquals("book.css", document.selectFirst("head link")?.attr("href"))
+        assertEquals("Opening", document.selectFirst("body h1")?.text())
+        assertEquals(listOf("First", "Middle", "Last"), document.select("body p").eachText())
+    }
+
+    @Test fun emptyXhtmlElementsKeepFollowingContentOutsideTheirScope() {
+        val chapter =
+            """<html><head><style/><script/><link rel="stylesheet" href="layout.css"/></head><body>
+                <p><a id="jump"/>First<span class="small"/> middle<em/> last</p>
+                <iframe/><textarea/><p>Next paragraph<br/>after break</p></body></html>"""
+        val document = Jsoup.parse(PublicationPolicy.sanitizeHtml(chapter.toByteArray()))
+        assertEquals("layout.css", document.selectFirst("head link")?.attr("href"))
+        assertEquals(listOf("First middle last", "Next paragraph after break"), document.select("body p").eachText())
+        assertEquals(3, document.select("p > a:empty, p > span:empty, p > em:empty").size)
+        assertEquals(0, document.select("script, iframe, textarea").size)
+    }
+
+    @Test fun legacyHtmlKeepsHtmlRulesForNonVoidElements() {
+        val result = PublicationPolicy.sanitizeHtml("<p><em/>emphasized</em> plain</p>".toByteArray(), xhtml = false)
+        assertEquals("emphasized", Jsoup.parse(result).selectFirst("em")?.text())
+    }
+
     @Test fun duplicateAttributesAndTruncatedMarkupPreserveHealthyPassages() {
         val html =
             PublicationPolicy.sanitizeHtml(

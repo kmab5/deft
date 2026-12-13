@@ -6,6 +6,7 @@ import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.data.Container
 import org.readium.r2.shared.util.data.ReadError
 import org.readium.r2.shared.util.file.FileResource
+import org.readium.r2.shared.util.mediatype.MediaType
 import org.readium.r2.shared.util.resource.InMemoryResource
 import org.readium.r2.shared.util.resource.Resource
 import org.readium.r2.shared.util.resource.TransformingResource
@@ -14,7 +15,7 @@ import java.io.File
 internal class OfflineContainer(
     private val source: Container<Resource>,
     private val fonts: Map<Url, File>,
-    private val html: Set<Url>,
+    private val htmlTypes: Map<Url, MediaType?>,
     private val svg: Set<Url>,
     private val assets: AssetManager,
     private val bundledFonts: Map<Url, String>,
@@ -50,8 +51,11 @@ internal class OfflineContainer(
                 .substringAfterLast('.')
                 .lowercase()
         return when {
-            url in html || extension in setOf("html", "htm", "xhtml") ->
-                TransformingResource(resource) { Try.success(PublicationPolicy.sanitizeHtml(it).toByteArray()) }
+            url in htmlTypes || extension in setOf("html", "htm", "xhtml") ->
+                TransformingResource(resource) {
+                    val xhtml = htmlTypes[url]?.matches(MediaType.XHTML) ?: (extension == "xhtml")
+                    Try.success(PublicationPolicy.sanitizeHtml(it, xhtml).toByteArray())
+                }
             url in svg || extension == "svg" ->
                 TransformingResource(resource) { Try.success(PublicationPolicy.sanitizeSvg(it).toByteArray()) }
             else -> resource
