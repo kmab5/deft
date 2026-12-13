@@ -12,6 +12,8 @@ Deft is an offline Android ebook reader with a reading tracker. Open your own bo
   <img src="docs/assets/statistics.png" width="205" alt="Reading time, streak and monthly calendar">
 </p>
 
+[Planned releases through Deft 2.0](contributing/roadmap.md)
+
 ## Reading and tracking
 
 - Read EPUB, PDF, DjVu and CBZ. Open supported DRM-free MOBI, AZW, AZW3, FB2 and plain text through local conversion. Protected books remain labeled in the library.
