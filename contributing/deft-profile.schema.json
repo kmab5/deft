@@ -500,8 +500,7 @@
       "required": [
         "name",
         "types",
-        "members",
-        "averageRating"
+        "members"
       ],
       "properties": {
         "name": {

@@ -81,7 +81,7 @@ internal data class ReadingImportFile(
         private const val MAX_BYTES = 16 * 1024 * 1024
         internal const val MAX_BOOKS = 25_000
 
-        fun parse(input: InputStream): ReadingImportFile {
+        internal fun readText(input: InputStream): String {
             val bytes = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             while (true) {
@@ -90,13 +90,16 @@ internal data class ReadingImportFile(
                 require(bytes.size() + count <= MAX_BYTES) { "Choose a file smaller than 16 MiB." }
                 bytes.write(buffer, 0, count)
             }
-            val text =
-                Charsets.UTF_8
-                    .newDecoder()
-                    .decode(
-                        ByteBuffer.wrap(bytes.toByteArray()),
-                    ).toString()
-                    .removePrefix("\uFEFF")
+            return Charsets.UTF_8
+                .newDecoder()
+                .decode(
+                    ByteBuffer.wrap(bytes.toByteArray()),
+                ).toString()
+                .removePrefix("\uFEFF")
+        }
+
+        fun parse(input: InputStream): ReadingImportFile {
+            val text = readText(input)
             val file = if (text.trimStart().startsWith("{")) profile(text) else parseCatalogCsv(text)
             require(file.books.size <= MAX_BOOKS) { "Import up to 25,000 books at a time." }
             return file.copy(books = file.books.distinct())

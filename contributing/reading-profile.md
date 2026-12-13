@@ -47,3 +47,13 @@ Optional category `types` are added to existing types. A category `ratingOverrid
 Array order supplies positions starting at 1. You can also set a numeric `position` on each member. Manual category sorting displays these positions. New memberships are additive. Existing members retain their positions unless you enable **use file order for existing members** or choose incoming values for individual books. Other category members remain in place. A hash reference alone never creates an unavailable book.
 
 For a single-field update, use e.g. `{"schemaVersion":1,"books":[{"title":"Example title","favorite":true}]}` and confirm the title match. A content hash can replace the title when updating an existing book. Creating an unavailable book requires its title, format and hash. Device settings, reading positions and private backup data still use the backup workflow.
+
+## Review edits to an existing profile
+
+Under **import reading data**, choose **compare, replace or revert profile edits**, then choose the edited JSON. For a three-way comparison, also choose **compare with original export** and select the file you gave the editor. Deft compares the original, the edited file, and the current library locally. The ordinary **choose file** action continues to use the additive importer.
+
+Expand a group to inspect individual changes. Select a group or individual rows, then **apply selected**. Book edits require an exact content hash. Titles and ordered author credits are stored as overrides and survive rescans. The groups for adding, replacing and clearing Open Library editions can be approved independently. An edition missing from a single file is ignored. When the same book had an edition in the original and omits it in the edited profile, Deft proposes a clear.
+
+For a selected category, supplied member lists replace membership and order, and supplied type lists replace types. An empty list clears that field, and omission preserves it. Unlisted categories survive. In comparison mode, fields identical to the original are left alone. A changed local field is held for review. A duplicate category name or unresolved member holds the category. Removed series members get the same rescan exclusions as manual removals. The optional exported category average is computed locally.
+
+**Revert imports** lists applied title, author and edition edits by batch. Revert one field or the batch after reopening the app. A field changed since import is held. Category replacements are outside metadata revert; review membership removals before applying.

@@ -19,6 +19,7 @@ data class MatchingBookRow(
     val originalCover: String?,
     val coverOverridden: Boolean,
     val authorOverridden: Boolean?,
+    val hideExtractedAuthors: Boolean,
     val isbn10: String?,
     val isbn13: String?,
     val author: String?,
@@ -29,6 +30,21 @@ data class MatchingBookRow(
 @Dao
 @Suppress("TooManyFunctions") // Queue transitions and saved editions share a transaction boundary.
 interface MatchingDao {
+    @Query("DELETE FROM edition_matches WHERE bookId = :id")
+    suspend fun clearMatch(id: Long)
+
+    @Query("SELECT * FROM edition_matches")
+    suspend fun matches(): List<EditionMatchEntity>
+
+    @androidx.room.Insert
+    suspend fun logImport(entry: com.kmab.deft.core.database.entity.ImportUndoEntity)
+
+    @Query("SELECT * FROM import_undo ORDER BY id DESC")
+    suspend fun importHistory(): List<com.kmab.deft.core.database.entity.ImportUndoEntity>
+
+    @Query("DELETE FROM import_undo WHERE id = :id")
+    suspend fun forgetImportUndo(id: Long)
+
     @Query("SELECT * FROM edition_matches WHERE bookId = :bookId")
     suspend fun getMatch(bookId: Long): EditionMatchEntity?
 
@@ -87,7 +103,7 @@ interface MatchingDao {
         """
         SELECT q.*, COALESCE(b.titleOverride, b.title) AS title, b.title AS originalTitle, b.ignored,
                b.titleOverride IS NOT NULL AS titleOverridden, b.coverPath AS originalCover,
-               b.coverOverridePath IS NOT NULL AS coverOverridden, ba.overridden AS authorOverridden,
+               b.coverOverridePath IS NOT NULL AS coverOverridden, ba.overridden AS authorOverridden, b.hideExtractedAuthors,
                b.isbn10, b.isbn13, a.name AS author
         FROM matching_queue q JOIN books b ON b.id = q.bookId
         LEFT JOIN book_authors ba ON ba.bookId = b.id
@@ -120,5 +136,17 @@ interface MatchingDao {
     suspend fun usesCover(path: String): Boolean
 
     @Query("DELETE FROM book_authors WHERE bookId = :id AND overridden = 1")
-    suspend fun clearAuthorOverrides(id: Long)
+    suspend fun deleteOverrideLinks(id: Long)
+
+    @Query("UPDATE books SET hideExtractedAuthors = :hidden WHERE id = :id")
+    suspend fun hideExtractedAuthors(
+        id: Long,
+        hidden: Boolean,
+    )
+
+    @Transaction
+    suspend fun clearAuthorOverrides(id: Long) {
+        deleteOverrideLinks(id)
+        hideExtractedAuthors(id, false)
+    }
 }

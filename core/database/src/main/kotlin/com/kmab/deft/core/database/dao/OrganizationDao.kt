@@ -107,7 +107,7 @@ interface OrganizationDao {
         """
         SELECT b.id, COALESCE(b.titleOverride, b.title) AS title, b.sortTitle, '' AS authorsDisplay,
         b.format, COALESCE(b.coverOverridePath, b.coverPath) AS coverPath, b.addedAt, b.lastReadAt, b.totalProgression,
- COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
+ COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
  COALESCE((SELECT f.displayPath FROM book_files f WHERE f.bookId = b.id ORDER BY f.missing, f.displayPath COLLATE NOCASE, f.id LIMIT 1), '') AS fileLocation,
         NOT EXISTS (SELECT 1 FROM book_files f WHERE f.bookId = b.id AND f.missing = 0) AS missing,
         b.drmProtected, b.rating, b.extractedSeriesName, b.extractedSeriesIndex
@@ -134,9 +134,14 @@ interface OrganizationDao {
 
     @Query(
         "SELECT ba.* FROM book_authors ba WHERE ba.overridden = " +
-            "(SELECT MAX(overridden) FROM book_authors WHERE bookId = ba.bookId) ORDER BY ba.position, ba.authorId",
+            "MAX((SELECT hideExtractedAuthors FROM books WHERE id = ba.bookId), " +
+            "(SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = ba.bookId)) " +
+            "ORDER BY ba.position, ba.authorId",
     )
     suspend fun effectiveAuthorLinks(): List<BookAuthorEntity>
+
+    @Query("SELECT authorId FROM book_authors WHERE bookId = :id AND overridden = 1 ORDER BY position, authorId")
+    suspend fun overriddenAuthorIds(id: Long): List<Long>
 
     @Update suspend fun updateAuthor(author: AuthorEntity)
 

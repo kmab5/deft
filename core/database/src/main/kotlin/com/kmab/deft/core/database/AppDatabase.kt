@@ -37,6 +37,7 @@ import com.kmab.deft.core.database.entity.ReadingSessionEntity
     entities = [
         BookEntity::class,
         EditionMatchEntity::class,
+        com.kmab.deft.core.database.entity.ImportUndoEntity::class,
         MatchingQueueEntity::class,
         ReadThroughEntity::class,
         ReadingSessionEntity::class,
@@ -56,7 +57,7 @@ import com.kmab.deft.core.database.entity.ReadingSessionEntity
         CategorySeriesAliasEntity::class,
         CategoryAutoFillExclusionEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

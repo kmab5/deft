@@ -106,7 +106,7 @@ class ExportRepository internal constructor(
                     val authors = JSONArray(getString(16))
                     ExportEdition(
                         it,
-                        getString(12),
+                        getString(12)?.takeIf(String::isNotBlank),
                         getString(13),
                         getString(14),
                         getString(15),

@@ -17,7 +17,7 @@ private const val NOTES_QUERY = """
         COALESCE((SELECT group_concat(name, ', ') FROM (
             SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
             WHERE ba.bookId = b.id AND ba.overridden =
-                (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)
+                MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id))
             ORDER BY ba.position, a.id
         )), '') AS authors
     FROM (

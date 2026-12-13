@@ -76,7 +76,7 @@ internal class MatchingRepository(
             .map { rows ->
                 rows.groupBy { it.entry.bookId }.values.map { group ->
                     val first = group.first()
-                    val overridden = group.any { it.authorOverridden == true }
+                    val overridden = first.hideExtractedAuthors || group.any { it.authorOverridden == true }
                     val original = group.filter { it.authorOverridden == false }.mapNotNull { it.author }
                     val authors =
                         if (overridden) {

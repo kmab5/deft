@@ -5,6 +5,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 object DatabaseMigrations {
     @Suppress("MagicNumber")
+    val FROM_15_TO_16 =
+        object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE books ADD COLUMN hideExtractedAuthors INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE import_undo (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, batch TEXT NOT NULL, " +
+                        "hash TEXT NOT NULL, field TEXT NOT NULL, label TEXT NOT NULL, " +
+                        "previous TEXT NOT NULL, applied TEXT NOT NULL, " +
+                        "FOREIGN KEY(hash) REFERENCES books(contentHash) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL("CREATE INDEX index_import_undo_hash ON import_undo (hash)")
+            }
+        }
+
+    @Suppress("MagicNumber")
     val FROM_14_TO_15 =
         object : Migration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {

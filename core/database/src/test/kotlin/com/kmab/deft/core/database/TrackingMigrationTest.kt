@@ -44,6 +44,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_12_TO_13,
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
+                        DatabaseMigrations.FROM_15_TO_16,
                     ).build()
             try {
                 val book = db.bookDao().getById(1)!!
@@ -103,6 +104,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_12_TO_13,
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
+                        DatabaseMigrations.FROM_15_TO_16,
                     ).build()
             try {
                 val sessions = db.trackingDao().getSessions(1)
@@ -153,6 +155,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_12_TO_13,
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
+                        DatabaseMigrations.FROM_15_TO_16,
                     ).build()
             try {
                 val reads = db.trackingDao().getReadThroughs(1).associateBy { it.id }
@@ -188,6 +191,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_12_TO_13,
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
+                        DatabaseMigrations.FROM_15_TO_16,
                     ).build()
             try {
                 val session = db.trackingDao().getSessions(1).single()

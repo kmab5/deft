@@ -15,6 +15,7 @@ data class BookEntity(
     val title: String,
     val sortTitle: String,
     val titleOverride: String? = null,
+    @ColumnInfo(defaultValue = "0") val hideExtractedAuthors: Boolean = false,
     val language: String? = null,
     val publisher: String? = null,
     val publishedDate: String? = null,

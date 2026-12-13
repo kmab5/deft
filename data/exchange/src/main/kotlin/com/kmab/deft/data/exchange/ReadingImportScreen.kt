@@ -42,6 +42,12 @@ import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 
 @Composable
 fun ReadingImportScreen(onBack: () -> Unit) {
+    var revision by androidx.compose.runtime.saveable
+        .rememberSaveable { mutableStateOf(false) }
+    if (revision) {
+        ProfileRevisionScreen { revision = false }
+        return
+    }
     val vm = hiltViewModel<ReadingImportViewModel>()
     val picker = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::chooseFile) }
     val choose = { picker.launch(arrayOf("*/*")) }
@@ -65,6 +71,10 @@ fun ReadingImportScreen(onBack: () -> Unit) {
                 )
                 Text("Match entries to books in your library and review changes before importing.")
                 DeftButton("choose file", choose, enabled = !vm.busy)
+                TextButton(
+                    onClick = { revision = true },
+                    enabled = !vm.busy,
+                ) { Text("compare, replace or revert profile edits") }
             }
         } else {
             LazyColumn(
@@ -160,7 +170,7 @@ private fun ImportFieldsPanel(
 }
 
 @Composable
-private fun ImportToggle(
+internal fun ImportToggle(
     label: String,
     checked: Boolean,
     change: (Boolean) -> Unit,
