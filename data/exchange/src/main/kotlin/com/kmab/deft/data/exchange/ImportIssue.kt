@@ -21,12 +21,21 @@ internal data class ImportIssue(
 internal data class ImportResult(
     val imported: Int,
     val skipped: List<ImportIssue>,
+    val emptyCategories: Int = 0,
 ) {
     val summary: String
         get() {
             val books = "Imported reading data for ${counted(imported, "book")}."
-            if (skipped.isEmpty()) return books
-            return "$books Skipped ${counted(skipped.size, "item")} that could not be read or applied."
+            val applied =
+                if (emptyCategories ==
+                    0
+                ) {
+                    books
+                } else {
+                    "$books Included ${counted(emptyCategories, "empty category", "empty categories")}."
+                }
+            if (skipped.isEmpty()) return applied
+            return "$applied Skipped ${counted(skipped.size, "item")} that could not be read or applied."
         }
 }
 

@@ -16,6 +16,34 @@ A row or profile entry that cannot be read, such as one with an unknown status, 
 
 A unique file hash takes priority, followed by a unique Open Library edition ID or valid ISBN. Title and author suggestions require a choice. For a profile entry whose exact file is absent, choose **add as unavailable** to restore it immediately. Deft retains its title, format, authors, valid ISBN and selected reading data. Scanning the identical file later attaches it to that entry and refreshes metadata from the book. An unmatched CSV entry can be skipped or assigned manually after scanning the book. The default conflict choice preserves local data. Each selected entry offers a choice to use incoming values for that book.
 
-A profile can restore reading history, main and per-read ratings, favorites, reviews, category membership and list positions. Deft keeps session durations, streaks, reading positions, reader settings, category types and category ratings local. For CSVs, supported columns depend on the catalog. Fractional ratings round to the nearest half star. If a shelf needs a new read-through and the file supplies no date, Deft uses the import date. An aggregate count alone cannot reconstruct individual reads.
+A profile can restore reading history, main and per-read ratings, favorites, reviews, category membership and list positions. Deft keeps session durations, streaks, reading positions, and reader settings local. For CSVs, supported columns depend on the catalog. Fractional ratings round to the nearest half star. If a shelf needs a new read-through and the file supplies no date, Deft uses the import date. An aggregate count alone cannot reconstruct individual reads.
 
 Anchored annotations can be restored only when the original annotation, the profile entry and the chosen local book share the same file hash. A different edition can receive the other selected reading data. Grouped profiles preserve the source edition on each annotation. Deft skips annotations from other grouped editions and older annotations without portable coordinates. Reimporting the same anchored note preserves its identity, including after a subsequent profile export. A backup remains the format for a full device transfer.
+
+## Partial imports
+
+The export schema describes a full export. Import also accepts a smaller JSON document. Include `schemaVersion: 1` and a `books` or `categories` array. Omit everything you do not want to supply. In the preview, **data to import** lets you limit a full profile or catalog CSV to reading history/status, ratings, favorites, reviews, categories/order, or anchored notes/highlights. Read-through ratings travel with their history when both are selected. The other matching and conflict rules above still apply.
+
+For a generated reading list, export your library and give the list maker the titles, authors, and exact `contentHash` values. Ask it to return categories referencing those hashes. This example creates two categories and lists two existing books in reading order. Replace the example hashes with hashes from your export.
+
+```json
+{
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "name": "Read in sequence",
+      "members": [
+        { "contentHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+        { "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+      ]
+    },
+    { "name": "For later", "types": ["Reading list"], "members": [] }
+  ]
+}
+```
+
+Optional category `types` are added to existing types. A category `ratingOverride` fills a missing local category rating. Omit `members` to import just a category definition. Average ratings and statistics are calculated from local data.
+
+Array order supplies positions starting at 1. You can also set a numeric `position` on each member. Manual category sorting displays these positions. New memberships are additive. Existing members retain their positions unless you enable **use file order for existing members** or choose incoming values for individual books. Other category members remain in place. A hash reference alone never creates an unavailable book.
+
+For a single-field update, use e.g. `{"schemaVersion":1,"books":[{"title":"Example title","favorite":true}]}` and confirm the title match. A content hash can replace the title when updating an existing book. Creating an unavailable book requires its title, format and hash. Device settings, reading positions and private backup data still use the backup workflow.

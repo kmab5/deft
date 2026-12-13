@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,7 +27,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,6 +46,8 @@ fun ReadingImportScreen(onBack: () -> Unit) {
     val picker = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::chooseFile) }
     val choose = { picker.launch(arrayOf("*/*")) }
     val preview = vm.preview
+    var fields by remember(preview) { mutableStateOf(ImportField.entries.toSet()) }
+    var fileOrder by remember(preview) { mutableStateOf(false) }
     var picking by remember(preview) { mutableIntStateOf(-1) }
     val byId = remember(preview) { preview?.library.orEmpty().associateBy { it.id } }
     val duplicate = remember(preview, vm.decisions) { preview?.duplicateTargets(vm.decisions) == true }
@@ -54,7 +60,9 @@ fun ReadingImportScreen(onBack: () -> Unit) {
         if (preview == null) {
             SkippedNotice(null, "show skipped items", vm.skipped, Modifier.padding(horizontal = 4.dp))
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Choose a Reading Profile JSON or a Goodreads, StoryGraph or Hardcover library CSV.")
+                Text(
+                    "Choose a full or partial profile JSON, or a Goodreads, StoryGraph or Hardcover CSV.",
+                )
                 Text("Match entries to books in your library and review changes before importing.")
                 DeftButton("choose file", choose, enabled = !vm.busy)
             }
@@ -67,6 +75,12 @@ fun ReadingImportScreen(onBack: () -> Unit) {
                     Text("${preview.file.format} · ${preview.rows.size} entries", style = DeftTypography.title)
                     Text(
                         "Choose books to import. Deft keeps local values when records disagree.",
+                    )
+                    ImportFieldsPanel(
+                        fields,
+                        { fields = it },
+                        fileOrder,
+                        { fileOrder = it },
                     )
                     preview.file.notices.forEach { Text(it, style = DeftTypography.body) }
                     val unread = preview.file.skipped
@@ -81,10 +95,15 @@ fun ReadingImportScreen(onBack: () -> Unit) {
                     }
                     TextButton(onClick = choose, enabled = !vm.busy) { Text("choose another file") }
                 }
+                if (ImportField.CATEGORIES in fields) {
+                    items(preview.file.emptyCategories.toList()) { name ->
+                        ImportToggle("category · $name", name in vm.standalone) { vm.selectCategory(name, it) }
+                    }
+                }
                 itemsIndexed(preview.rows) { index, row ->
                     val decision = vm.decisions[index]
                     ImportRowPanel(
-                        row,
+                        row.copy(source = row.source.selected(fields)),
                         decision,
                         decision?.let { byId[it.id] },
                         onChoose = { picking = index },
@@ -97,10 +116,10 @@ fun ReadingImportScreen(onBack: () -> Unit) {
                 Text("Two entries point to the same local book. Skip or rematch one.", Modifier.padding(16.dp))
             }
             DeftButton(
-                "import selected (${vm.decisions.size})",
-                vm::apply,
+                "import selected",
+                { vm.apply(fields, fileOrder) },
                 modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                enabled = !duplicate && !vm.busy && vm.decisions.isNotEmpty(),
+                enabled = !duplicate && !vm.busy && hasSelection(fields, vm.decisions, vm.standalone),
             )
         }
     }
@@ -109,6 +128,49 @@ fun ReadingImportScreen(onBack: () -> Unit) {
             vm.select(picking, ImportDecision(book.id))
             picking = -1
         }
+    }
+}
+
+private fun hasSelection(
+    fields: Set<ImportField>,
+    decisions: Map<Int, ImportDecision>,
+    standalone: Set<String>,
+): Boolean {
+    val includeEmpty = ImportField.CATEGORIES in fields && standalone.isNotEmpty()
+    return fields.isNotEmpty() && (decisions.isNotEmpty() || includeEmpty)
+}
+
+@Composable
+private fun ImportFieldsPanel(
+    fields: Set<ImportField>,
+    select: (Set<ImportField>) -> Unit,
+    fileOrder: Boolean,
+    setFileOrder: (Boolean) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) { Text("data to import (${fields.size})") }
+    if (expanded) {
+        ImportField.entries.forEach { field ->
+            ImportToggle(field.label, field in fields) { select(if (it) fields + field else fields - field) }
+        }
+        if (ImportField.CATEGORIES in fields) {
+            ImportToggle("use file order for existing members", fileOrder, setFileOrder)
+        }
+    }
+}
+
+@Composable
+private fun ImportToggle(
+    label: String,
+    checked: Boolean,
+    change: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked, null, Modifier.padding(8.dp))
+        Text(label)
     }
 }
 
@@ -157,7 +219,8 @@ private fun ImportRowPanel(
     val book = row.source
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         HorizontalDivider()
-        Text(book.title, style = DeftTypography.title)
+        val title = if (book.title == book.hash) target?.title ?: book.title else book.title
+        Text(title, style = DeftTypography.title)
         if (book.authors.isNotEmpty()) Text(book.authors.joinToString(", "))
         Text(matchSummary(row, decision, target))
         Text(importDetails(book), style = DeftTypography.body)
@@ -224,7 +287,9 @@ private fun importDetails(book: ImportBook): String =
         book.state?.let { add(it.name.lowercase().replace('_', ' ')) }
         if (book.annotations.isNotEmpty()) add("${book.annotations.size} anchored annotations")
         if (book.attempts.isNotEmpty()) add("${book.attempts.size} dated read-through(s)")
-        if (book.categories.isNotEmpty()) add(book.categories.keys.joinToString(", "))
+        if (book.categories.isNotEmpty()) {
+            add(book.categories.entries.joinToString { (name, order) -> order?.let { "$name (#$it)" } ?: name })
+        }
     }.joinToString(" · ", prefix = "Incoming · ")
 
 private fun localDetails(target: ImportTarget): String =

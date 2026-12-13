@@ -28,6 +28,8 @@ internal class ReadingImportViewModel
             private set
         var decisions by mutableStateOf<Map<Int, ImportDecision>>(emptyMap())
             private set
+        var standalone by mutableStateOf<Set<String>>(emptySet())
+            private set
         var busy by mutableStateOf(false)
             private set
         var message by mutableStateOf<String?>(null)
@@ -46,6 +48,7 @@ internal class ReadingImportViewModel
                 withContext(Dispatchers.Main) {
                     preview = next
                     decisions = next.defaults
+                    standalone = parsed.emptyCategories
                 }
             }
 
@@ -57,16 +60,28 @@ internal class ReadingImportViewModel
             message = null
         }
 
+        fun selectCategory(
+            name: String,
+            checked: Boolean,
+        ) {
+            standalone = if (checked) standalone + name else standalone - name
+        }
+
         fun selectExact(enabled: Boolean) {
             decisions = if (enabled) preview?.defaults.orEmpty() else emptyMap()
+            standalone = if (enabled) preview?.file?.emptyCategories.orEmpty() else emptySet()
             message = null
         }
 
-        fun apply() {
+        fun apply(
+            fields: Set<ImportField>,
+            fileOrder: Boolean,
+        ) {
             val source = preview ?: return
             val choices = decisions.toMap()
+            val categories = standalone
             work {
-                val result = repository.apply(source, choices)
+                val result = repository.apply(source, choices, fields, fileOrder, categories)
                 withContext(Dispatchers.Main) {
                     preview = null
                     decisions = emptyMap()

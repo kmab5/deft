@@ -95,7 +95,7 @@ The reader-confirmed link between a book and a published edition (ISBN and catal
 _Avoid_: Metadata lookup, enrichment
 
 **Reading profile**:
-The exported summary of a reader's books, ratings and history, meant for the future social app.
+A portable JSON document for exchanging books and selected reading data. Deft can also import a partial profile, such as ordered categories or favorites.
 _Avoid_: Profile export, account
 
 **Backup**:

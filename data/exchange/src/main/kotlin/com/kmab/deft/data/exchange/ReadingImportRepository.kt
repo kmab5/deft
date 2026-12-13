@@ -26,9 +26,17 @@ internal class ReadingImportRepository
         suspend fun apply(
             preview: ImportPreview,
             choices: Map<Int, ImportDecision>,
+            fields: Set<ImportField> = ImportField.entries.toSet(),
+            fileOrder: Boolean = false,
+            standalone: Set<String> = preview.file.emptyCategories,
         ): ImportResult =
             db.withTransaction {
-                require(choices.isNotEmpty()) { "Choose at least one book." }
+                val emptyNames =
+                    standalone.intersect(preview.file.emptyCategories).filter {
+                        ImportField.CATEGORIES in
+                            fields
+                    }
+                require(choices.isNotEmpty() || emptyNames.isNotEmpty()) { "Choose at least one book." }
                 require(
                     !preview.duplicateTargets(choices),
                 ) { "Choose each local book only once." }
@@ -37,11 +45,12 @@ internal class ReadingImportRepository
                 val original = preview.library.associateBy { it.id }
                 val now = Instant.now()
                 val history = ImportedHistory(db, now)
-                val categories = ImportCategories(db, now)
+                val categories = ImportCategories(db, now, preview.file.categoryDetails)
+                val definitions = emptyNames.count { categories.ensureEmptyCategory(it) }
                 val unrestored = mutableListOf<ImportIssue>()
                 for ((index, choice) in choices) {
                     currentCoroutineContext().ensureActive()
-                    val source = preview.rows[index].source
+                    val source = preview.rows[index].source.selected(fields)
                     val target =
                         if (choice.id == null) {
                             require(preview.rows[index].canCreate) { "Only a new profile file hash can create a book." }
@@ -56,13 +65,17 @@ internal class ReadingImportRepository
                         "Matching books changed. Preview the file again."
                     }
                     history.merge(target, source, choice.useIncoming)
-                    mergeAssessment(target, source, choice.useIncoming)
-                    categories.add(target.id, source.categories)
+                    if (source.rating != null || source.review != null || source.favorite != null) {
+                        mergeAssessment(target, source, choice.useIncoming)
+                    } else if (source.attempts.isNotEmpty() || source.state != null) {
+                        db.trackingDao().refreshRating(target.id)
+                    }
+                    categories.add(target.id, source.categories, fileOrder || choice.useIncoming)
                     val clashes = importAnnotations(db, target, source, choice.useIncoming, now)
                     if (clashes > 0) unrestored += annotationIssue(source, clashes)
                 }
                 // Unreadable rows never reach the choices. A skipped category or annotation leaves its book imported.
-                ImportResult(choices.size, preview.file.skipped + categories.issues() + unrestored)
+                ImportResult(choices.size, preview.file.skipped + categories.issues() + unrestored, definitions)
             }
 
         private fun annotationIssue(
@@ -221,33 +234,57 @@ private class ImportedHistory(
 private class ImportCategories(
     private val db: AppDatabase,
     private val now: Instant,
+    private val details: Map<String, ImportedCategoryDetails>,
 ) {
+    private val detailWriter = CategoryDetailsWriter(db.organizationDao())
     private val byName = mutableMapOf<String, List<CategoryEntity>>()
     private var loaded = false
     private val memberships = mutableMapOf<Long, MutableMap<Long, CategoryMemberEntity>>()
+    private val ambiguousDefinitions = mutableListOf<ImportIssue>()
     private val ambiguous = linkedMapOf<String, Int>()
 
     suspend fun add(
         id: Long,
         names: Map<String, Double?>,
+        incoming: Boolean,
     ) {
         if (names.isEmpty()) return
+        loadCategories()
+        for ((name, position) in names) {
+            val category = categoryFor(name, id)
+            if (category != null) {
+                detailWriter.merge(category.id, details[name])
+                join(category.id, id, position, incoming)
+            }
+        }
+    }
+
+    suspend fun ensureEmptyCategory(name: String): Boolean {
+        loadCategories()
+        val named = byName.getOrPut(name.lowercase()) { listOf(create(name)) }
+        val match = named.singleOrNull() ?: named.singleOrNull { it.name == name }
+        if (match == null) {
+            ambiguousDefinitions += ImportIssue("category", name, "Several local categories share this name.")
+            return false
+        }
+        detailWriter.merge(match.id, details[name])
+        return true
+    }
+
+    private suspend fun loadCategories() {
         if (!loaded) {
             byName.putAll(db.organizationDao().categories().groupBy { it.name.lowercase() })
             loaded = true
-        }
-        for ((name, position) in names) {
-            val category = categoryFor(name, id)
-            if (category != null) join(category.id, id, position)
         }
     }
 
     /** Local categories whose shared name left some books out, reported once per name. */
     fun issues(): List<ImportIssue> =
-        ambiguous.map { (name, books) ->
-            val left = counted(books, "book")
-            ImportIssue("category", name, "Several local categories share this name, so $left could not be added.")
-        }
+        ambiguousDefinitions +
+            ambiguous.map { (name, books) ->
+                val left = counted(books, "book")
+                ImportIssue("category", name, "Several local categories share this name, so $left could not be added.")
+            }
 
     /**
      * Category names may repeat. A repeated name is usable when the book already belongs to one of them or
@@ -260,9 +297,11 @@ private class ImportCategories(
         val key = name.lowercase()
         val named = byName[key].orEmpty()
         val match = named.singleOrNull() ?: named.singleOrNull { it.name == name }
+        val existing = named.filter { book in members(it.id) }
         return when {
             named.isEmpty() -> create(name).also { byName[key] = listOf(it) }
-            named.any { book in members(it.id) } -> null
+            existing.size == 1 -> existing.single()
+            existing.isNotEmpty() -> null
             match == null -> {
                 val shared = named.first().name
                 ambiguous[shared] = (ambiguous[shared] ?: 0) + 1
@@ -290,11 +329,14 @@ private class ImportCategories(
         category: Long,
         book: Long,
         position: Double?,
+        incoming: Boolean,
     ) {
         val members = members(category)
-        if (book in members) return
+        val existing = members[book]
+        val reorder = incoming && position != null && existing?.position != position
+        if (existing != null && !reorder) return
         val order = position ?: ((members.values.maxOfOrNull { it.position } ?: 0.0) + 1)
-        val member = CategoryMemberEntity(category, book, order, false, now)
+        val member = existing?.copy(position = order) ?: CategoryMemberEntity(category, book, order, false, now)
         db.organizationDao().putMembers(listOf(member))
         members[book] = member
     }

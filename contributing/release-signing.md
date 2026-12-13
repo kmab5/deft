@@ -6,6 +6,10 @@ Back up the entire private signing directory securely, including its credentials
 
 `./gradlew check assembleRelease` produces `app/build/outputs/apk/release/app-release.apk`. Release always enables R8 and resource shrinking. Verify with Android SDK `apksigner verify --print-certs`, compare the certificate fingerprint with the previous handover, and install using `adb install -r`. Application ID stays `com.kmab.deft`; the version code must never decrease.
 
+For a local handover, copy the verified universal APK to the repository root as `deft-A.B.C.apk`. Link that copy and any applicable private review checklist in the handover.
+
+When pushing a new app version, tag its verified release commit with `v` followed by the exact `deft.version` value. Push main and that tag together with `git push --atomic origin main <tag>`.
+
 GitHub Actions builds and checks every push. Branch builds use an ephemeral `deft-ci-only` identity and never publish APKs. Version tags (`vA.B.C-D`) require four encrypted repository secrets: `DEFT_KEYSTORE_BASE64` (the existing PKCS12 file, base64-encoded), `DEFT_KEYSTORE_PASSWORD`, `DEFT_KEY_ALIAS` and `DEFT_KEY_PASSWORD`. They must describe the same persistent key used for local releases. Missing or incomplete secrets fail publication; no replacement key is generated for a release.
 
 CI runs checks separately from release packaging and limits release packaging to one Gradle worker. Version tags build the universal APK and four standalone APKs for arm64-v8a, armeabi-v7a, x86 and x86_64. CI checks the native libraries in each APK, verifies the signature against the pinned permanent certificate, and checks the version, matching permission and R8 mapping before upload.

@@ -34,6 +34,37 @@ class ReadingImportIntegrationTest {
 
     @After fun close() = db.close()
 
+    @Test fun partialCategoriesMatchExistingBooksAndPreserveUnselectedData() =
+        runBlocking {
+            val first = add("a", 4.5)
+            val second = add("b")
+            val a = "a".repeat(64)
+            val b = "b".repeat(64)
+            val categories =
+                """[{"name":"Shelf","members":[{"contentHash":"$b"},{"contentHash":"$a"}]},
+                    {"name":"Later","types":["Reading list"],"ratingOverride":4}]"""
+            val partial = """{"schemaVersion":1,"categories":$categories}"""
+            val preview = repo.preview(ReadingImportFile.parse(partial.byteInputStream()))
+            assertEquals(2, preview.defaults.size)
+            repo.apply(preview, preview.defaults)
+            val dao = db.organizationDao()
+            assertEquals(setOf("Shelf", "Later"), dao.categories().map { it.name }.toSet())
+            assertEquals(4.0, dao.categories().single { it.name == "Later" }.ratingOverride)
+            assertEquals("Reading list", dao.type(dao.typeLinks().single().typeId)?.name)
+            assertEquals(listOf(second, first), dao.members().sortedBy { it.position }.map { it.bookId })
+            val update =
+                """{"schemaVersion":1,"books":[{"contentHash":"$a","rating":1,"favorite":true}],
+                    "categories":[{"name":"Shelf","members":[{"contentHash":"$a","position":0}]}]}"""
+            repeat(2) {
+                val next = repo.preview(ReadingImportFile.parse(update.byteInputStream()))
+                repo.apply(next, mapOf(0 to ImportDecision(first)), setOf(ImportField.CATEGORIES), fileOrder = true)
+            }
+            assertEquals(listOf(first, second), dao.members().sortedBy { it.position }.map { it.bookId })
+            assertEquals(4.5, db.bookDao().getById(first)?.rating)
+            assertEquals(false, db.bookDao().getById(first)?.favorite)
+            assertTrue(db.trackingDao().getReadThroughs(first).isEmpty())
+        }
+
     @Test fun exactImportMergesOnceAndPreservesLocalReadingAndAssessmentByDefault() =
         runBlocking {
             val id = add("a", 4.5)

@@ -74,6 +74,8 @@ internal data class ReadingImportFile(
     val notices: Set<String>,
     /** Rows or entries that could not be read. The preview lists them and they are never imported. */
     val skipped: List<ImportIssue> = emptyList(),
+    val emptyCategories: Set<String> = emptySet(),
+    val categoryDetails: Map<String, ImportedCategoryDetails> = emptyMap(),
 ) {
     companion object {
         private const val MAX_BYTES = 16 * 1024 * 1024
@@ -102,20 +104,29 @@ internal data class ReadingImportFile(
     }
 }
 
+private val validHash = Regex("[a-f0-9]{64}")
 private const val MAX_POSITION = 1_000_000_000.0
 
 private fun profile(text: String): ReadingImportFile {
     val json = Json.parseToJsonElement(text).jsonObject
     require(json["schemaVersion"] == JsonPrimitive(1)) { "Unsupported Reading Profile version." }
-    val entries = requireNotNull(json["books"] as? JsonArray) { "This Reading Profile has no book list." }
+    require("books" in json || "categories" in json) { "Include books or categories in the file." }
+    val entries = json.array("books")
     require(entries.size <= ReadingImportFile.MAX_BOOKS) { "Import up to 25,000 books at a time." }
     val skipped = mutableListOf<ImportIssue>()
-    val categories = profileCategories(json.array("categories"), skipped)
+    val emptyCategories = mutableSetOf<String>()
+    val categoryDetails = mutableMapOf<String, ImportedCategoryDetails>()
+    val categories = profileCategories(json.array("categories"), skipped, emptyCategories, categoryDetails)
     val books =
         entries.mapIndexedNotNull { index, entry ->
             readEntry({ skipped += ImportIssue("book ${index + 1}", entry.text("title"), it) }) {
                 profileBook(entry as? JsonObject ?: unreadable("This entry is not a book."), categories)
             }
+        }
+    val listed = entries.mapNotNull { it.text("contentHash")?.lowercase() }.toSet()
+    val referenced =
+        categories.filterKeys { it !in listed }.map { (hash, names) ->
+            ImportBook(hash, emptyList(), hash = hash, categories = names)
         }
     val notes =
         buildSet {
@@ -127,25 +138,36 @@ private fun profile(text: String): ReadingImportFile {
             }
             if (categories.isNotEmpty()) {
                 add(
-                    "Category names, membership and positions are included. Category types and ratings stay local.",
+                    "Categories can include types, ratings and ordered memberships.",
                 )
             }
         }
-    return ReadingImportFile("Reading Profile", books, notes, skipped)
+    return ReadingImportFile("Reading Profile", books + referenced, notes, skipped, emptyCategories, categoryDetails)
 }
 
 /** Maps each book hash to its category names and positions. A malformed category or member is skipped alone. */
 private fun profileCategories(
     values: JsonArray,
     skipped: MutableList<ImportIssue>,
+    emptyCategories: MutableSet<String>,
+    details: MutableMap<String, ImportedCategoryDetails>,
 ): Map<String, Map<String, Double?>> {
     val categories = mutableMapOf<String, MutableMap<String, Double?>>()
     values.forEachIndexed { index, value ->
         val name = value.text("name")
         val skip: (String) -> Unit = { skipped += ImportIssue("category ${index + 1}", name, it) }
-        for (entry in readEntry(skip) { categoryMembers(value) }.orEmpty()) {
+        val entries = readEntry(skip) { categoryMembers(value) } ?: return@forEachIndexed
+        val categoryName = requireNotNull(name)
+        readEntry(skip) { categoryDetails(value.jsonObject) }?.let { details[categoryName] = it }
+        if (entries.isEmpty()) emptyCategories += categoryName
+        for ((offset, entry) in entries.withIndex()) {
             val member = readEntry(skip) { categoryMember(entry) }
-            if (member != null) categories.getOrPut(member.first) { mutableMapOf() }[name.orEmpty()] = member.second
+            if (member !=
+                null
+            ) {
+                categories.getOrPut(member.first) { mutableMapOf() }[name.orEmpty()] =
+                    member.second ?: (offset + 1).toDouble()
+            }
         }
     }
     return categories
@@ -156,7 +178,7 @@ private fun categoryMembers(category: JsonElement): JsonArray {
     requireReadable(!name.isNullOrBlank() && name.length <= ImportBook.CATEGORY_LIMIT) {
         "Missing or invalid category name."
     }
-    return (category as? JsonObject)?.get("members") as? JsonArray ?: unreadable("This category has no member list.")
+    return readPart("Invalid category member list.") { category.jsonObject.array("members") }
 }
 
 private fun categoryMember(member: JsonElement): Pair<String, Double?> {
@@ -172,19 +194,20 @@ private fun categoryMember(member: JsonElement): Pair<String, Double?> {
     requireReadable(position == null || (position.isFinite() && kotlin.math.abs(position) <= MAX_POSITION)) {
         "Invalid category position."
     }
-    return hash to position
+    requireReadable(validHash.matches(hash.lowercase())) { "Invalid category member hash." }
+    return hash.lowercase() to position
 }
 
 private fun profileBook(
     json: JsonObject,
     categories: Map<String, Map<String, Double?>>,
 ): ImportBook {
-    val hash = json.string("contentHash")?.lowercase().orEmpty()
-    requireReadable(hash.matches(Regex("[a-f0-9]{64}"))) { "Invalid book content hash." }
+    val hash = json.string("contentHash")?.lowercase()
+    requireReadable(hash == null || validHash.matches(hash)) { "Invalid book content hash." }
     val edition = readPart("Invalid edition match.") { json["editionMatch"]?.jsonObject }
     val attempts =
         readPart("Invalid read-through.") {
-            json.getValue("readThroughs").jsonArray.map { row ->
+            json.array("readThroughs").map { row ->
                 val value = row.jsonObject
                 ImportedAttempt(
                     Instant.parse(value.getValue("startedAt").jsonPrimitive.content),
@@ -196,16 +219,19 @@ private fun profileBook(
         }
     val override = readPart("Invalid rating.") { json.rating("ratingOverride") }
     return ImportBook(
-        title = json.string("title") ?: unreadable("A book is missing its title."),
+        title = json.string("title") ?: hash ?: unreadable("Include a book title or content hash."),
         authors =
             readPart("Invalid author list.") {
-                json.getValue("authors").jsonArray.map {
+                json.array("authors").map {
                     require(it.jsonPrimitive.isString)
                     it.jsonPrimitive.content
                 }
             },
         hash = hash,
-        format = readPart("Unknown book format.") { BookFormat.valueOf(requireNotNull(json.string("format"))) },
+        format =
+            readPart("Unknown book format.") {
+                json.string("format")?.takeIf { json.string("title") != null }?.let(BookFormat::valueOf)
+            },
         edition = edition?.takeIf { it.string("provider") == "openlibrary" }?.string("editionId"),
         isbns = listOfNotNull(edition?.string("isbn10"), edition?.string("isbn13")).toSet(),
         rating = override ?: readPart("Invalid rating.") { json.rating("rating") },
@@ -225,7 +251,7 @@ private fun profileBook(
 private fun JsonElement.text(key: String): String? =
     ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-private fun JsonObject.array(key: String): JsonArray = get(key)?.jsonArray ?: JsonArray(emptyList())
+internal fun JsonObject.array(key: String): JsonArray = get(key)?.jsonArray ?: JsonArray(emptyList())
 
 private fun JsonObject.string(key: String): String? =
     get(key)?.takeUnless { it == JsonNull }?.jsonPrimitive?.let {
@@ -233,7 +259,7 @@ private fun JsonObject.string(key: String): String? =
         it.content
     }
 
-private fun JsonObject.rating(key: String) =
+internal fun JsonObject.rating(key: String) =
     get(key)
         ?.takeUnless {
             it == JsonNull
