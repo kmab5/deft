@@ -52,6 +52,9 @@ class RevisionIntegrationTest {
             val preview = repo.preview(original, edited)
             assertEquals(3, preview.changes.size)
             repo.apply(preview, preview.changes.toSet())
+            val summaries = repo.undoPreview().associate { it.group to (it.imported to it.restore) }
+            assertEquals("New" to "Old (file title)", summaries["Titles"])
+            assertEquals("No authors" to "Writer (file credits)", summaries["Author credits"])
             assertTrue(repo.preview(original, edited).changes.isEmpty())
             assertTrue(db.organizationDao().members().isEmpty())
             assertEquals(1, db.organizationDao().exclusions().size)

@@ -47,6 +47,29 @@ internal class ProfileRevisionRepository
 
         suspend fun history() = db.matchingDao().importHistory()
 
+        suspend fun undoPreview() =
+            db.withTransaction {
+                val entries = history()
+                if (entries.isEmpty()) return@withTransaction emptyList<UndoPreview>()
+                val names = db.organizationDao().authors().associate { it.id to it.name }
+                val extracted =
+                    db
+                        .organizationDao()
+                        .authorLinks()
+                        .filterNot { it.overridden }
+                        .sortedWith(compareBy({ it.position }, { it.authorId }))
+                        .groupBy { it.bookId }
+                val books = mutableMapOf<String, Pair<Long, String>>()
+                db.openHelper.readableDatabase.query("SELECT contentHash,id,title FROM books").use { cursor ->
+                    while (cursor.moveToNext()) books[cursor.getString(0)] = cursor.getLong(1) to cursor.getString(2)
+                }
+                entries.map { row ->
+                    val book = books[row.hash]
+                    val fileAuthors = extracted[book?.first].orEmpty().mapNotNull { names[it.authorId] }
+                    row.preview(names, book?.second ?: row.label, fileAuthors)
+                }
+            }
+
         suspend fun revert(ids: Set<Long>): Pair<Int, Int> =
             db.withTransaction {
                 val metadata = RevisionMetadata(db)

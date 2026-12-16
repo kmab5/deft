@@ -2,12 +2,12 @@ package com.kmab.deft.data.exchange
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.kmab.deft.core.database.entity.ImportUndoEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -23,11 +23,15 @@ internal class RevisionViewModel
         @param:ApplicationContext private val context: Context,
         private val repo: ProfileRevisionRepository,
     ) : ViewModel() {
+        var editedName by mutableStateOf("")
+            private set
+        var originalName by mutableStateOf("")
+            private set
         var review by mutableStateOf<RevisionReview?>(null)
             private set
         var selected by mutableStateOf(emptySet<RevisionChange>())
             private set
-        var history by mutableStateOf(emptyList<ImportUndoEntity>())
+        var history by mutableStateOf(emptyList<UndoPreview>())
             private set
         var busy by mutableStateOf(false)
             private set
@@ -46,6 +50,20 @@ internal class RevisionViewModel
                 withContext(Dispatchers.IO) {
                     if (baseline) repo.preview(read(uri), requireNotNull(edited)) else repo.preview(null, read(uri))
                 }
+            val name =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver
+                            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Selected file"
+                }
+            if (baseline) {
+                originalName = name
+            } else {
+                editedName = name
+                originalName = ""
+            }
             review = result
             selected = emptySet()
         }
@@ -63,16 +81,16 @@ internal class RevisionViewModel
                 repo.apply(requireNotNull(review), selected)
                 review = null
                 selected = emptySet()
-                history = repo.history()
+                history = repo.undoPreview()
                 message = "Applied $count changes."
             }
 
-        fun loadHistory() = work { history = repo.history() }
+        fun loadHistory() = work { history = repo.undoPreview() }
 
         fun revert(ids: Set<Long>) =
             work {
                 val (done, held) = repo.revert(ids)
-                history = repo.history()
+                history = repo.undoPreview()
                 review = null
                 message = "Reverted $done changes. Held $held because the local value changed."
             }
