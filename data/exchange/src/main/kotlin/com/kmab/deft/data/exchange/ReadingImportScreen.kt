@@ -1,7 +1,10 @@
 package com.kmab.deft.data.exchange
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
@@ -19,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -42,10 +50,10 @@ import com.kmab.deft.core.designsystem.icons.DeftActionIcons
 
 @Composable
 fun ReadingImportScreen(onBack: () -> Unit) {
-    var revision by androidx.compose.runtime.saveable
-        .rememberSaveable { mutableStateOf(false) }
-    if (revision) {
-        ProfileRevisionScreen { revision = false }
+    var destination by androidx.compose.runtime.saveable
+        .rememberSaveable { mutableStateOf("import") }
+    if (destination != "import") {
+        ProfileRevisionScreen(history = destination == "history") { destination = "import" }
         return
     }
     val vm = hiltViewModel<ReadingImportViewModel>()
@@ -58,24 +66,15 @@ fun ReadingImportScreen(onBack: () -> Unit) {
     val byId = remember(preview) { preview?.library.orEmpty().associateBy { it.id } }
     val duplicate = remember(preview, vm.decisions) { preview?.duplicateTargets(vm.decisions) == true }
     Column {
-        DeftSettingsTopBar("import reading data") {
-            IconButton(onClick = onBack) { Icon(DeftActionIcons.Back, "back") }
-        }
+        ImportNavigation(preview != null, vm.busy, onBack, vm::closePreview)
         if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         vm.message?.let { Text(it, Modifier.padding(16.dp), color = LocalDeftColors.current.text) }
         if (preview == null) {
             SkippedNotice(null, "show skipped items", vm.skipped, Modifier.padding(horizontal = 4.dp))
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Choose a full or partial profile JSON, or a Goodreads, StoryGraph or Hardcover CSV.",
-                )
-                Text("Match entries to books in your library and review changes before importing.")
-                DeftButton("choose file", choose, enabled = !vm.busy)
-                TextButton(
-                    onClick = { revision = true },
-                    enabled = !vm.busy,
-                ) { Text("compare, replace or revert profile edits") }
-            }
+            ImportOptions(!vm.busy, onEdit = { destination = "edit" }, onAdd = choose, onUndo = {
+                destination =
+                    "history"
+            })
         } else {
             LazyColumn(
                 Modifier.weight(1f).padding(horizontal = 16.dp),
@@ -100,8 +99,11 @@ fun ReadingImportScreen(onBack: () -> Unit) {
                         unread,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { vm.selectExact(true) }, enabled = !vm.busy) { Text("select exact") }
-                        TextButton(onClick = { vm.selectExact(false) }, enabled = !vm.busy) { Text("skip all") }
+                        TextButton(
+                            onClick = { vm.selectExact(true) },
+                            enabled = !vm.busy,
+                        ) { Text("Select exact matches") }
+                        TextButton(onClick = { vm.selectExact(false) }, enabled = !vm.busy) { Text("Clear selection") }
                     }
                     TextButton(onClick = choose, enabled = !vm.busy) { Text("choose another file") }
                 }
@@ -126,7 +128,7 @@ fun ReadingImportScreen(onBack: () -> Unit) {
                 Text("Two entries point to the same local book. Skip or rematch one.", Modifier.padding(16.dp))
             }
             DeftButton(
-                "import selected",
+                selectionLabel(vm.decisions.size, vm.standalone.size, fields),
                 { vm.apply(fields, fileOrder) },
                 modifier = Modifier.padding(16.dp).fillMaxWidth(),
                 enabled = !duplicate && !vm.busy && hasSelection(fields, vm.decisions, vm.standalone),
@@ -139,6 +141,33 @@ fun ReadingImportScreen(onBack: () -> Unit) {
             picking = -1
         }
     }
+}
+
+@Composable
+private fun ImportNavigation(
+    previewing: Boolean,
+    busy: Boolean,
+    onBack: () -> Unit,
+    closePreview: () -> Unit,
+) {
+    BackHandler(enabled = previewing) { closePreview() }
+    val back = if (previewing) closePreview else onBack
+    DeftSettingsTopBar(if (previewing) "Add reading data" else "Import reading data") {
+        IconButton(onClick = back, enabled = !busy) { Icon(DeftActionIcons.Back, "Back") }
+    }
+}
+
+private fun selectionLabel(
+    books: Int,
+    standalone: Int,
+    fields: Set<ImportField>,
+): String {
+    val categories = if (ImportField.CATEGORIES in fields) standalone else 0
+    return "Import " +
+        listOfNotNull(
+            counted(books, "book", "books").takeIf { books > 0 },
+            counted(categories, "category", "categories").takeIf { categories > 0 },
+        ).joinToString(" and ").ifEmpty { "selection" }
 }
 
 private fun hasSelection(
@@ -158,7 +187,7 @@ private fun ImportFieldsPanel(
     setFileOrder: (Boolean) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    TextButton(onClick = { expanded = !expanded }) { Text("data to import (${fields.size})") }
+    TextButton(onClick = { expanded = !expanded }) { Text("Choose data types · ${fields.size} selected") }
     if (expanded) {
         ImportField.entries.forEach { field ->
             ImportToggle(field.label, field in fields) { select(if (it) fields + field else fields - field) }
@@ -227,29 +256,30 @@ private fun ImportRowPanel(
     enabled: Boolean,
 ) {
     val book = row.source
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        HorizontalDivider()
+    var details by remember(row.source.hash, row.source.title) { mutableStateOf(false) }
+    ImportPanel {
         val title = if (book.title == book.hash) target?.title ?: book.title else book.title
         Text(title, style = DeftTypography.title)
         if (book.authors.isNotEmpty()) Text(book.authors.joinToString(", "))
-        Text(matchSummary(row, decision, target))
-        Text(importDetails(book), style = DeftTypography.body)
-        if (target != null) {
-            Text(if (target in row.candidates) row.match else "Manually selected book")
-            Text(localDetails(target), style = DeftTypography.body)
-            TextButton(
-                onClick = { onDecision(decision?.copy(useIncoming = !decision.useIncoming)) },
-                enabled = enabled,
+        Text(
+            if (target ==
+                null
             ) {
-                Text(
-                    if (decision?.useIncoming ==
-                        true
-                    ) {
-                        "Use incoming values on conflict ✓"
-                    } else {
-                        "Keep local values on conflict ✓"
-                    },
-                )
+                matchSummary(row, decision, null)
+            } else {
+                "Selected · ${target.title} · ${row.match.takeIf { target in row.candidates } ?: "manual match"}"
+            },
+        )
+        TextButton(onClick = {
+            details = !details
+        }) { Text(if (details) "Hide comparison" else "Compare data and conflict settings") }
+        if (details) {
+            Text(importDetails(book), style = DeftTypography.body)
+            if (target != null) {
+                Text(localDetails(target), style = DeftTypography.body)
+                ImportToggle("Use file values when data conflicts", decision?.useIncoming == true) {
+                    onDecision(decision?.copy(useIncoming = it))
+                }
             }
         }
         if (row.canCreate && (decision == null || decision.id != null)) {
@@ -300,7 +330,7 @@ private fun importDetails(book: ImportBook): String =
         if (book.categories.isNotEmpty()) {
             add(book.categories.entries.joinToString { (name, order) -> order?.let { "$name (#$it)" } ?: name })
         }
-    }.joinToString(" · ", prefix = "Incoming · ")
+    }.ifEmpty { listOf("no selected reading data") }.joinToString(" · ", prefix = "From file · ")
 
 private fun localDetails(target: ImportTarget): String =
     buildList {
@@ -343,11 +373,103 @@ private fun ImportTargetPicker(
                 OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search your library") })
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(results, key = { it.id }) { book ->
-                        TextButton(onClick = { onPick(book) }) { Text(book.label) }
+                        Column(Modifier.fillMaxWidth().clickable { onPick(book) }.padding(vertical = 10.dp)) {
+                            Text(book.title, style = DeftTypography.title)
+                            Text(
+                                listOf(
+                                    book.authors,
+                                    book.format,
+                                    book.hash.take(HASH_PREFIX),
+                                ).filter(String::isNotBlank).joinToString(" · "),
+                            )
+                        }
+                        HorizontalDivider()
                     }
                 }
             }
         },
         confirmButton = { DeftButton("close", onClose, style = DeftButtonStyle.Secondary) },
     )
+}
+
+@Composable
+internal fun ImportPanel(content: @Composable () -> Unit) {
+    val colors = LocalDeftColors.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surface,
+        contentColor = colors.text,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, colors.line),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+    }
+}
+
+@Composable
+internal fun ImportOptions(
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onAdd: () -> Unit,
+    onUndo: () -> Unit,
+) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ImportAction(
+            "Apply an edited profile",
+            "Apply categories, order, author credits and editions from your organized JSON.",
+            DeftActionIcons.Match,
+            enabled,
+            onEdit,
+        )
+        ImportAction(
+            "Add reading data",
+            "Add history, ratings, notes or categories from JSON or CSV. Existing members stay in place.",
+            DeftActionIcons.Folder,
+            enabled,
+            onAdd,
+        )
+        ImportAction(
+            "Undo metadata edits",
+            "Review imported titles, author credits and editions you can restore.",
+            DeftActionIcons.History,
+            enabled,
+            onUndo,
+        )
+    }
+}
+
+@Composable
+private fun ImportAction(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    open: () -> Unit,
+) {
+    val colors = LocalDeftColors.current
+    Surface(
+        onClick = open,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surface,
+        contentColor = colors.text,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, colors.line),
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = colors.accentText)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = DeftTypography.title)
+                Text(description, style = DeftTypography.body, color = colors.muted)
+            }
+            Icon(DeftActionIcons.ChevronRight, null)
+        }
+    }
 }

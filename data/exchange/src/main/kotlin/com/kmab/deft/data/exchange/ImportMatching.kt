@@ -7,7 +7,7 @@ import com.kmab.deft.core.model.sortTitle
 import java.time.Instant
 import java.util.Locale
 
-private const val HASH_PREFIX = 8
+internal const val HASH_PREFIX = 8
 
 internal data class ImportTarget(
     val id: Long,

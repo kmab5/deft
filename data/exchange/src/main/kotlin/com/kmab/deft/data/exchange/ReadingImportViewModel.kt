@@ -52,6 +52,14 @@ internal class ReadingImportViewModel
                 }
             }
 
+        fun closePreview() {
+            if (busy) return
+            preview = null
+            decisions = emptyMap()
+            standalone = emptySet()
+            message = null
+        }
+
         fun select(
             index: Int,
             decision: ImportDecision?,

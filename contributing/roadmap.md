@@ -1,6 +1,6 @@
 # Deft roadmap
 
-[Deft 1.3.1](https://github.com/kmab5/deft/releases/tag/v1.3.1-1) extends selective reading-data imports with edited-profile comparison, selected category replacement, and review and revert for book metadata and editions. The milestones below describe planned releases. Each builds on the accepted release before it.
+[Deft 1.3.2](https://github.com/kmab5/deft/releases/tag/v1.3.2-2) extends selective reading-data imports with edited-profile comparison, selected category replacement, and review and revert for book metadata and editions. The milestones below describe planned releases. Each builds on the accepted release before it.
 
 | Target | Planned work |
 | --- | --- |
