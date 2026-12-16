@@ -230,7 +230,7 @@ class ExportContractTest {
                     ExportEdition(
                         "OL1M",
                         "OL1W",
-                        "0123456789",
+                        "0807008095",
                         "9780807008096",
                         "Catalog, title",
                         listOf("A. Grey"),
@@ -241,12 +241,11 @@ class ExportContractTest {
         val category = ExportCategory("My shelf", emptyList(), mapOf(1L to 0.0), null)
         val data = ExportSnapshot(listOf(matched), listOf(category), emptyList(), ZoneOffset.UTC)
         val csv = CatalogCsv.write(data, format = ExportFormat.StoryGraph)
-        val actual = csv.trimEnd().replace("\r\n", "\n")
-        val expected =
-            checkNotNull(
-                javaClass.getResource("/storygraph.csv"),
-            ).readText().trimEnd().replace("\r\n", "\n")
-        assertEquals(expected, actual)
+        assertEquals(CatalogCsv.write(data).lineSequence().first(), csv.lineSequence().first())
+        val imported = ReadingImportFile.parse(csv.byteInputStream()).books.single()
+        assertEquals("Catalog, title", imported.title)
+        assertEquals(listOf("A. Grey"), imported.authors)
+        assertEquals(3.5, imported.rating)
         val hardcover = CatalogCsv.write(data, format = ExportFormat.Hardcover).trimEnd().replace("\r\n", "\n")
         val nativeTemplate = checkNotNull(javaClass.getResource("/hardcover.csv")).readText().trimEnd()
         assertEquals(nativeTemplate.replace("\r\n", "\n"), hardcover)
@@ -254,6 +253,42 @@ class ExportContractTest {
         val local = ExportSnapshot(listOf(book.copy(localIsbn13 = "9780441172719")), emptyList(), emptyList())
         assertTrue(
             CatalogCsv.write(local, unmatched = true, format = ExportFormat.StoryGraph).contains(",9780441172719,"),
+        )
+    }
+
+    @Test fun catalogsUseTheirOwnNamesAndIdentifiers() {
+        val credits =
+            listOf(
+                ProfileCredit(
+                    "A",
+                    "author",
+                    platformNames = mapOf("hardcover" to "Catalog A", "storygraph" to "Story A"),
+                ),
+                ProfileCredit("B", "author"),
+                ProfileCredit("C", "translator"),
+            )
+        val ids =
+            listOf(
+                ProfileIdentifier("hardcover", "edition", "edition", "43"),
+                ProfileIdentifier("hardcover", "book", "work", "42"),
+                ProfileIdentifier("goodreads", "book", "edition", "44"),
+                ProfileIdentifier("amazon", "asin", "edition", "B012345678"),
+            )
+        val record = book.copy(authors = listOf("A", "B"), credits = credits, identifiers = ids)
+        val data = ExportSnapshot(listOf(record), emptyList(), emptyList(), ZoneOffset.UTC)
+        val hardcover = CatalogCsv.write(data, format = ExportFormat.Hardcover)
+        val imported = ReadingImportFile.parse(hardcover.byteInputStream()).books.single()
+        assertEquals(listOf("Catalog A, B"), imported.authors)
+        assertEquals(ids.filter { it.provider != "goodreads" }.toSet(), imported.identifiers.toSet())
+        val story = CatalogCsv.write(data, format = ExportFormat.StoryGraph)
+        assertTrue(story.contains(",Story A,,B,"))
+        val goodreads = CatalogCsv.write(data)
+        assertTrue(
+            goodreads
+                .lineSequence()
+                .drop(1)
+                .first()
+                .startsWith("44,"),
         )
     }
 
@@ -296,7 +331,7 @@ class ExportContractTest {
                 ZoneOffset.ofHours(9),
             )
         val csv = CatalogCsv.write(data, unmatched = true, format = ExportFormat.StoryGraph)
-        assertTrue(csv.contains(",02/12/2026,2026/12/02-2026/12/02,1,"))
+        assertTrue(csv.contains(",2026/12/02,2026/12/02,"))
     }
 
     @Test fun cancelledPickerAndFailedShareDiscardOnlyTheirOwnPrivateFiles() =

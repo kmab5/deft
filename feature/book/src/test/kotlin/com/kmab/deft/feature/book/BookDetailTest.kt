@@ -10,8 +10,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.BookFileEntity
+import com.kmab.deft.core.database.entity.BookIdentifierEntity
 import com.kmab.deft.core.database.entity.EditionMatchEntity
 import com.kmab.deft.core.database.model.BookDetails
 import com.kmab.deft.core.designsystem.DeftNoticeHost
@@ -24,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.Instant
 
@@ -174,7 +177,7 @@ class BookDetailTest {
         compose.onNodeWithText("Parnassus Press").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("published").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("1968").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("isbn").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("file ISBN-13").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("9780547773742").performScrollTo().assertIsDisplayed()
     }
 
@@ -211,6 +214,37 @@ class BookDetailTest {
         compose.onNodeWithText("erase reading history").performClick()
         compose.waitForIdle()
         assertEquals(true, reset)
+    }
+
+    @Test fun editIdentifierInPaper() = saveIdentifier(false)
+
+    @Test fun editIdentifierInInk() = saveIdentifier(true)
+
+    private fun saveIdentifier(dark: Boolean) {
+        var saved: BookIdentifierEntity? = null
+        RuntimeEnvironment.setFontScale(1.5f)
+        try {
+            compose.setContent {
+                DeftTheme(darkTheme = dark) {
+                    androidx.compose.foundation.layout.Column {
+                        BookMetadataPanel(fixture(), BookMetadataActions({ _, row -> saved = row }, { _, _ -> }), false)
+                    }
+                }
+            }
+            compose.onNodeWithText("add identifier").performClick()
+            compose.onNodeWithText("choose identifier type").performClick()
+            compose.onNodeWithText("Royal Road fiction").performScrollTo().performClick()
+            compose.onNodeWithText("value").performScrollTo().performTextInput("12345")
+            compose.onNodeWithText("save").performScrollTo().performClick()
+            compose.runOnIdle {
+                assertEquals(
+                    BookIdentifierEntity(1, "royalroad", "fiction", "serial", "12345"),
+                    saved,
+                )
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+        }
     }
 
     private fun fixture(): BookDetails {

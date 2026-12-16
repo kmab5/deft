@@ -40,6 +40,28 @@
             "underline": false
           }
         }
+      ],
+      "identifiers": [
+        {
+          "provider": "hardcover",
+          "kind": "book",
+          "scope": "work",
+          "value": "12345"
+        }
+      ],
+      "credits": [
+        {
+          "name": "Ada Grey",
+          "role": "author",
+          "identity": "A. Grey",
+          "platformNames": {
+            "goodreads": "Ada Grey"
+          }
+        },
+        {
+          "name": "E. Vale",
+          "role": "translator"
+        }
       ]
     }
   ],

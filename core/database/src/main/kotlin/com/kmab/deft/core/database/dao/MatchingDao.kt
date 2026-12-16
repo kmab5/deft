@@ -104,7 +104,7 @@ interface MatchingDao {
         SELECT q.*, COALESCE(b.titleOverride, b.title) AS title, b.title AS originalTitle, b.ignored,
                b.titleOverride IS NOT NULL AS titleOverridden, b.coverPath AS originalCover,
                b.coverOverridePath IS NOT NULL AS coverOverridden, ba.overridden AS authorOverridden, b.hideExtractedAuthors,
-               b.isbn10, b.isbn13, a.name AS author
+               b.isbn10, b.isbn13, COALESCE(ba.creditName, a.name) AS author
         FROM matching_queue q JOIN books b ON b.id = q.bookId
         LEFT JOIN book_authors ba ON ba.bookId = b.id
         LEFT JOIN authors a ON a.id = ba.authorId

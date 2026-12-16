@@ -60,7 +60,7 @@ class OrganizationObservationTest : OrganizationFixture() {
                         value
                     }
                 assertEquals(
-                    "Renamed Author",
+                    "Original Author",
                     renamed.books
                         .single { it.book.id == a }
                         .book.authorsDisplay,

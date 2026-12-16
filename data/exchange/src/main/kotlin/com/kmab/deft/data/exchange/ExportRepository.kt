@@ -32,26 +32,32 @@ class ExportRepository internal constructor(
             val scope = selected?.intersect(eligible) ?: eligible
             val authors = organization.authors().associateBy { it.id }
             val credits = organization.effectiveAuthorLinks().filter { it.bookId in scope }.groupBy { it.bookId }
+            val identifiers = database.metadataDao().allIdentifiers().groupBy { it.bookId }
+            val contributors = database.metadataDao().allContributors().groupBy { it.bookId }
+            val names = organization.catalogNames().groupBy { it.authorId }
             val marks = annotations(scope)
             val tracking = database.trackingDao()
-            val reads =
-                tracking.statsReadThroughs().filter { it.bookId in scope }.groupBy({ it.bookId }, {
-                    ReadThrough(
-                        it.id,
-                        it.bookId,
-                        it.startedAt,
-                        it.endedAt,
-                        it.outcome,
-                        it.finishPromptShown,
-                        it.endZoneOffsetSeconds,
-                        rating = it.rating,
-                    )
-                })
+            val reads = readThroughs(scope)
             val books =
                 books(scope).map { book ->
                     val people = credits[book.id].orEmpty().mapNotNull { authors[it.authorId] }
+                    val credited =
+                        credits[book.id].orEmpty().mapNotNull { link ->
+                            val author = authors[link.authorId] ?: return@mapNotNull null
+                            val name = link.creditName ?: author.name
+                            val root = authors[author.identityId] ?: author
+                            ProfileCredit(
+                                name,
+                                "author",
+                                root.name.takeUnless { it == name },
+                                names[root.id].orEmpty().associate { it.catalog to it.name },
+                            )
+                        }
+                    val roles = contributors[book.id].orEmpty().map { ProfileCredit(it.name, it.role) }
                     book.copy(
-                        authors = people.map { it.name },
+                        identifiers = identifiers[book.id].orEmpty().map { it.portableIdentifier() },
+                        credits = credited + roles,
+                        authors = credited.map { it.name },
                         firstAuthorSortName = people.firstOrNull()?.sortName,
                         reads = reads[book.id].orEmpty(),
                         marks = marks[book.id].orEmpty(),
@@ -67,6 +73,20 @@ class ExportRepository internal constructor(
         }
     }
 
+    private suspend fun readThroughs(scope: Set<Long>) =
+        database.trackingDao().statsReadThroughs().filter { it.bookId in scope }.groupBy({ it.bookId }, {
+            ReadThrough(
+                it.id,
+                it.bookId,
+                it.startedAt,
+                it.endedAt,
+                it.outcome,
+                it.finishPromptShown,
+                it.endZoneOffsetSeconds,
+                rating = it.rating,
+            )
+        })
+
     private fun books(scope: Set<Long>): List<ExportBook> =
         buildList {
             val sql =
@@ -74,7 +94,7 @@ class ExportRepository internal constructor(
                 SELECT b.id, b.contentHash, COALESCE(b.titleOverride,b.title), b.format, b.addedAt,
                        b.rating, b.favorite, b.review, b.publisher, b.publishedDate, b.pageCount,
                        m.editionId, m.workId, m.isbn10, m.isbn13, m.canonicalTitle, m.canonicalAuthors,
-                       b.isbn10, b.isbn13, b.readerPrefsJson, b.ratingOverride
+                       b.isbn10, b.isbn13, b.readerPrefsJson, b.ratingOverride, b.hideExtractedAuthors
                 FROM books b LEFT JOIN edition_matches m ON b.id = m.bookId
                 WHERE b.ignored = 0 ORDER BY b.contentHash
                 """.trimIndent()
@@ -113,6 +133,7 @@ class ExportRepository internal constructor(
                         List(authors.length()) { index -> authors.getString(index) },
                     )
                 },
+            authorCreditsHidden = getInt(21) != 0,
             localIsbn10 = getString(17),
             localIsbn13 = getString(18),
             fixedPreferences = fixedPreferences(getString(19)),

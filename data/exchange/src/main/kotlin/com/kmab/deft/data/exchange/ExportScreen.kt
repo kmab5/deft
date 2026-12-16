@@ -87,7 +87,7 @@ fun ExportScreen(
             data
                 ?.books
                 .orEmpty()
-                .filter { it.edition == null }
+                .filter { !it.hasEditionIdentifier }
                 .mapTo(mutableSetOf()) { it.id }
         }
     val privacy = ExportPrivacy(reviews, notes, quotes, categories, editionIds)
@@ -160,8 +160,8 @@ private fun FormatPanel(
         Body(
             when (format) {
                 ExportFormat.Profile -> "A portable JSON profile of your reading history."
-                ExportFormat.Goodreads -> "Choose Goodreads import in Goodreads or StoryGraph."
-                ExportFormat.StoryGraph -> "For StoryGraph exports. For imports into StoryGraph, choose Goodreads CSV."
+                ExportFormat.Goodreads -> "In Goodreads, choose Import books."
+                ExportFormat.StoryGraph -> "Choose Import Goodreads in StoryGraph. Uses StoryGraph author names."
                 ExportFormat.Hardcover -> "In Hardcover, choose Import → Hardcover CSV (custom CSV)."
             },
         )
@@ -179,7 +179,7 @@ private fun ContentPanel(
     val isProfile = format == ExportFormat.Profile
     val included =
         remember(data, unmatched, isProfile) {
-            data.books.filter { isProfile || unmatched || it.edition != null }
+            data.books.filter { isProfile || unmatched || it.hasEditionIdentifier }
         }
     Panel("privacy & content", DeftActionIcons.Settings) {
         val reviewCount = remember(included) { included.count { !it.review.isNullOrBlank() } }
@@ -191,7 +191,7 @@ private fun ContentPanel(
             Toggle("quoted passages", "${data.quoteCount} available", privacy.quotes) {
                 setPrivacy(privacy.copy(quotes = it))
             }
-            Toggle("edition identifiers", "Open Library IDs and ISBNs", privacy.editionIds) {
+            Toggle("catalog identifiers", "Work, edition and serial identifiers, including ISBNs", privacy.editionIds) {
                 setPrivacy(privacy.copy(editionIds = it))
             }
         }

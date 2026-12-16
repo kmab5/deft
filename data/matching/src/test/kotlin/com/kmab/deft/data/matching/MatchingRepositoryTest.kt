@@ -157,7 +157,7 @@ class MatchingRepositoryTest {
             assertEquals(candidate.title, db.bookDao().getById(id)?.titleOverride)
             assertEquals(listOf("J. R. R. Tolkien"), db.bookDao().getAuthorNames(id))
             repository.apply(id, title = false, authors = true)
-            assertEquals(listOf("Other Writer", "J. R. R. Tolkien"), db.bookDao().getAuthorNames(id))
+            assertEquals(listOf("Other Writer", "J.R.R. Tolkien"), db.bookDao().getAuthorNames(id))
             assertFalse(db.organizationDao().authorLinks().all { it.overridden })
             assertNull(db.bookDao().getById(id)?.coverOverridePath)
         }

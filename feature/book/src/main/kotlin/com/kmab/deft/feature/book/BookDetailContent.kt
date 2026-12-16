@@ -82,6 +82,7 @@ internal fun BookDetailBody(
     clearRecord: () -> Unit,
     preparing: Boolean,
     backgroundPreparation: Boolean,
+    metadataActions: BookMetadataActions?,
     onRead: () -> Unit,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -110,6 +111,7 @@ internal fun BookDetailBody(
             metrics?.let { BookStatistics(it) }
             BookDescription(details.book.description)
             BookEdition(details)
+            metadataActions?.let { BookMetadataPanel(details, it, busy) }
             if (details.book.format == com.kmab.deft.core.model.BookFormat.TXT) TxtPreparationPanel(details)
             BookFiles(details.files)
         }
@@ -317,7 +319,8 @@ private fun BookEdition(details: BookDetails) {
             "publisher" to book.publisher,
             "published" to book.publishedDate,
             "language" to book.language,
-            "isbn" to (book.isbn13 ?: book.isbn10),
+            "file ISBN-10" to book.isbn10,
+            "file ISBN-13" to book.isbn13,
         ).filter { !it.second.isNullOrBlank() }
     EditionFields("edition", DeftActionIcons.Info, fields)
     details.matchedEdition?.let { match ->

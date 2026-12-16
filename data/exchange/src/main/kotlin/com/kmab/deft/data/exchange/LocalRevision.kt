@@ -27,7 +27,11 @@ internal suspend fun AppDatabase.localRevision(): ProfileRevision {
                         put(TITLE, c.getString(2))
                         put(
                             AUTHORS,
-                            JsonArray(credits[id].orEmpty().map { JsonPrimitive(people.getValue(it.authorId)) }),
+                            JsonArray(
+                                credits[id].orEmpty().map {
+                                    JsonPrimitive(it.creditName ?: people.getValue(it.authorId))
+                                },
+                            ),
                         )
                         editions[id]?.let { put(EDITION, it.portable()) }
                     }

@@ -60,10 +60,15 @@ internal class ReadingImportRepository
                                 require(original[choice.id] == it) { "Your library changed. Preview the file again." }
                             }
                         }
-                    val candidates = library.match(source).candidates.map { it.id }
-                    require(candidates == preview.rows[index].candidates.map { it.id }) {
+                    val prior = preview.rows[index]
+                    val current = library.match(prior.source)
+                    require(
+                        current.match == prior.match &&
+                            current.candidates.map { it.id } == prior.candidates.map { it.id },
+                    ) {
                         "Matching books changed. Preview the file again."
                     }
+                    db.importBookMetadata(target, source, choice)
                     history.merge(target, source, choice.useIncoming)
                     if (source.rating != null || source.review != null || source.favorite != null) {
                         mergeAssessment(target, source, choice.useIncoming)

@@ -14,6 +14,7 @@ data class OrganizedBook(
     val rating: Double? = null,
     val activeSeconds: Long = 0,
     val authorIds: List<Long> = emptyList(),
+    val creditNames: List<String> = emptyList(),
 )
 
 data class OrganizationStats(
@@ -46,6 +47,9 @@ data class AuthorSummary(
     val author: AuthorEntity,
     val books: List<OrganizedBook>,
     val stats: OrganizationStats,
+    val linked: List<AuthorEntity> = emptyList(),
+    val searchNames: List<String> = emptyList(),
+    val catalogNames: Map<String, String> = emptyMap(),
 )
 
 data class SeriesNext(

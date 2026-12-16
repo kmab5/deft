@@ -44,7 +44,7 @@ class ExportFormatFlowTest {
         listOf(
             Example("Goodreads CSV", "deft-books-", "csv", "Book Id,Title,Author,"),
             Example("Hardcover CSV", "deft-hardcover-", "csv", "Title,Author,Status,"),
-            Example("StoryGraph CSV", "deft-storygraph-", "csv", "Title,Authors,Contributors,ISBN/UID,"),
+            Example("StoryGraph CSV", "deft-storygraph-", "csv", "Book Id,Title,Author,"),
             Example("Reading Profile", "deft-profile-", "json", "{"),
         )
 

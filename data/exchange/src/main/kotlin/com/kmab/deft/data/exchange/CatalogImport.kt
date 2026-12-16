@@ -122,7 +122,14 @@ private fun csvBook(
     }
     return ImportBook(
         title = fields.getValue("Title"),
-        authors = listOfNotNull(fields.field("Author", "Authors")),
+        authors =
+            listOfNotNull(fields.field("Author", "Authors")) +
+                fields
+                    .field("Additional Authors")
+                    .orEmpty()
+                    .split(", ")
+                    .filter(String::isNotBlank),
+        identifiers = fields.catalogIdentifiers(),
         isbns = listOfNotNull(fields.field("ISBN", "ISBN 10"), fields.field("ISBN13", "ISBN 13", "ISBN/UID")).toSet(),
         rating = rounded,
         review = fields.field("My Review", "Review"),
@@ -138,6 +145,23 @@ private fun csvBook(
                 .associateWith { null },
     )
 }
+
+private fun Map<String, String>.catalogIdentifiers() =
+    buildList {
+        field("Book Id")?.let { add(ProfileIdentifier("goodreads", "book", "edition", it)) }
+        field("Hardcover Book ID")?.let { add(ProfileIdentifier("hardcover", "book", "work", it)) }
+        field("Hardcover Edition ID")?.let { add(ProfileIdentifier("hardcover", "edition", "edition", it)) }
+        field("ASIN")?.let { add(ProfileIdentifier("amazon", "asin", "edition", it)) }
+        field("ISBN", "ISBN 10")?.let { raw ->
+            if (isbnKey(raw) != null) {
+                val digits = raw.filter { it.isDigit() || it.uppercaseChar() == 'X' }
+                add(ProfileIdentifier("isbn", "isbn${digits.length}", "edition", digits))
+            }
+        }
+        field("ISBN13", "ISBN 13", "ISBN/UID")?.let(::isbnKey)?.let {
+            add(ProfileIdentifier("isbn", "isbn13", "edition", it))
+        }
+    }.mapNotNull { it.normalized() }
 
 private fun Map<String, String>.field(vararg names: String): String? =
     names.firstNotNullOfOrNull { get(it)?.takeIf(String::isNotBlank) }

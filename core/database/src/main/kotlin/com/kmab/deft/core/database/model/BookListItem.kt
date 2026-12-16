@@ -17,4 +17,5 @@ data class BookListItem(
     val totalProgression: Double = 0.0,
     val fileLocation: String = "",
     val authorSortName: String = "",
+    val authorSearchNames: String = "",
 )

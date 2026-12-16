@@ -49,7 +49,7 @@ _Avoid_: Tag, kind
 A category of type Series, whose books have numbered positions (1, 2, 2.5…).
 
 **Author**:
-A person credited on a book, gathered automatically and mergeable when spelled differently.
+A person credited with authorship. A reader can link pen names for browsing and search while each book retains its credited name.
 
 ## Reading
 
@@ -89,6 +89,15 @@ A saved place in a book.
 A note attached to a whole page of a PDF, DjVu or CBZ book.
 
 ## Exchange
+
+**Credited name**:
+The name attached to a particular book and role. Linking an author's pen name to their other work preserves the credit printed on each book.
+
+**Author identity**:
+The names Deft groups together for author browsing and search. Identical normalized names share an identity. A reader can link or unlink other names and choose a preferred name for a catalog.
+
+**Catalog identifier**:
+A provider's identifier for a work, a particular edition, or an online serial. Its scope determines which records it can match.
 
 **Edition match**:
 The reader-confirmed link between a book and a published edition (ISBN and catalogue IDs).

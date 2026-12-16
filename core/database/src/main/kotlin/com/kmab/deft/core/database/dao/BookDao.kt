@@ -11,6 +11,31 @@ import com.kmab.deft.core.model.BookSort
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
+private const val AUTHOR_DISPLAY = """
+ COALESCE((SELECT group_concat(name, ', ') FROM (
+    SELECT COALESCE(ba.creditName, a.name) AS name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
+    WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors,
+        (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id))
+    ORDER BY ba.position, a.id)), '')
+"""
+
+private const val AUTHOR_SEARCH_NAMES = """
+ COALESCE((SELECT group_concat(names.name, char(10)) FROM book_authors ba
+ JOIN authors credit ON credit.id = ba.authorId
+ JOIN (
+    SELECT COALESCE(identityId, id) AS identity, name FROM authors
+    UNION SELECT COALESCE(a.identityId, a.id), x.aliasNormalizedName FROM author_aliases x
+        JOIN authors a ON a.id = x.authorId
+    UNION SELECT authorId, name FROM author_catalog_names
+    UNION SELECT COALESCE(a.identityId, a.id), c.creditName FROM book_authors c JOIN authors a ON a.id = c.authorId
+        JOIN books source ON source.id = c.bookId
+        WHERE c.creditName IS NOT NULL AND c.overridden = MAX(source.hideExtractedAuthors,
+            (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = source.id))
+ ) names ON names.identity = COALESCE(credit.identityId, credit.id)
+ WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors,
+    (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id))), '')
+"""
+
 @Dao
 // Book metadata, library visibility, and reading position share one stable identity.
 @Suppress("TooManyFunctions")
@@ -24,6 +49,9 @@ abstract class BookDao {
             "AND (metadataError IS NULL OR (format = 'PDF' AND metadataError = 'Could not open PDF'))",
     )
     abstract suspend fun fixedBooksWithoutMetadata(): List<Long>
+
+    @Query("SELECT DISTINCT bookId FROM book_authors WHERE overridden = 0 AND creditName IS NULL")
+    abstract suspend fun booksMissingFileCredits(): List<Long>
 
     @Query(
         "SELECT id FROM books WHERE format IN (:formats) " +
@@ -83,7 +111,8 @@ abstract class BookDao {
     @Query(
         """
  SELECT b.id, COALESCE(b.titleOverride, b.title) AS title, b.sortTitle,
- COALESCE((SELECT group_concat(name, ', ') FROM (SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id)), '') AS authorsDisplay,
+ $AUTHOR_DISPLAY AS authorsDisplay,
+ $AUTHOR_SEARCH_NAMES AS authorSearchNames,
  b.format, COALESCE(b.coverOverridePath, b.coverPath) AS coverPath, b.addedAt, b.lastReadAt, b.totalProgression,
  COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
  COALESCE((SELECT f.displayPath FROM book_files f WHERE f.bookId = b.id ORDER BY f.missing, f.displayPath COLLATE NOCASE, f.id LIMIT 1), '') AS fileLocation,
@@ -96,7 +125,8 @@ abstract class BookDao {
     @Query(
         """
  SELECT b.id, COALESCE(b.titleOverride, b.title) AS title, b.sortTitle,
- COALESCE((SELECT group_concat(name, ', ') FROM (SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id)), '') AS authorsDisplay,
+ $AUTHOR_DISPLAY AS authorsDisplay,
+ $AUTHOR_SEARCH_NAMES AS authorSearchNames,
  b.format, COALESCE(b.coverOverridePath, b.coverPath) AS coverPath, b.addedAt, b.lastReadAt, b.totalProgression,
  COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
  COALESCE((SELECT f.displayPath FROM book_files f WHERE f.bookId = b.id ORDER BY f.missing, f.displayPath COLLATE NOCASE, f.id LIMIT 1), '') AS fileLocation,
@@ -111,7 +141,7 @@ abstract class BookDao {
 
     @Query(
         """
-      SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
+      SELECT COALESCE(ba.creditName, a.name) AS name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
       WHERE ba.bookId = :id AND ba.overridden =
         MAX((SELECT hideExtractedAuthors FROM books WHERE id = :id), (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = :id))
       ORDER BY ba.position, a.id
@@ -121,7 +151,7 @@ abstract class BookDao {
 
     @Query(
         """
-      SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
+      SELECT COALESCE(ba.creditName, a.name) AS name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
       WHERE ba.bookId = :id AND ba.overridden =
         MAX((SELECT hideExtractedAuthors FROM books WHERE id = :id), (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = :id))
       ORDER BY ba.position, a.id
@@ -143,7 +173,8 @@ abstract class BookDao {
     @Query(
         """
  SELECT b.id, COALESCE(b.titleOverride, b.title) AS title, b.sortTitle,
- COALESCE((SELECT group_concat(name, ', ') FROM (SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id)), '') AS authorsDisplay,
+ $AUTHOR_DISPLAY AS authorsDisplay,
+ $AUTHOR_SEARCH_NAMES AS authorSearchNames,
  b.format, COALESCE(b.coverOverridePath, b.coverPath) AS coverPath, b.addedAt, b.lastReadAt, b.totalProgression,
  COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
  COALESCE((SELECT f.displayPath FROM book_files f WHERE f.bookId = b.id ORDER BY f.missing, f.displayPath COLLATE NOCASE, f.id LIMIT 1), '') AS fileLocation,

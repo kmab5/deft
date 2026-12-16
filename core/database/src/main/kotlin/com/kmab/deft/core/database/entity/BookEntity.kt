@@ -41,4 +41,6 @@ data class BookEntity(
     val readerPrefsJson: String? = null,
     val converterMetadataVersion: Int? = null,
     val ratingOverride: Double? = null,
+    @ColumnInfo(defaultValue = "0") val epubCreditsIndexed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val contributorsEdited: Boolean = false,
 )

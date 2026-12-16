@@ -2,8 +2,10 @@ package com.kmab.deft.core.database
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.kmab.deft.core.database.entity.BookContributorEntity
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.BookFileEntity
+import com.kmab.deft.core.database.entity.BookIdentifierEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookSort
 import kotlinx.coroutines.flow.first
@@ -65,6 +67,27 @@ class BookDaoTest {
             lastSeenAt = Instant.EPOCH,
         ),
     )
+
+    @Test fun removingOneIdentifierKeepsOtherScopesAndContributorRoles() =
+        runBlocking {
+            val id = book()
+            val metadata = db.metadataDao()
+            val edition = BookIdentifierEntity(id, "hardcover", "edition", "edition", "42")
+            val work = edition.copy(kind = "book", scope = "work")
+            metadata.insertIdentifier(edition)
+            metadata.insertIdentifier(work)
+            metadata.editIdentifier(edition, null)
+            assertEquals(listOf(work), metadata.identifiers(id))
+            val translator = BookContributorEntity(id, 0, "translator", "Jamie")
+            val narrator = translator.copy(position = 1, role = "narrator")
+            metadata.appendContributor(translator)
+            metadata.appendContributor(narrator)
+            assertEquals(listOf(translator, narrator), metadata.contributors(id))
+            assertTrue(db.bookDao().getAuthorNames(id).isEmpty())
+            db.bookDao().forget(id)
+            assertTrue(metadata.contributors(id).isEmpty())
+            assertTrue(metadata.identifiers(id).isEmpty())
+        }
 
     private suspend fun list(
         missing: Boolean = false,

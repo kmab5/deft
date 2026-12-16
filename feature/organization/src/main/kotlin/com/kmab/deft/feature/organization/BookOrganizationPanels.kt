@@ -48,12 +48,10 @@ fun BookAuthorLinks(
     val authors =
         remember(snapshot, bookId) {
             val byId = snapshot?.authors.orEmpty().associate { it.author.id to it.author }
-            snapshot
-                ?.books
-                ?.firstOrNull { it.book.id == bookId }
-                ?.authorIds
-                .orEmpty()
-                .mapNotNull(byId::get)
+            val book = snapshot?.books?.firstOrNull { it.book.id == bookId }
+            book?.authorIds.orEmpty().mapIndexedNotNull { index, id ->
+                byId[id]?.let { it.copy(name = book?.creditNames?.getOrNull(index) ?: it.name) }
+            }
         }
     if (authors.isEmpty()) {
         BookAuthorText(fallback)
@@ -116,7 +114,7 @@ internal fun BookByline(
                 IconButton({ showAuthors = false }) { Icon(DeftActionIcons.Close, "close") }
             }
             LazyColumn {
-                items(authors, key = { it.id }) { author ->
+                items(authors) { author ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
                             showAuthors = false

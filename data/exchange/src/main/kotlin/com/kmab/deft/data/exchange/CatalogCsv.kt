@@ -16,11 +16,6 @@ internal object CatalogCsv {
             "Number of Pages,Year Published,Original Publication Year,Date Read,Date Added," +
             "Bookshelves,Bookshelves with positions," +
             "Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies"
-    private const val STORYGRAPH_HEADER =
-        "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read," +
-            "Dates Read,Read Count,Moods,Pace,Character- or Plot-Driven?,Strong Character Development?," +
-            "Loveable Characters?,Diverse Characters?,Flawed Characters?,Star Rating,Review,Content Warnings," +
-            "Content Warning Description,Tags,Owned?"
     private const val HARDCOVER_HEADER =
         "Title,Author,Status,Privacy,Hardcover Book ID,Hardcover Edition ID,ISBN 10,ISBN 13,ASIN,Media," +
             "Country Code,Language Code,Binding,Pages,Duration in Seconds,Publish Date,Publisher,Genres,Moods," +
@@ -28,7 +23,6 @@ internal object CatalogCsv {
             "Review Contains Spoilers," +
             "Sponsored Review,Review Date,Review URL,Review Media URL,Private Notes,Owned,Compilation"
     private val hardcoverColumns = HARDCOVER_HEADER.split(',')
-    private val storyDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
     private const val YEAR_DIGITS = 4
     private val date = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.ROOT)
     private val separators = Regex("[^\\p{L}\\p{N}]+")
@@ -44,15 +38,14 @@ internal object CatalogCsv {
         buildString {
             val (header, fields) =
                 when (format) {
-                    ExportFormat.Goodreads -> HEADER to CsvBook::goodreads
-                    ExportFormat.StoryGraph -> STORYGRAPH_HEADER to CsvBook::storyGraph
+                    ExportFormat.Goodreads, ExportFormat.StoryGraph -> HEADER to CsvBook::goodreads
                     ExportFormat.Hardcover -> HARDCOVER_HEADER to CsvBook::hardcover
                     ExportFormat.Profile -> error("Reading Profile requires the JSON writer.")
                 }
             append(header).append("\r\n")
             val shelves = if (categories) categoryShelves(snapshot.categories) else emptyMap()
-            snapshot.books.filter { it.edition != null || unmatched }.forEach { book ->
-                val row = CsvBook(book, snapshot.zone, shelves[book.id].orEmpty(), reviews)
+            snapshot.books.filter { it.hasEditionIdentifier || unmatched }.forEach { book ->
+                val row = CsvBook(book, snapshot.zone, shelves[book.id].orEmpty(), reviews, format)
                 val values = fields(row)
                 append(values.joinToString(",") { escape(it?.toString().orEmpty()) }).append("\r\n")
             }
@@ -63,6 +56,7 @@ internal object CatalogCsv {
         private val zone: ZoneId,
         categoryNames: List<String>,
         includeReview: Boolean,
+        private val format: ExportFormat,
     ) {
         private val shelves = categoryNames.filter(String::isNotBlank).distinct().joinToString(", ")
         private val review = book.review.takeIf { includeReview }
@@ -71,11 +65,43 @@ internal object CatalogCsv {
         private val end = last?.endedAt?.atZone(last.zone())
         private val added = book.addedAt.atZone(zone)
         private val isbn10 =
-            (book.edition?.let { it.isbn10 } ?: book.localIsbn10.takeIf { book.edition == null })
-                ?.takeIf(isbn::matches)
+            (
+                identifier("isbn", "isbn10", "edition") ?: book.exchangeEdition?.let { it.isbn10 }
+                    ?: book.localIsbn10.takeIf { book.exchangeEdition == null }
+            )?.takeIf(book.identifiers::admitsIsbn)?.takeIf(isbn::matches)
         private val isbn13 =
-            (book.edition?.let { it.isbn13 } ?: book.localIsbn13.takeIf { book.edition == null })
-                ?.takeIf(isbn::matches)
+            (
+                identifier("isbn", "isbn13", "edition") ?: book.exchangeEdition?.let { it.isbn13 }
+                    ?: book.localIsbn13.takeIf { book.exchangeEdition == null }
+            )?.takeIf(book.identifiers::admitsIsbn)?.takeIf(isbn::matches)
+
+        private fun identifier(
+            provider: String,
+            kind: String,
+            scope: String,
+        ): String? =
+            book.identifiers
+                .filter { it.provider == provider && it.kind == kind && it.scope == scope }
+                .singleOrNull()
+                ?.value
+
+        private val names: List<String>
+            get() {
+                val catalog = format.name.lowercase(Locale.ROOT)
+                val credits = book.credits.filter { it.role == "author" }
+                if (credits.any { catalog in it.platformNames }) {
+                    return credits.map {
+                        it.platformNames[catalog]
+                            ?: it.name
+                    }
+                }
+                return book.exchangeEdition
+                    ?.authors
+                    .orEmpty()
+                    .takeIf { format != ExportFormat.Goodreads && it.isNotEmpty() }
+                    ?: book.authors
+            }
+
         private val shelf =
             when (book.state) {
                 BookState.FINISHED -> "read"
@@ -86,14 +112,14 @@ internal object CatalogCsv {
 
         fun goodreads(): List<Any?> =
             listOf(
-                "",
-                book.title,
-                book.authors.firstOrNull(),
-                book.firstAuthorSortName,
-                book.authors.drop(1).joinToString(", "),
+                identifier("goodreads", "book", "edition"),
+                if (format == ExportFormat.StoryGraph) catalogTitle else book.title,
+                names.firstOrNull() ?: if (format == ExportFormat.StoryGraph) "Unknown author" else "",
+                book.firstAuthorSortName.takeIf { names.firstOrNull() == book.authors.firstOrNull() },
+                names.drop(1).joinToString(", "),
                 isbn10,
                 isbn13,
-                book.rating?.roundToInt() ?: 0,
+                if (format == ExportFormat.StoryGraph) book.rating ?: 0 else book.rating?.roundToInt() ?: 0,
                 "",
                 book.publisher,
                 book.format,
@@ -112,13 +138,7 @@ internal object CatalogCsv {
                 "",
             )
 
-        private val catalogTitle get() = book.edition?.title?.takeIf(String::isNotBlank) ?: book.title
-        private val catalogAuthors get() =
-            book.edition
-                ?.authors
-                .orEmpty()
-                .ifEmpty { book.authors }
-                .joinToString(", ")
+        private val catalogTitle get() = book.exchangeEdition?.title?.takeIf(String::isNotBlank) ?: book.title
 
         fun hardcover(): List<Any?> {
             val status =
@@ -143,7 +163,10 @@ internal object CatalogCsv {
             val values =
                 mapOf(
                     "Title" to catalogTitle,
-                    "Author" to catalogAuthors,
+                    "Author" to names.joinToString(", "),
+                    "Hardcover Book ID" to identifier("hardcover", "book", "work"),
+                    "Hardcover Edition ID" to identifier("hardcover", "edition", "edition"),
+                    "ASIN" to identifier("amazon", "asin", "edition"),
                     "Status" to status,
                     "Privacy" to "Private",
                     "ISBN 10" to isbn10,
@@ -160,39 +183,6 @@ internal object CatalogCsv {
                     "Review" to review,
                 )
             return hardcoverColumns.map(values::get)
-        }
-
-        fun storyGraph(): List<Any?> {
-            val dates =
-                finished.sortedByDescending { it.endedAt }.mapNotNull { read ->
-                    val ended = read.endedAt?.atZone(read.zone()) ?: return@mapNotNull null
-                    "${read.startedAt.atZone(ended.zone).format(date)}-${ended.format(date)}"
-                }
-            return listOf(
-                catalogTitle,
-                catalogAuthors,
-                "",
-                isbn13 ?: isbn10,
-                "digital",
-                shelf,
-                added.format(storyDate),
-                end?.format(storyDate),
-                dates.joinToString(", "),
-                finished.size,
-                "",
-                "",
-                "",
-                "",
-                "",
-                "",
-                "",
-                book.rating,
-                review,
-                "",
-                "",
-                shelves,
-                "",
-            )
         }
 
         private fun ReadThrough.zone() = endZoneOffsetSeconds?.let(ZoneOffset::ofTotalSeconds) ?: zone

@@ -77,6 +77,7 @@ fun NavGraphBuilder.bookGraph(
                     openCategory = { navController.navigate("category/$it") },
                     openBook = { navController.navigate("book/$it") },
                 ),
+                metadataActions = viewModel.metadataActions,
                 preparing = preparing,
                 backgroundPreparation = state.details?.book?.contentHash in activeBooks,
                 onMatch = { onMatch(setOf(bookId)) },

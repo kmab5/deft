@@ -47,14 +47,16 @@ internal class OrganizationSnapshots(
         return dao
             .books()
             .map { row ->
-                val authorIds = byBook[row.book.id].orEmpty().map { it.authorId }
-                val names = authorIds.mapNotNull { authors[it]?.name }.joinToString(", ")
+                val credits = byBook[row.book.id].orEmpty()
+                val authorIds = credits.map { authors[it.authorId]?.identityId ?: it.authorId }
+                val names = credits.map { it.creditName ?: authors.getValue(it.authorId).name }
                 OrganizedBook(
-                    row.book.copy(authorsDisplay = names),
+                    row.book.copy(authorsDisplay = names.joinToString(", ")),
                     states[row.book.id] ?: BookState.NOT_STARTED,
                     row.rating,
                     seconds[row.book.id] ?: 0,
                     authorIds,
+                    names,
                 )
             }.sortedWith(compareBy<OrganizedBook> { it.book.sortTitle.lowercase(Locale.ROOT) }.thenBy { it.book.id })
     }
@@ -100,12 +102,16 @@ internal class OrganizationSnapshots(
             }
     }
 
-    private fun authorSummaries(
+    private suspend fun authorSummaries(
         authors: Map<Long, AuthorEntity>,
         links: List<BookAuthorEntity>,
         indexedBooks: Map<Long, OrganizedBook>,
     ): List<AuthorSummary> {
-        val authorBooks = links.groupBy { it.authorId }
+        fun identity(id: Long) = authors[id]?.identityId ?: id
+        val authorBooks = links.groupBy { identity(it.authorId) }
+        val grouped = authors.values.filter { it.identityId != null }.groupBy { it.identityId }
+        val aliases = db.organizationDao().authorAliases().groupBy { identity(it.authorId) }
+        val catalog = db.organizationDao().catalogNames().groupBy { it.authorId }
         return authors.values
             .sortedWith(
                 compareBy<AuthorEntity> {
@@ -120,7 +126,13 @@ internal class OrganizationSnapshots(
                         .sortedWith(
                             compareBy<OrganizedBook> { it.book.sortTitle.lowercase(Locale.ROOT) }.thenBy { it.book.id },
                         )
-                items.takeIf { it.isNotEmpty() }?.let { AuthorSummary(author, it, it.stats()) }
+                if (items.isEmpty()) return@mapNotNull null
+                val linked = grouped[author.id].orEmpty()
+                val preferred = catalog[author.id].orEmpty().associate { it.catalog to it.name }
+                val searchNames =
+                    linked.map { it.name } + aliases[author.id].orEmpty().map { it.aliasNormalizedName } +
+                        preferred.values + authorBooks[author.id].orEmpty().mapNotNull { it.creditName }
+                AuthorSummary(author, items, items.stats(), linked, searchNames.distinct(), preferred)
             }
     }
 

@@ -1,7 +1,10 @@
 package com.kmab.deft.library.organization
 
+import com.kmab.deft.core.database.entity.AuthorAliasEntity
 import com.kmab.deft.core.model.AuthorNames
+import com.kmab.deft.core.model.BookSort
 import com.kmab.deft.core.model.ReadThroughOutcome
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,7 +49,7 @@ class AuthorRulesTest : OrganizationFixture() {
             invalid { repo.renameAuthor(999, "Nobody") }
         }
 
-    @Test fun mergePreservesEffectiveOverridesAndDeduplicatesLinks() =
+    @Test fun linkGroupsBooksWhileRescansAndUnlinkPreserveEffectiveCredits() =
         runBlocking {
             val book = book("Book")
             db.authorDao().setBookAuthors(book, listOf("Source Writer", "Target Writer", "Other Writer"))
@@ -58,9 +61,9 @@ class AuthorRulesTest : OrganizationFixture() {
             )
             repo.renameAuthor(source, "Source Renamed")
             repo.mergeAuthors(source, target)
-            assertEquals(listOf("Target Writer"), db.bookDao().getAuthorNames(book))
-            assertEquals(target, db.authorDao().getOrCreate("Source Writer"))
-            assertEquals(target, db.authorDao().getOrCreate("Source Renamed"))
+            assertEquals(listOf("Source Writer"), db.bookDao().getAuthorNames(book))
+            assertEquals(source, db.authorDao().getOrCreate("Source Writer"))
+            assertEquals(source, db.authorDao().getOrCreate("Source Renamed"))
             assertEquals(
                 target,
                 repo
@@ -70,7 +73,7 @@ class AuthorRulesTest : OrganizationFixture() {
                     .author.id,
             )
             db.authorDao().setBookAuthors(book, listOf("Source Writer", "Other Writer"))
-            assertEquals(listOf("Target Writer"), db.bookDao().getAuthorNames(book))
+            assertEquals(listOf("Source Writer"), db.bookDao().getAuthorNames(book))
             assertEquals(
                 AuthorNames.normalizedKey("Target Writer"),
                 repo
@@ -81,6 +84,52 @@ class AuthorRulesTest : OrganizationFixture() {
             )
             invalid { repo.mergeAuthors(target, target) }
             invalid { repo.mergeAuthors(source, target) }
+            repo.setCatalogName(target, "goodreads", "A Writer")
+            assertTrue(
+                "A Writer" in
+                    repo
+                        .get()
+                        .authors
+                        .single()
+                        .searchNames,
+            )
+            repo.unlinkAuthor(source)
+            assertEquals(
+                source,
+                repo
+                    .get()
+                    .authors
+                    .single()
+                    .author.id,
+            )
+            assertEquals(listOf("Source Writer"), db.bookDao().getAuthorNames(book))
+        }
+
+    @Test fun legacyAliasesRecoverTheirCreditsAndCanBeSeparated() =
+        runBlocking {
+            val canonical = db.authorDao().getOrCreate("Samuel Clemens")
+            db.authorDao().addAlias(AuthorAliasEntity("mark twain", canonical, recoverOnScan = true))
+            val first = book("A")
+            val other = book("B")
+            db.authorDao().setBookAuthors(first, listOf("Mark Twain", "Another Writer"))
+            db.authorDao().setBookAuthors(other, listOf("Samuel Clemens"))
+            val recovered = db.authorDao().getOrCreate("Mark Twain")
+            repo.setCatalogName(canonical, "hardcover", "S. L. Clemens")
+            val books = db.bookDao().observeList(true, emptySet(), BookSort.TITLE).first()
+            assertTrue(books.all { "Mark Twain" in it.authorSearchNames && "S. L. Clemens" in it.authorSearchNames })
+            assertEquals("Mark Twain, Another Writer", books.first().authorsDisplay)
+            assertEquals(
+                2,
+                repo
+                    .get()
+                    .authors
+                    .first { it.author.id == canonical }
+                    .stats.total,
+            )
+            repo.unlinkAuthor(recovered)
+            val separate = db.bookDao().observeList(true, emptySet(), BookSort.TITLE).first()
+            assertTrue("Mark Twain" !in separate.last().authorSearchNames)
+            assertEquals(listOf("Mark Twain", "Another Writer"), db.bookDao().getAuthorNames(first))
         }
 
     @Test fun coAuthorsReceiveFullTimeAndIgnoredBooksDisappearWithoutLosingRows() =

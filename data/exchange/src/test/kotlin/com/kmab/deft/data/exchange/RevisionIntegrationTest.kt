@@ -4,8 +4,10 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.entity.BookAuthorEntity
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.EditionMatchEntity
+import com.kmab.deft.core.database.entity.ImportUndoEntity
 import com.kmab.deft.core.model.BookFormat
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -92,6 +94,30 @@ class RevisionIntegrationTest {
                     .conflict,
             )
             assertEquals("Later", db.bookDao().getById(book.id)?.titleOverride)
+        }
+
+    @Test fun legacyAuthorUndoReadsTheNumericCreditList() =
+        runBlocking {
+            val hash = "a".repeat(64)
+            seed(profile("""{"books":[{"contentHash":"$hash","title":"Book","authors":["Writer"]}]}"""))
+            val book = requireNotNull(db.bookDao().findByHash(hash))
+            val prior = db.authorDao().getOrCreate("First")
+            val applied = db.authorDao().getOrCreate("Second")
+            db.organizationDao().putAuthorLinks(listOf(BookAuthorEntity(book.id, applied, 0, true, "Second")))
+            db.matchingDao().logImport(
+                ImportUndoEntity(
+                    batch = "1.3",
+                    hash = hash,
+                    label = "Book",
+                    field = AUTHORS,
+                    previous = "[$prior]",
+                    applied = "[$applied]",
+                ),
+            )
+            val entry = repo.history().single()
+            assertEquals("First", repo.undoPreview().single().restore)
+            assertEquals(1 to 0, repo.revert(setOf(entry.id)))
+            assertEquals(listOf("First"), db.bookDao().getAuthorNames(book.id))
         }
 
     @Test fun partialProfileAndStalePreviewCannotRemoveUnrelatedData() =

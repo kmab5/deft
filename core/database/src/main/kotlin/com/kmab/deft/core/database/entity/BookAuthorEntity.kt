@@ -27,4 +27,5 @@ data class BookAuthorEntity(
     val authorId: Long,
     val position: Int,
     val overridden: Boolean,
+    val creditName: String? = null,
 )

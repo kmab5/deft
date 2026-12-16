@@ -3,6 +3,7 @@ package com.kmab.deft.data.exchange
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.ReadThroughEntity
+import com.kmab.deft.core.model.canonicalIsbn
 import com.kmab.deft.core.model.sortTitle
 import java.time.Instant
 import java.util.Locale
@@ -22,6 +23,8 @@ internal data class ImportTarget(
     val review: String?,
     val reads: List<ReadThroughEntity>,
     val ratingOverride: Double?,
+    val identifiers: List<ProfileIdentifier> = emptyList(),
+    val authorCreditsHidden: Boolean = false,
 ) {
     val label get() =
         listOf(title, authors, format, hash.take(HASH_PREFIX))
@@ -42,6 +45,7 @@ internal data class ImportRow(
 internal data class ImportDecision(
     val id: Long?,
     val useIncoming: Boolean = false,
+    val confirmedLinks: Set<ProfileCredit> = emptySet(),
 )
 
 internal data class ImportPreview(
@@ -68,21 +72,47 @@ internal class ImportIndex(
     val library: List<ImportTarget>,
 ) {
     private val hashes = library.groupBy { it.hash }
-    private val editions = library.filter { it.edition != null }.groupBy { it.edition }
-    private val isbns = library.flatMap { book -> book.isbns.map { it to book } }.groupBy({ it.first }, { it.second })
+    private val keys = library.associate { it.id to identifierKeys(it.identifiers, it.edition, it.isbns) }
+    private val byKey =
+        library
+            .flatMap { book ->
+                keys.getValue(book.id).map { it to book }
+            }.groupBy({ it.first }, { it.second })
     private val titles = library.groupBy { it.title.key() }
 
     fun match(book: ImportBook): ImportRow {
-        val hash = hashes[book.hash].orEmpty()
-        if (hash.isNotEmpty()) return ImportRow(book, hash, "File hash", true)
-        val exact =
-            (
-                editions[book.edition].orEmpty() +
-                    book.isbns.flatMap {
-                        isbns[isbnKey(it)].orEmpty()
+        val incoming = identifierKeys(book.identifiers, book.edition, book.isbns)
+        val file = hashes[book.hash].orEmpty()
+        val editions = incoming.filter { it.scope == "edition" }
+        val signals = (listOf(file) + editions.map { byKey[it].orEmpty() }).filter { it.isNotEmpty() }
+        val consistent = signals.firstOrNull().orEmpty().filter { book -> signals.all { book in it } }
+        val strong = consistent.ifEmpty { signals.flatten().distinctBy { it.id } }
+        if (strong.isEmpty()) {
+            val suggestions = incoming.flatMap { byKey[it].orEmpty() }.distinctBy { it.id }
+            return if (suggestions.isEmpty()) {
+                titleSuggestions(
+                    book,
+                )
+            } else {
+                ImportRow(book, suggestions, "Work or serial suggestion", false)
+            }
+        }
+        val conflicts =
+            consistent.isEmpty() ||
+                strong.all { candidate ->
+                    val local = keys.getValue(candidate.id)
+                    editions.any { id ->
+                        id !in local && local.any(id::sameType)
                     }
-            ).distinctBy { it.id }
-        return if (exact.isEmpty()) titleSuggestions(book) else ImportRow(book, exact, "Edition identifier", true)
+                }
+        val reason =
+            when {
+                conflicts -> "Conflicting edition identifiers"
+                strong.size > 1 -> "Shared edition identifier"
+                file.isNotEmpty() -> "File hash"
+                else -> "Edition identifier"
+            }
+        return ImportRow(book, strong, reason, !conflicts && strong.size == 1)
     }
 
     private fun titleSuggestions(book: ImportBook): ImportRow {
@@ -99,35 +129,37 @@ internal class ImportIndex(
     }
 }
 
+internal fun identifierKeys(
+    ids: List<ProfileIdentifier>,
+    edition: String?,
+    isbns: Set<String>,
+) = buildSet {
+    ids.mapNotNullTo(this) { it.matchKey() }
+    edition
+        ?.let { ProfileIdentifier("openlibrary", "edition", "edition", it) }
+        ?.takeIf(ids::admitsLegacy)
+        ?.matchKey()
+        ?.let(::add)
+    isbns.filter(ids::admitsIsbn).mapNotNull(::isbnKey).forEach {
+        add(ProfileIdentifier("isbn", "isbn", "edition", it))
+    }
+}
+
 private fun String.key() = trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
 
 /** Match only checksum-valid ISBNs. Canonical ISBN-13 also matches its ISBN-10 spelling. */
-@Suppress("MagicNumber")
-internal fun isbnKey(raw: String?): String? {
-    val digits = raw.orEmpty().trim().removeSurrounding("=\"", "\"")
-    val value = digits.replace("-", "").replace(" ", "").uppercase(Locale.ROOT)
-    val prefix =
-        when {
-            value.matches(Regex("[0-9]{9}[0-9X]")) -> {
-                val sum = value.mapIndexed { i, c -> (10 - i) * (c.digitToIntOrNull() ?: 10) }.sum()
-                ("978" + value.take(9)).takeIf { sum % 11 == 0 }
-            }
-            value.matches(Regex("97[89][0-9]{10}")) -> value.dropLast(1)
-            else -> null
-        } ?: return null
-    val weighted = prefix.mapIndexed { i, c -> c.digitToInt() * if (i % 2 == 0) 1 else 3 }.sum()
-    val canonical = prefix + ((10 - weighted % 10) % 10)
-    return canonical.takeIf { value.length == 10 || value == canonical }
-}
+internal fun isbnKey(raw: String?): String? = canonicalIsbn(raw)
 
 @Suppress("MagicNumber")
 internal suspend fun AppDatabase.importLibrary(): List<ImportTarget> {
     val authors = trackingDao().statsAuthors().groupBy({ it.bookId }, { it.name })
+    val ids = metadataDao().allIdentifiers().groupBy { it.bookId }
     val reads = trackingDao().statsReadThroughs().groupBy { it.bookId }
     val sql =
         """
         SELECT b.id, b.contentHash, COALESCE(b.titleOverride,b.title), b.format, m.editionId,
-               b.isbn10,b.isbn13,m.isbn10,m.isbn13,b.rating,b.favorite,b.review,b.ratingOverride
+               b.isbn10,b.isbn13,m.isbn10,m.isbn13,b.rating,b.favorite,b.review,b.ratingOverride,
+               m.workId,b.hideExtractedAuthors
         FROM books b LEFT JOIN edition_matches m ON b.id=m.bookId WHERE b.ignored=0
         ORDER BY b.sortTitle COLLATE NOCASE,b.id
         """.trimIndent()
@@ -135,6 +167,16 @@ internal suspend fun AppDatabase.importLibrary(): List<ImportTarget> {
         buildList {
             while (c.moveToNext()) {
                 val id = c.getLong(0)
+                val identifiers = ids[id].orEmpty().map { it.portableIdentifier() }.toMutableList()
+                val edition =
+                    c.getString(4)?.takeIf {
+                        identifiers.admitsLegacy(ProfileIdentifier("openlibrary", "edition", "edition", it))
+                    }
+                val isbnColumns = if (edition == null) 5..6 else 5..8
+                val isbns = isbnColumns.mapNotNull { isbnKey(c.getString(it)) }.filter(identifiers::admitsIsbn)
+                c.getString(13)?.takeIf { edition != null && it.isNotBlank() }?.let {
+                    identifiers += ProfileIdentifier("openlibrary", "work", "work", it)
+                }
                 add(
                     ImportTarget(
                         id,
@@ -142,13 +184,15 @@ internal suspend fun AppDatabase.importLibrary(): List<ImportTarget> {
                         c.getString(2),
                         c.getString(3),
                         authors[id].orEmpty().joinToString(", "),
-                        c.getString(4),
-                        (5..8).mapNotNull { isbnKey(c.getString(it)) }.toSet(),
+                        edition,
+                        isbns.toSet(),
                         if (c.isNull(9)) null else c.getDouble(9),
                         c.getInt(10) != 0,
                         c.getString(11),
                         reads[id].orEmpty(),
                         if (c.isNull(12)) null else c.getDouble(12),
+                        identifiers,
+                        c.getInt(14) != 0,
                     ),
                 )
             }

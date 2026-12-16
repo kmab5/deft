@@ -20,4 +20,5 @@ import androidx.room.PrimaryKey
 data class AuthorAliasEntity(
     @PrimaryKey val aliasNormalizedName: String,
     val authorId: Long,
+    @androidx.room.ColumnInfo(defaultValue = "0") val recoverOnScan: Boolean = false,
 )

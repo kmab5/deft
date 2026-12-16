@@ -22,6 +22,21 @@ class TestEpubBuilder {
         metadata.append("<dc:creator opf:file-as=\"${xml(fileAs.orEmpty())}\">${xml(value)}</dc:creator>")
     }
 
+    fun roleCredits() =
+        apply {
+            metadata.append(
+                """
+                <dc:creator>A. First</dc:creator>
+                <dc:creator opf:role="trl">T. Translator</dc:creator>
+                <dc:contributor id="coauthor">B. Second</dc:contributor>
+                <dc:creator id="voice">N. Narrator</dc:creator>
+                <meta refines="#voice" property="role" scheme="marc:relators">nrt</meta>
+                <meta refines="#coauthor" property="role" scheme="marc:relators">aut</meta>
+                <meta refines="#coauthor" property="role" scheme="marc:relators">ill</meta>
+                """.trimIndent(),
+            )
+        }
+
     fun calibreSeries(
         name: String,
         index: Double,

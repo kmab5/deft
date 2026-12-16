@@ -28,6 +28,15 @@ class EpubMetadataExtractorTest {
         assertEquals(setOf(BookFormat.EPUB), EpubMetadataExtractor().formats)
     }
 
+    @Test fun `EPUB 2 attributes and EPUB 3 role refinements keep credits in publication order`() {
+        val result = extract(TestEpubBuilder().roleCredits())
+        assertEquals(listOf("A. First", "B. Second"), result.authors)
+        assertEquals(
+            listOf("translator" to "T. Translator", "illustrator" to "B. Second", "narrator" to "N. Narrator"),
+            result.contributors.map { it.role to it.name },
+        )
+    }
+
     @Test fun `calibre series`() {
         val r = extract(TestEpubBuilder().calibreSeries("Mistborn", 2.0))
         assertEquals("Mistborn", r.seriesName)

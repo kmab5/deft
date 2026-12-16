@@ -247,7 +247,7 @@ private fun SkippedNotice(
 }
 
 @Composable
-private fun ImportRowPanel(
+internal fun ImportRowPanel(
     row: ImportRow,
     decision: ImportDecision?,
     target: ImportTarget?,
@@ -261,19 +261,14 @@ private fun ImportRowPanel(
         val title = if (book.title == book.hash) target?.title ?: book.title else book.title
         Text(title, style = DeftTypography.title)
         if (book.authors.isNotEmpty()) Text(book.authors.joinToString(", "))
-        Text(
-            if (target ==
-                null
-            ) {
-                matchSummary(row, decision, null)
-            } else {
-                "Selected · ${target.title} · ${row.match.takeIf { target in row.candidates } ?: "manual match"}"
-            },
-        )
+        Text(selectionSummary(row, decision, target))
+        if (row.match == "Conflicting edition identifiers") Text(row.match)
+        ProposedLinks(book, decision, onDecision)
         TextButton(onClick = {
             details = !details
         }) { Text(if (details) "Hide comparison" else "Compare data and conflict settings") }
         if (details) {
+            BookMetadataComparison(book, target)
             Text(importDetails(book), style = DeftTypography.body)
             if (target != null) {
                 Text(localDetails(target), style = DeftTypography.body)
@@ -289,18 +284,56 @@ private fun ImportRowPanel(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onChoose, enabled = enabled) {
-                Text(
-                    if (target ==
-                        null
-                    ) {
-                        "choose book"
-                    } else {
-                        "change book"
-                    },
-                )
+                Text(if (target == null) "choose book" else "change book")
             }
             if (decision != null) TextButton(onClick = { onDecision(null) }, enabled = enabled) { Text("skip") }
         }
+    }
+}
+
+private fun selectionSummary(
+    row: ImportRow,
+    decision: ImportDecision?,
+    target: ImportTarget?,
+): String {
+    if (target == null) return matchSummary(row, decision, null)
+    val reason = if (target in row.candidates) row.match else "manual match"
+    return "Selected · ${target.title} · $reason"
+}
+
+@Composable
+private fun ProposedLinks(
+    book: ImportBook,
+    decision: ImportDecision?,
+    onDecision: (ImportDecision?) -> Unit,
+) {
+    book.credits.filter { it.identity != null }.distinct().forEach { credit ->
+        val label = "Link ${credit.name} to ${credit.identity}"
+        if (decision == null) {
+            Text(label)
+        } else {
+            ImportToggle(label, credit in decision.confirmedLinks) {
+                val links = decision.confirmedLinks
+                onDecision(decision.copy(confirmedLinks = if (it) links + credit else links - credit))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookMetadataComparison(
+    book: ImportBook,
+    target: ImportTarget?,
+) {
+    book.identifiers.forEach { Text("${it.provider} · ${it.kind} · ${it.scope} · ${it.value}") }
+    target?.edition?.let { Text("Local · Open Library edition · $it") }
+    target?.isbns?.forEach { Text("Local · ISBN · $it") }
+    target?.identifiers?.forEach { Text("Local · ${it.provider} · ${it.kind} · ${it.scope} · ${it.value}") }
+    if (book.authorCreditsHidden) Text("File · Hide extracted author credits")
+    if (target?.authorCreditsHidden == true) Text("Local · Extracted author credits hidden")
+    book.credits.forEach { credit ->
+        Text("${credit.role} · ${credit.name}")
+        credit.platformNames.forEach { (catalog, name) -> Text("${credit.name} · $catalog · $name") }
     }
 }
 

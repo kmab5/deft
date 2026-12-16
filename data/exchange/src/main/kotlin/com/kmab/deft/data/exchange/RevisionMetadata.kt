@@ -35,14 +35,13 @@ internal class RevisionMetadata(
         when (change.field) {
             TITLE -> setTitle(book, change.incoming)
             AUTHORS -> {
-                val ids =
+                val links =
                     change.incoming.jsonArray
-                        .map {
-                            db.authorDao().getOrCreate(
-                                it.jsonPrimitive.content,
-                            )
-                        }.distinct()
-                setAuthors(book.id, JsonArray(ids.map(::JsonPrimitive)))
+                        .map { value ->
+                            val name = value.jsonPrimitive.content
+                            creditSnapshot(db.authorDao().getOrCreate(name), name)
+                        }.distinctBy { it.creditId() }
+                setAuthors(book.id, JsonArray(links))
             }
             EDITION -> {
                 val incoming = change.incoming
@@ -81,7 +80,9 @@ internal class RevisionMetadata(
     @Suppress("ReturnCount") // A missing book or later edit retains its undo record.
     suspend fun revert(entry: ImportUndoEntity): Boolean {
         val book = db.bookDao().findByHash(entry.hash) ?: return false
-        if (snapshot(book, entry.field) != Json.parseToJsonElement(entry.applied)) return false
+        val current = snapshot(book, entry.field)
+        val applied = Json.parseToJsonElement(entry.applied)
+        if (!matchesUndo(entry.field, current, applied)) return false
         val before = Json.parseToJsonElement(entry.previous)
         if (entry.field == AUTHORS && before != JsonNull) {
             val available =
@@ -91,7 +92,7 @@ internal class RevisionMetadata(
                     .map { it.id }
                     .toSet()
                     .also { authorIds = it }
-            if (before.jsonArray.any { it.jsonPrimitive.long !in available }) return false
+            if (before.jsonArray.any { it.creditId() !in available }) return false
         }
         when (entry.field) {
             TITLE -> setTitle(book, before)
@@ -102,6 +103,23 @@ internal class RevisionMetadata(
         return true
     }
 
+    private fun matchesUndo(
+        field: String,
+        current: JsonElement,
+        applied: JsonElement,
+    ): Boolean {
+        val legacy = field == AUTHORS && applied is JsonArray && applied.all { it is JsonPrimitive }
+        val comparable =
+            if (legacy &&
+                current is JsonArray
+            ) {
+                JsonArray(current.map { JsonPrimitive(it.creditId()) })
+            } else {
+                current
+            }
+        return comparable == applied
+    }
+
     private suspend fun snapshot(
         book: BookEntity,
         field: String,
@@ -109,8 +127,14 @@ internal class RevisionMetadata(
         when (field) {
             TITLE -> JsonPrimitive(book.titleOverride)
             AUTHORS -> {
-                val ids = db.organizationDao().overriddenAuthorIds(book.id)
-                if (ids.isEmpty() && !book.hideExtractedAuthors) JsonNull else JsonArray(ids.map(::JsonPrimitive))
+                val ids = db.organizationDao().overriddenAuthorLinks(book.id)
+                if (ids.isEmpty() &&
+                    !book.hideExtractedAuthors
+                ) {
+                    JsonNull
+                } else {
+                    JsonArray(ids.map { creditSnapshot(it.authorId, it.creditName) })
+                }
             }
             else -> dao.getMatch(book.id)?.complete() ?: JsonNull
         }
@@ -134,7 +158,7 @@ internal class RevisionMetadata(
                 position,
                 author,
                 ->
-                BookAuthorEntity(id, author.jsonPrimitive.long, position, true)
+                BookAuthorEntity(id, author.creditId(), position, true, author.creditName())
             }
         dao.hideExtractedAuthors(id, links.isEmpty())
         db.organizationDao().putAuthorLinks(links)
@@ -163,6 +187,19 @@ internal class RevisionMetadata(
         }
     }
 }
+
+private fun creditSnapshot(
+    id: Long,
+    name: String?,
+) = buildJsonObject {
+    put("id", id)
+    name?.let { put("name", it) }
+}
+
+internal fun JsonElement.creditId(): Long =
+    if (this is JsonObject) getValue("id").jsonPrimitive.long else jsonPrimitive.long
+
+internal fun JsonElement.creditName(): String? = (this as? JsonObject)?.get("name")?.jsonPrimitive?.content
 
 private fun EditionMatchEntity.complete(): JsonObject =
     buildJsonObject {

@@ -1,24 +1,19 @@
 package com.kmab.deft.library.scanner
 
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.kmab.deft.core.common.ContentHasher
 import com.kmab.deft.core.common.TimeSource
-import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.BookFileEntity
 import com.kmab.deft.core.database.entity.ExcludedFolderEntity
 import com.kmab.deft.core.database.entity.LibraryFolderEntity
 import com.kmab.deft.core.model.BookFormat
 import com.kmab.deft.core.model.BookSort
-import com.kmab.deft.core.model.ContentHash
 import com.kmab.deft.core.model.MetadataExtractor
-import com.kmab.deft.format.epub.EpubMetadataExtractor
 import com.kmab.deft.format.epub.TestEpubBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,44 +28,7 @@ import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class LibraryScannerTest {
-    private val db =
-        Room
-            .inMemoryDatabaseBuilder(
-                ApplicationProvider.getApplicationContext(),
-                AppDatabase::class.java,
-            ).allowMainThreadQueries()
-            .build()
-    private val tree = FakeDocumentTree()
-    private var covers = 0
-    private val scanner =
-        LibraryScanner(
-            tree,
-            ContentHasher(),
-            MetadataExtractorRegistry(setOf(EpubMetadataExtractor())),
-            object : CoverStore {
-                override suspend fun save(
-                    hash: ContentHash,
-                    image: ByteArray,
-                ): String {
-                    covers++
-                    return "private/${hash.hex}.jpg"
-                }
-            },
-            db,
-            TimeSource { Instant.EPOCH },
-        )
-
-    private suspend fun scan(
-        roots: List<String> = listOf("R"),
-        removed: List<String> = emptyList(),
-    ) = scanner.scan(roots, setOf(BookFormat.EPUB), removed)
-
-    private suspend fun books(missing: Boolean = true) =
-        BookRepository(db).observeBooks(missing, emptySet(), BookSort.TITLE).first()
-
-    @After fun close() = db.close()
-
+class LibraryScannerTest : ScannerFixture() {
     @Test fun rescanEnrichesPreviouslyIndexedComicAndRetainsReaderEdits() =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -578,6 +536,7 @@ class LibraryScannerTest {
                         format = BookFormat.EPUB,
                         title = "Seed",
                         sortTitle = "seed",
+                        epubCreditsIndexed = true,
                         addedAt = Instant.EPOCH,
                     ),
                 )

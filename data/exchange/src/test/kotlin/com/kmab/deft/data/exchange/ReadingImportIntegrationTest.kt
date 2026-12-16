@@ -166,7 +166,10 @@ class ReadingImportIntegrationTest {
                     .candidates
                     .isEmpty(),
             )
-            val suggest = repo.preview(file.copy(books = listOf(file.books.single().copy(isbns = emptySet()))))
+            val suggest =
+                repo.preview(
+                    file.copy(books = listOf(file.books.single().copy(isbns = emptySet(), identifiers = emptyList()))),
+                )
             assertTrue(suggest.defaults.isEmpty())
             assertEquals(
                 2,
@@ -358,6 +361,129 @@ class ReadingImportIntegrationTest {
                     .single()
                     .annotations
                     .isEmpty(),
+            )
+        }
+
+    @Test fun conflictingCsvIdsPreserveLocalValuesUnlessFileValuesWereChosen() =
+        runBlocking {
+            val id = add("a")
+            val csv = "Title,Author,Exclusive Shelf,ISBN13,Book Id\nCatalog title,A,to-read,9780441172719,432"
+            val file = ReadingImportFile.parse(csv.byteInputStream())
+            repo.apply(repo.preview(file), mapOf(0 to ImportDecision(id)))
+            val original = requireNotNull(db.bookDao().getById(id)).isbn13
+            assertEquals("9780807008096", original)
+            assertEquals(listOf("432"), db.metadataDao().identifiers(id).map { it.value })
+            val conflict = repo.preview(file)
+            assertTrue(conflict.defaults.isEmpty())
+            assertEquals("Conflicting edition identifiers", conflict.rows.single().match)
+            repo.apply(conflict, mapOf(0 to ImportDecision(id, true)))
+            assertEquals(ImportDecision(id), repo.preview(file).defaults[0])
+            assertEquals(original, db.bookDao().getById(id)?.isbn13)
+            val again = exporter(id).model(ExportPrivacy(), "1.4", Instant.EPOCH).toString()
+            assertTrue(requireNotNull(original) !in again && "9780441172719" in again)
+            val changed =
+                file.books.single().copy(
+                    identifiers = listOf(ProfileIdentifier("goodreads", "book", "edition", "433")),
+                )
+            val changedFile = file.copy(books = listOf(changed))
+            repo.apply(repo.preview(changedFile), mapOf(0 to ImportDecision(id, true)))
+            val ids = db.metadataDao().identifiers(id).map { it.value }
+            assertEquals(setOf("433", "9780441172719"), ids.toSet())
+        }
+
+    @Test fun explicitEmptyAuthorOverridesSurviveAdditiveImportAndRestoration() =
+        runBlocking {
+            val id = add("a")
+            db.authorDao().setBookAuthors(id, listOf("File Author"))
+            db.matchingDao().hideExtractedAuthors(id, true)
+            val otherCredit = ProfileCredit("Other Author", "author")
+            val book =
+                ImportBook(
+                    "A book",
+                    listOf(otherCredit.name),
+                    hash = "a".repeat(64),
+                    credits = listOf(otherCredit),
+                )
+            val preview = repo.preview(ReadingImportFile("Profile", listOf(book), emptySet()))
+            repo.apply(preview, preview.defaults)
+            assertTrue(db.importLibrary().single().authorCreditsHidden)
+            assertEquals("", db.importLibrary().single().authors)
+            val text = exporter(id).model(ExportPrivacy(), "1.4", Instant.EPOCH).toString()
+            val file = ReadingImportFile.parse(text.byteInputStream())
+            assertTrue(file.books.single().authorCreditsHidden)
+            repo.apply(repo.preview(preview.file), mapOf(0 to ImportDecision(id, true)))
+            assertEquals(otherCredit.name, db.importLibrary().single().authors)
+            assertTrue(!db.importLibrary().single().authorCreditsHidden)
+            val copy = file.books.single().copy(hash = "b".repeat(64))
+            val create = repo.preview(file.copy(books = listOf(copy)))
+            repo.apply(create, mapOf(0 to ImportDecision(null)))
+            val added = requireNotNull(db.bookDao().findByHash(requireNotNull(copy.hash)))
+            db.authorDao().setBookAuthors(added.id, listOf("Rescanned author"))
+            assertTrue(
+                db
+                    .importLibrary()
+                    .single { it.id == added.id }
+                    .authors
+                    .isEmpty(),
+            )
+        }
+
+    @Test fun profileRestoresScopedIdsCreditsAndExplicitlyReviewedIdentityLinks() =
+        runBlocking {
+            val id = add("a")
+            val pen = ProfileCredit("Pen Name", "author", "Canonical Name", mapOf("goodreads" to "Catalog Name"))
+            val role = ProfileCredit("Reader", "narrator")
+            val edition = ProfileIdentifier("hardcover", "edition", "edition", "42")
+            val source =
+                fixture("profile-v1.json").books.single().copy(
+                    hash = "a".repeat(64),
+                    authors = listOf(pen.name),
+                    identifiers = listOf(edition),
+                    credits = listOf(pen, role),
+                )
+            val file = ReadingImportFile("Profile", listOf(source), emptySet())
+            val preview = repo.preview(file)
+            repo.apply(preview, preview.defaults)
+            val people = db.organizationDao().authors()
+            assertNull(people.single { it.name == pen.name }.identityId)
+            assertTrue(people.none { it.name == pen.identity })
+            val choice = ImportDecision(id, confirmedLinks = setOf(pen))
+            repo.apply(repo.preview(file), mapOf(0 to choice))
+            val text = exporter(id).model(ExportPrivacy(), "1.4", Instant.EPOCH).toString()
+            val restored = ReadingImportFile.parse(text.byteInputStream()).books.single()
+            assertTrue(edition in restored.identifiers)
+            assertEquals(source.credits, restored.credits)
+            assertEquals(listOf(pen.name), restored.authors)
+        }
+
+    @Test fun scopedSignalsSeparateWorkSuggestionsFromConflictingEditions() =
+        runBlocking {
+            val a = add("a")
+            val b = add("b")
+            val edition = ProfileIdentifier("hardcover", "edition", "edition", "42")
+            val work = ProfileIdentifier("hardcover", "book", "work", "42")
+            val first = ImportBook("A", emptyList(), hash = "a".repeat(64), identifiers = listOf(work))
+            val second = ImportBook("B", emptyList(), hash = "b".repeat(64), identifiers = listOf(edition))
+            val file = ReadingImportFile("Profile", listOf(first, second), emptySet())
+            repo.apply(repo.preview(file), mapOf(0 to ImportDecision(a), 1 to ImportDecision(b)))
+            val suggestions = repo.preview(file.copy(books = listOf(first.copy(hash = null))))
+            assertEquals(
+                listOf(a),
+                suggestions.rows
+                    .single()
+                    .candidates
+                    .map { it.id },
+            )
+            assertTrue(suggestions.defaults.isEmpty())
+            val conflict = repo.preview(file.copy(books = listOf(first.copy(identifiers = listOf(edition)))))
+            assertTrue(conflict.defaults.isEmpty())
+            assertEquals(
+                setOf(a, b),
+                conflict.rows
+                    .single()
+                    .candidates
+                    .map { it.id }
+                    .toSet(),
             )
         }
 

@@ -15,7 +15,7 @@ private const val NOTES_QUERY = """
         b.drmProtected,
         NOT EXISTS (SELECT 1 FROM book_files f WHERE f.bookId = b.id AND f.missing = 0) AS missing,
         COALESCE((SELECT group_concat(name, ', ') FROM (
-            SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
+            SELECT COALESCE(ba.creditName, a.name) AS name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
             WHERE ba.bookId = b.id AND ba.overridden =
                 MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id))
             ORDER BY ba.position, a.id

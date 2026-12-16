@@ -10,13 +10,17 @@ import com.kmab.deft.core.database.dao.BookmarkDao
 import com.kmab.deft.core.database.dao.HighlightDao
 import com.kmab.deft.core.database.dao.LibraryFolderDao
 import com.kmab.deft.core.database.dao.MatchingDao
+import com.kmab.deft.core.database.dao.MetadataDao
 import com.kmab.deft.core.database.dao.OrganizationDao
 import com.kmab.deft.core.database.dao.TrackingDao
 import com.kmab.deft.core.database.entity.AuthorAliasEntity
+import com.kmab.deft.core.database.entity.AuthorCatalogNameEntity
 import com.kmab.deft.core.database.entity.AuthorEntity
 import com.kmab.deft.core.database.entity.BookAuthorEntity
+import com.kmab.deft.core.database.entity.BookContributorEntity
 import com.kmab.deft.core.database.entity.BookEntity
 import com.kmab.deft.core.database.entity.BookFileEntity
+import com.kmab.deft.core.database.entity.BookIdentifierEntity
 import com.kmab.deft.core.database.entity.BookmarkEntity
 import com.kmab.deft.core.database.entity.CategoryAutoFillExclusionEntity
 import com.kmab.deft.core.database.entity.CategoryEntity
@@ -46,6 +50,9 @@ import com.kmab.deft.core.database.entity.ReadingSessionEntity
         BookFileEntity::class,
         AuthorEntity::class,
         AuthorAliasEntity::class,
+        AuthorCatalogNameEntity::class,
+        BookIdentifierEntity::class,
+        BookContributorEntity::class,
         BookAuthorEntity::class,
         LibraryFolderEntity::class,
         ExcludedFolderEntity::class,
@@ -57,11 +64,13 @@ import com.kmab.deft.core.database.entity.ReadingSessionEntity
         CategorySeriesAliasEntity::class,
         CategoryAutoFillExclusionEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun metadataDao(): MetadataDao
+
     abstract fun matchingDao(): MatchingDao
 
     abstract fun organizationDao(): OrganizationDao

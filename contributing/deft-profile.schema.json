@@ -207,6 +207,22 @@
               "maximum": 3600
             }
           }
+        },
+        "identifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "authorCreditsHidden": {
+          "type": "boolean",
+          "description": "True when the reader explicitly cleared the book's author byline."
+        },
+        "credits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/credit"
+          }
         }
       }
     },
@@ -292,7 +308,12 @@
           "minimum": 1
         },
         "pinColor": {
-          "enum": ["PURPLE", "GREEN", "AMBER", "GRAY"]
+          "enum": [
+            "PURPLE",
+            "GREEN",
+            "AMBER",
+            "GRAY"
+          ]
         },
         "point": {
           "type": "object",
@@ -550,6 +571,66 @@
         },
         "position": {
           "type": "number"
+        }
+      }
+    },
+    "identifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "kind",
+        "scope",
+        "value"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "enum": [
+            "work",
+            "edition",
+            "serial"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "credit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "role"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platformNames": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }

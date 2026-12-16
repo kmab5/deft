@@ -1,5 +1,6 @@
 package com.kmab.deft.format.epub
 
+import com.kmab.deft.core.model.ExtractedCredit
 import com.kmab.deft.core.model.ExtractedMetadata
 import com.kmab.deft.core.model.MetadataException
 import org.w3c.dom.Document
@@ -82,6 +83,27 @@ internal class OpfParser(
         }?.textContent
         ?.trim()
 
+    private fun credits(): List<ExtractedCredit> {
+        val roles =
+            metas
+                .filter { it.getAttribute("property") == "role" && it.getAttribute("refines").startsWith("#") }
+                .groupBy({ it.getAttribute("refines").drop(1) }, { it.textContent.trim() })
+        return document
+            .elements(DC_NS, "*")
+            .filter { it.localName == "creator" || it.localName == "contributor" }
+            .flatMap { credit ->
+                val name = credit.textContent.trim()
+                if (name.isEmpty()) return@flatMap emptyList()
+                val explicit =
+                    roles[credit.getAttribute("id")].orEmpty() + credit.getAttributeNS(OPF_NS, "role").orEmpty()
+                explicit
+                    .filter(String::isNotBlank)
+                    .ifEmpty { listOf(if (credit.localName == "creator") "author" else "contributor") }
+                    .map { ExtractedCredit(name, creditRole(it)) }
+            }.distinct()
+    }
+
+    private val credits = credits()
     private val collection =
         metas.firstOrNull {
             it.getAttribute("property") == "belongs-to-collection" &&
@@ -100,7 +122,8 @@ internal class OpfParser(
     val metadata =
         ExtractedMetadata.EMPTY.copy(
             title = dc("title").firstOrNull(),
-            authors = dc("creator"),
+            authors = credits.filter { it.role == "author" }.map { it.name },
+            contributors = credits.filterNot { it.role == "author" },
             seriesName = collection?.textContent?.trim() ?: named("calibre:series"),
             seriesIndex =
                 (
@@ -123,3 +146,14 @@ internal class OpfParser(
         const val DC_NS = "http://purl.org/dc/elements/1.1/"
     }
 }
+
+private fun creditRole(raw: String): String =
+    when (val role = raw.trim().lowercase()) {
+        "aut" -> "author"
+        "trl" -> "translator"
+        "nrt" -> "narrator"
+        "ill" -> "illustrator"
+        "edt" -> "editor"
+        "ctb" -> "contributor"
+        else -> role
+    }

@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
 
 internal data class UndoPreview(
     val id: Long,
@@ -32,7 +31,7 @@ internal fun ImportUndoEntity.preview(
                 } else {
                     value.jsonArray
                         .joinToString {
-                            names[it.jsonPrimitive.long] ?: "Unavailable author"
+                            it.creditName() ?: names[it.creditId()] ?: "Unavailable author"
                         }.ifEmpty { "No authors" }
                 }
             else ->

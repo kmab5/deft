@@ -56,6 +56,7 @@ fun BookDetailScreen(
     onMatch: () -> Unit = {},
     preparing: Boolean = false,
     backgroundPreparation: Boolean = false,
+    metadataActions: BookMetadataActions? = null,
 ) {
     val colors = LocalDeftColors.current
     val notices = LocalDeftNoticeState.current
@@ -137,6 +138,7 @@ fun BookDetailScreen(
                         clearRecord,
                         preparing,
                         backgroundPreparation,
+                        metadataActions,
                     ) {
                         val reason = readBlockReason(state.details)
                         if (reason == null) onRead() else notices?.show(reason)

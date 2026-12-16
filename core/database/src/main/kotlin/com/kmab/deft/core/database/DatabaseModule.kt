@@ -42,6 +42,7 @@ object DatabaseModule {
                 DatabaseMigrations.FROM_13_TO_14,
                 DatabaseMigrations.FROM_14_TO_15,
                 DatabaseMigrations.FROM_15_TO_16,
+                DatabaseMigrations.FROM_16_TO_17,
             ).build()
 
     @Provides fun books(db: AppDatabase) = db.bookDao()

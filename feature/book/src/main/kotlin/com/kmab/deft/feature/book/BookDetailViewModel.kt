@@ -76,6 +76,13 @@ class BookDetailViewModel
                 emit(BookDetailState(loading = false, error = "Couldn't load this book. Go back and try again."))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(BOOK_STOP_TIMEOUT), BookDetailState())
 
+        val metadataActions =
+            BookMetadataActions(
+                authors = { names -> act { books.editAuthorCredits(bookId, names) } },
+                identifier = { old, updated -> act { books.editIdentifier(old, updated) } },
+                contributor = { old, updated -> act { books.editContributor(old, updated) } },
+            )
+
         val actions =
             BookTrackingActions(
                 setState = { target, at, confirm ->

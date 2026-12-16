@@ -26,7 +26,7 @@ interface TrackingDao {
 
     @Query(
         """
-        SELECT ba.bookId, a.name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
+        SELECT ba.bookId, COALESCE(ba.creditName, a.name) AS name FROM book_authors ba JOIN authors a ON a.id = ba.authorId
         JOIN books b ON b.id = ba.bookId
         WHERE b.ignored = 0 AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id))
         ORDER BY ba.bookId, ba.position, a.id

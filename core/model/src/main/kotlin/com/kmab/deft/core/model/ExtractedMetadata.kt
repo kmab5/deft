@@ -1,5 +1,10 @@
 package com.kmab.deft.core.model
 
+data class ExtractedCredit(
+    val name: String,
+    val role: String,
+)
+
 data class ExtractedMetadata(
     val title: String?,
     val authors: List<String>,
@@ -14,6 +19,7 @@ data class ExtractedMetadata(
     val pageCount: Int?,
     val coverImage: ByteArray?,
     val drmProtected: Boolean,
+    val contributors: List<ExtractedCredit> = emptyList(),
 ) {
     companion object {
         val EMPTY =

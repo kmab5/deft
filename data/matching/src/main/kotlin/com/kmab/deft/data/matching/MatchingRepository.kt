@@ -302,8 +302,11 @@ internal class MatchingRepository(
             val names = JSONArray(match.canonicalAuthors).strings()
             require(names.isNotEmpty())
             val links =
-                names.map { db.authorDao().getOrCreate(it) }.distinct().mapIndexed { position, author ->
-                    BookAuthorEntity(id, author, position, true)
+                names.map { db.authorDao().getOrCreate(it) to it }.distinctBy { it.first }.mapIndexed {
+                    position,
+                    (author, credit),
+                    ->
+                    BookAuthorEntity(id, author, position, true, credit)
                 }
             dao.clearAuthorOverrides(id)
             db.organizationDao().putAuthorLinks(links)

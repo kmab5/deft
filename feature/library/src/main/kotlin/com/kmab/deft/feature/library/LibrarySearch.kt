@@ -88,7 +88,12 @@ internal fun List<BookListItem>.searchBooks(
             com.kmab.deft.core.model.SearchPattern
                 .compile(it, options)
         }
-    return filter { book -> patterns.all { it.contains(book.title) || it.contains(book.authorsDisplay) } }
+    return filter { book ->
+        patterns.all {
+            it.contains(book.title) || it.contains(book.authorsDisplay) ||
+                (book.authorSearchNames.isNotEmpty() && it.contains(book.authorSearchNames))
+        }
+    }
 }
 
 @Composable

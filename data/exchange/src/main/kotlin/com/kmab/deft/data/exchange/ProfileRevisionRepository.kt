@@ -65,7 +65,10 @@ internal class ProfileRevisionRepository
                 }
                 entries.map { row ->
                     val book = books[row.hash]
-                    val fileAuthors = extracted[book?.first].orEmpty().mapNotNull { names[it.authorId] }
+                    val fileAuthors =
+                        extracted[book?.first].orEmpty().mapNotNull {
+                            it.creditName ?: names[it.authorId]
+                        }
                     row.preview(names, book?.second ?: row.label, fileAuthors)
                 }
             }

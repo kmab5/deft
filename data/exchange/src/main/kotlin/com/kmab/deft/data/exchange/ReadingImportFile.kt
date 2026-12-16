@@ -55,8 +55,14 @@ internal data class ImportBook(
     val explicitRating: Boolean = true,
     val annotations: List<ImportedMark> = emptyList(),
     val format: BookFormat? = null,
+    val identifiers: List<ProfileIdentifier> = emptyList(),
+    val credits: List<ProfileCredit> = emptyList(),
+    val authorCreditsHidden: Boolean = false,
 ) {
     init {
+        requireReadable(!authorCreditsHidden || (authors.isEmpty() && credits.none { it.role == "author" })) {
+            "Hidden author credits must have an empty author list."
+        }
         requireReadable(title.isNotBlank()) { "A book is missing its title." }
         requireReadable(categories.keys.all { it.isNotBlank() && it.length <= CATEGORY_LIMIT }) {
             "Invalid category name."
@@ -207,7 +213,11 @@ private fun profileBook(
 ): ImportBook {
     val hash = json.string("contentHash")?.lowercase()
     requireReadable(hash == null || validHash.matches(hash)) { "Invalid book content hash." }
-    val edition = readPart("Invalid edition match.") { json["editionMatch"]?.jsonObject }
+    val ids = json.identifiers()
+    val edition =
+        readPart("Invalid edition match.") { json["editionMatch"]?.jsonObject }?.takeIf { match ->
+            match.portableIds().filter { it.kind == "edition" }.all(ids::admitsLegacy)
+        }
     val attempts =
         readPart("Invalid read-through.") {
             json.array("readThroughs").map { row ->
@@ -230,13 +240,19 @@ private fun profileBook(
                     it.jsonPrimitive.content
                 }
             },
+        identifiers = (ids + edition.portableIds().filter(ids::admitsLegacy)).distinct(),
+        credits = json.credits(),
+        authorCreditsHidden =
+            readPart("Invalid hidden author credits.") {
+                json["authorCreditsHidden"]?.jsonPrimitive?.boolean ?: false
+            },
         hash = hash,
         format =
             readPart("Unknown book format.") {
                 json.string("format")?.takeIf { json.string("title") != null }?.let(BookFormat::valueOf)
             },
         edition = edition?.takeIf { it.string("provider") == "openlibrary" }?.string("editionId"),
-        isbns = listOfNotNull(edition?.string("isbn10"), edition?.string("isbn13")).toSet(),
+        isbns = listOfNotNull(edition?.string("isbn10"), edition?.string("isbn13")).filter(ids::admitsIsbn).toSet(),
         rating = override ?: readPart("Invalid rating.") { json.rating("rating") },
         favorite = readPart("Invalid favorite value.") { json["favorite"]?.jsonPrimitive?.boolean },
         review = json.string("review"),
@@ -256,7 +272,7 @@ private fun JsonElement.text(key: String): String? =
 
 internal fun JsonObject.array(key: String): JsonArray = get(key)?.jsonArray ?: JsonArray(emptyList())
 
-private fun JsonObject.string(key: String): String? =
+internal fun JsonObject.string(key: String): String? =
     get(key)?.takeUnless { it == JsonNull }?.jsonPrimitive?.let {
         requireReadable(it.isString) { "Invalid $key in profile." }
         it.content

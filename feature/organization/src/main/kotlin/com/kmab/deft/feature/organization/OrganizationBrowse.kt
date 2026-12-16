@@ -30,6 +30,11 @@ internal fun browseCategories(
     )
 }
 
+internal fun AuthorSummary.matchesName(query: String): Boolean {
+    val term = query.trim()
+    return author.name.contains(term, true) || searchNames.any { it.contains(term, true) }
+}
+
 internal fun browseAuthors(
     authors: List<AuthorSummary>,
     preferences: LibrarySettings,
@@ -37,7 +42,7 @@ internal fun browseAuthors(
 ): List<AuthorSummary> {
     val filtered =
         authors.filter { author ->
-            author.author.name.contains(query.trim(), true) &&
+            author.matchesName(query) &&
                 (
                     preferences.authorRating == "all" ||
                         (author.stats.averageRating != null) == (preferences.authorRating == "rated")

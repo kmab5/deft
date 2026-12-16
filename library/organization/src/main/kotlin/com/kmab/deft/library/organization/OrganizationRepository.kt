@@ -2,6 +2,7 @@ package com.kmab.deft.library.organization
 
 import androidx.room.withTransaction
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.entity.AuthorCatalogNameEntity
 import com.kmab.deft.core.datastore.TrackingSettingsRepository
 import com.kmab.deft.core.model.CategoryOrder
 import com.kmab.deft.core.model.StatGroup
@@ -40,6 +41,7 @@ class OrganizationRepository(
                 "book_files",
                 "authors",
                 "author_aliases",
+                "author_catalog_names",
                 "book_authors",
                 "categories",
                 "category_types",
@@ -167,6 +169,27 @@ class OrganizationRepository(
         sourceId: Long,
         targetId: Long,
     ) = transaction { authors.merge(sourceId, targetId) }
+
+    suspend fun unlinkAuthor(id: Long) = transaction { authors.unlink(id) }
+
+    suspend fun setCatalogName(
+        id: Long,
+        catalog: String,
+        name: String,
+    ) = setCatalogNames(id, mapOf(catalog to name))
+
+    suspend fun setCatalogNames(
+        id: Long,
+        names: Map<String, String>,
+    ) = transaction {
+        for ((catalog, name) in names) {
+            if (name.isBlank()) {
+                dao.removeCatalogName(id, catalog)
+            } else {
+                dao.putCatalogName(AuthorCatalogNameEntity(id, catalog, OrganizationNames.name(name)))
+            }
+        }
+    }
 
     suspend fun autoFill() = transaction { SeriesAutoFill(dao).fill() }
 

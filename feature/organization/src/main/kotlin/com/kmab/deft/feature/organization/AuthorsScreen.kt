@@ -91,7 +91,15 @@ internal fun AuthorDetail(
                     OrganizationReadingMetrics(author.stats)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DeftButton("rename", { action = "rename" }, style = DeftButtonStyle.Secondary)
-                        DeftButton("merge author", { action = "merge" }, style = DeftButtonStyle.Text)
+                        DeftButton("catalog names", { action = "catalog" }, style = DeftButtonStyle.Secondary)
+                        DeftButton("link names", { action = "merge" }, style = DeftButtonStyle.Text)
+                    }
+                    author.linked.forEach { linked ->
+                        DeftButton(
+                            "unlink ${linked.name}",
+                            { model.edit { unlinkAuthor(linked.id) } },
+                            style = DeftButtonStyle.Text,
+                        )
                     }
                 }
             }
@@ -112,6 +120,7 @@ internal fun AuthorDetail(
         }
     }
     when (action) {
+        "catalog" -> CatalogNames(author, model, closeSheet)
         "rename" -> AuthorRename(author, model, closeSheet)
         "merge" -> AuthorMerge(author, authors, model, closeSheet, close)
     }
@@ -140,6 +149,7 @@ private fun AuthorRename(
     var name by rememberSaveable { mutableStateOf(author.author.name) }
     val busy by model.busy.collectAsStateWithLifecycle()
     OrganizationSheet("rename author", close, model) {
+        Text("This name appears on the author page. Each book keeps its credit.")
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("name") })
         DeftButton(
             "save name",
@@ -160,7 +170,7 @@ private fun AuthorMerge(
     var query by rememberSaveable { mutableStateOf("") }
     var targetId by rememberSaveable { mutableStateOf<Long?>(null) }
     val target = authors.firstOrNull { it.author.id == targetId && it.author.id != source.author.id }
-    OrganizationSheet("merge into", close, model) {
+    OrganizationSheet("link names with", close, model) {
         OutlinedTextField(
             query,
             { query = it },
@@ -168,7 +178,7 @@ private fun AuthorMerge(
             singleLine = true,
             label = { Text("find an author") },
         )
-        val matches = authors.filter { it.author.id != source.author.id && it.author.name.contains(query.trim(), true) }
+        val matches = authors.filter { it.author.id != source.author.id && it.matchesName(query) }
         if (matches.isEmpty()) Text("No matching authors.", style = DeftTypography.body)
         matches.forEach { author ->
             OrganizationRow(author.author.name, "${author.stats.total} books") { targetId = author.author.id }
@@ -176,10 +186,10 @@ private fun AuthorMerge(
     }
     if (target != null) {
         DeftDialog(
-            "merge authors?",
-            "Use ${target.author.name} for books by ${source.author.name}. " +
-                "Reading history will be kept.",
-            "merge",
+            "link these names?",
+            "Group books by ${source.author.name} under ${target.author.name}. " +
+                "Each book keeps its credit. You can unlink these names later.",
+            "link names",
             {
                 targetId = null
                 model.edit(merged) { mergeAuthors(source.author.id, target.author.id) }

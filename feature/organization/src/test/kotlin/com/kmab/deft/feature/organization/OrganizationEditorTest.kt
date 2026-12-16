@@ -120,6 +120,46 @@ class OrganizationEditorTest {
         database.close()
     }
 
+    @Test fun inkAuthorPageCanUnlinkAPenNameAtLargeText() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        val initial = ratedCategory()
+        val root =
+            initial.authors
+                .single()
+                .author.id
+        val book =
+            initial.books
+                .first()
+                .book.id
+        val summary =
+            runBlocking {
+                database.authorDao().setBookAuthors(book, listOf("Pen Name"))
+                repository.mergeAuthors(database.authorDao().getOrCreate("Pen Name"), root)
+                repository.get().authors.single()
+            }
+        compose.setContent {
+            DeftTheme(darkTheme = true) { AuthorDetail(summary, listOf(summary), model, {}) {} }
+        }
+        compose.onNodeWithText("unlink Pen Name").performScrollTo().performClick()
+        compose.waitUntil(10_000) { runBlocking { repository.get().authors.size == 2 } }
+        assertEquals(listOf("Pen Name"), runBlocking { database.bookDao().getAuthorNames(book) })
+    }
+
+    @Test fun paperCatalogEditorKeepsMultipleNamesAtLargeText() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        val author = ratedCategory().authors.single()
+        val saved = AtomicBoolean()
+        compose.setContent {
+            DeftTheme(darkTheme = false) { CatalogNames(author, model) { saved.set(true) } }
+        }
+        compose.onNode(hasSetTextAction() and hasText("Goodreads")).performScrollTo().performTextInput("Catalog writer")
+        compose.onNode(hasSetTextAction() and hasText("Hardcover")).performScrollTo().performTextInput("Other credit")
+        compose.onNodeWithText("save names").performScrollTo().performClick()
+        awaitMutation(saved)
+        val updated = runBlocking { repository.get().authors.single() }
+        assertEquals(mapOf("goodreads" to "Catalog writer", "hardcover" to "Other credit"), updated.catalogNames)
+    }
+
     @Test fun createEditorPersistsDescriptionAndChosenSeriesType() {
         val saved = AtomicBoolean()
         val types = runBlocking { repository.get().types }

@@ -73,5 +73,5 @@ internal suspend fun persistCategoryCover(
     }
 }
 
-private const val MAX_NAME_LENGTH = 240
+internal const val MAX_NAME_LENGTH = 240
 private const val MAX_DESCRIPTION_LENGTH = 10_000

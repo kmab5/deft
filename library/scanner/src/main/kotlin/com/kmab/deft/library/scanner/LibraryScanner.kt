@@ -121,7 +121,7 @@ class LibraryScanner(
      * Re-checks files opened from other apps where a scan re-checks its folders: an unreadable one becomes missing.
      * Once its book can be read from a library folder, the opened location is redundant and is dropped.
      */
-    private suspend fun refreshOpenedFiles() {
+    private suspend fun refreshOpenedFiles(refresh: suspend (BookFileEntity) -> Unit) {
         for (file in files.getForRoot(OPENED_FILES_ROOT)) {
             currentCoroutineContext().ensureActive()
             val inLibrary =
@@ -134,12 +134,15 @@ class LibraryScanner(
             } else {
                 val readable = tree.isReadable(file.uri)
                 if (readable == file.missing) files.setMissing(file.id, missing = !readable)
+                if (readable) refresh(file)
             }
         }
     }
 
     private suspend fun missingMetadata(): MutableSet<Long> =
         books.fixedBooksWithoutMetadata().toMutableSet().apply {
+            addAll(books.booksMissingFileCredits())
+            addAll(db.metadataDao().pendingEpubCredits())
             for (converter in registry.converters) {
                 addAll(books.booksNeedingConverterMetadata(converter.formats, converter.version))
             }
@@ -261,15 +264,11 @@ class LibraryScanner(
                 complete = false
             }
             currentCoroutineContext().ensureActive()
-            if (complete && hasUnseenFiles(root, seen)) {
+            val missingFiles = existingFiles.values.any { it.rootUri == root && !it.missing && it.uri !in seen }
+            if (complete && missingFiles) {
                 files.markMissingUnderRootsExcept(listOf(root), seen)
             }
         }
-
-        private fun hasUnseenFiles(
-            root: String,
-            seen: Set<String>,
-        ): Boolean = existingFiles.values.any { it.rootUri == root && !it.missing && it.uri !in seen }
 
         private suspend fun scanEntry(
             entry: DocumentEntry,
@@ -414,7 +413,10 @@ class LibraryScanner(
                             updateExtracted(previous, entity)
                             previous
                         }
-                    db.authorDao().setBookAuthors(id, metadata.authors)
+                    if (previous == null || metadataError == null) db.authorDao().setBookAuthors(id, metadata.authors)
+                    if (format == BookFormat.EPUB && metadataError == null) {
+                        db.metadataDao().indexEpubCredits(id, metadata.contributors)
+                    }
                     saveFile(existing, entry, id)
                     id to (previous == null)
                 }
@@ -428,6 +430,10 @@ class LibraryScanner(
             entity: BookEntity,
         ) {
             val previous = requireNotNull(books.getById(previousId))
+            if (entity.format == BookFormat.EPUB && !previous.epubCreditsIndexed && entity.metadataError != null) {
+                books.update(previous.copy(metadataError = entity.metadataError))
+                return
+            }
             books.update(
                 previous.copy(
                     format = entity.format,
@@ -451,10 +457,27 @@ class LibraryScanner(
             )
         }
 
+        private suspend fun refreshOpenedEpub(file: BookFileEntity) {
+            val book = books.getById(file.bookId) ?: return
+            if (book.format != BookFormat.EPUB || book.epubCreditsIndexed || !registry.supports(book.format)) return
+            val entry =
+                DocumentEntry(
+                    file.uri,
+                    file.rootUri,
+                    file.displayPath,
+                    file.displayPath.substringAfterLast('/'),
+                    file.size,
+                    file.lastModified,
+                )
+            scanEntry(entry, book.format)
+        }
+
         suspend fun finish(removedRoots: List<String>): ScanReport {
             currentCoroutineContext().ensureActive()
             if (!needsContinuation) {
-                refreshOpenedFiles()
+                refreshOpenedFiles { file ->
+                    if (file.bookId in needsMetadata && BookFormat.EPUB in formats) refreshOpenedEpub(file)
+                }
                 db.withTransaction {
                     removedRoots.forEach { files.markMissingForRoot(it) }
                     files.pruneMissingWherePresentCopyExists()

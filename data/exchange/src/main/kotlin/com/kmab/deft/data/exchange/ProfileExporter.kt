@@ -55,6 +55,7 @@ class ProfileExporter(
         put("contentHash", value.hash)
         put("title", value.title)
         put("authors", JSONArray(value.authors))
+        putBookMetadata(value, privacy)
         put("format", value.format)
         put("state", value.state.name)
         put("rating", value.rating ?: JSONObject.NULL)
@@ -75,15 +76,15 @@ class ProfileExporter(
                 },
             ),
         )
-        value.edition?.takeIf { privacy.editionIds }?.let {
+        value.exchangeEdition?.takeIf { privacy.editionIds }?.let {
             put(
                 "editionMatch",
                 JSONObject().apply {
                     put("provider", "openlibrary")
                     put("editionId", it.editionId)
                     put("workId", it.workId)
-                    put("isbn10", it.isbn10)
-                    put("isbn13", it.isbn13)
+                    put("isbn10", it.isbn10.takeIf(value.identifiers::admitsIsbn))
+                    put("isbn13", it.isbn13.takeIf(value.identifiers::admitsIsbn))
                 },
             )
         }
@@ -93,6 +94,23 @@ class ProfileExporter(
         ) {
             put("annotations", JSONArray(value.marks.mapNotNull { it.annotation(privacy) }))
         }
+    }
+
+    private fun JSONObject.putBookMetadata(
+        value: ExportBook,
+        privacy: ExportPrivacy,
+    ) {
+        if (value.authorCreditsHidden && value.authors.isEmpty()) put("authorCreditsHidden", true)
+        val ids =
+            value.identifiers +
+                listOfNotNull(
+                    value.localIsbn10.toIsbnIdentifier("isbn10"),
+                    value.localIsbn13.toIsbnIdentifier("isbn13"),
+                ).filter(value.identifiers::admitsLegacy)
+        if (privacy.editionIds && ids.isNotEmpty()) {
+            put("identifiers", JSONArray(ids.distinct().map { it.json() }))
+        }
+        if (value.credits.isNotEmpty()) put("credits", JSONArray(value.credits.map { it.json() }))
     }
 
     private fun ExportMark.annotation(privacy: ExportPrivacy): JSONObject? {
@@ -132,3 +150,6 @@ class ProfileExporter(
         }
     }
 }
+
+private fun String?.toIsbnIdentifier(kind: String): ProfileIdentifier? =
+    this?.takeIf(String::isNotBlank)?.let { ProfileIdentifier("isbn", kind, "edition", it).normalized() }

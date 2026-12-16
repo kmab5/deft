@@ -20,6 +20,15 @@ abstract class AuthorDao {
     )
     protected abstract suspend fun resolve(key: String): Long?
 
+    @Query(
+        "SELECT a.* FROM author_aliases alias JOIN authors a ON alias.authorId = a.id " +
+            "WHERE alias.aliasNormalizedName = :key AND alias.recoverOnScan = 1 AND a.normalizedName != :key",
+    )
+    protected abstract suspend fun legacyAlias(key: String): AuthorEntity?
+
+    @Query("DELETE FROM author_aliases WHERE aliasNormalizedName = :key")
+    protected abstract suspend fun removeAlias(key: String)
+
     @Insert protected abstract suspend fun insert(author: AuthorEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -48,11 +57,25 @@ abstract class AuthorDao {
         rawNames: List<String>,
     ) {
         clearExtracted(bookId)
-        rawNames.map { getOrCreate(it) }.distinct().forEachIndexed {
-            position,
-            id,
-            ->
-            link(BookAuthorEntity(bookId, id, position, false))
+        val seen = mutableSetOf<Long>()
+        for (raw in rawNames.filter { it.isNotBlank() }) {
+            val key = AuthorNames.normalizedKey(raw)
+            val legacy = legacyAlias(key)
+            val id =
+                if (legacy == null) {
+                    getOrCreate(raw)
+                } else {
+                    removeAlias(key)
+                    insert(
+                        AuthorEntity(
+                            name = AuthorNames.display(raw),
+                            normalizedName = key,
+                            sortName = AuthorNames.sortName(AuthorNames.display(raw)),
+                            identityId = legacy.identityId ?: legacy.id,
+                        ),
+                    )
+                }
+            if (seen.add(id)) link(BookAuthorEntity(bookId, id, seen.size - 1, false, raw.trim()))
         }
     }
 }

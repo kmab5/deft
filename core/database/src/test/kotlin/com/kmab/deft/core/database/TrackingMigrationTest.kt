@@ -45,9 +45,12 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
                         DatabaseMigrations.FROM_15_TO_16,
+                        DatabaseMigrations.FROM_16_TO_17,
                     ).build()
             try {
                 val book = db.bookDao().getById(1)!!
+                assertFalse(book.epubCreditsIndexed)
+                assertFalse(book.contributorsEdited)
                 assertEquals("kept-locator", book.currentLocator)
                 assertEquals(0.7, book.totalProgression, 0.0)
                 assertTrue(book.ignored)
@@ -105,6 +108,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
                         DatabaseMigrations.FROM_15_TO_16,
+                        DatabaseMigrations.FROM_16_TO_17,
                     ).build()
             try {
                 val sessions = db.trackingDao().getSessions(1)
@@ -156,6 +160,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
                         DatabaseMigrations.FROM_15_TO_16,
+                        DatabaseMigrations.FROM_16_TO_17,
                     ).build()
             try {
                 val reads = db.trackingDao().getReadThroughs(1).associateBy { it.id }
@@ -192,6 +197,7 @@ class TrackingMigrationTest {
                         DatabaseMigrations.FROM_13_TO_14,
                         DatabaseMigrations.FROM_14_TO_15,
                         DatabaseMigrations.FROM_15_TO_16,
+                        DatabaseMigrations.FROM_16_TO_17,
                     ).build()
             try {
                 val session = db.trackingDao().getSessions(1).single()
@@ -235,6 +241,8 @@ class TrackingMigrationTest {
             val db = DatabaseModule.open(context, name)
             try {
                 val book = requireNotNull(db.bookDao().getById(1))
+                assertFalse(book.epubCreditsIndexed)
+                assertFalse(book.contributorsEdited)
                 assertEquals("kept-locator", book.currentLocator)
                 assertEquals(null, book.readerPrefsJson)
                 db.bookDao().saveReaderPreferences(1, "{}")

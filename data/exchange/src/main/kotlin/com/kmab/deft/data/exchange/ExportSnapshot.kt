@@ -52,7 +52,15 @@ data class ExportBook(
     val localIsbn13: String? = null,
     val fixedPreferences: FixedPreferences? = null,
     val ratingOverride: Double? = null,
+    val identifiers: List<ProfileIdentifier> = emptyList(),
+    val credits: List<ProfileCredit> = emptyList(),
+    val authorCreditsHidden: Boolean = false,
 ) {
+    internal val exchangeEdition get() =
+        edition?.takeIf {
+            identifiers.admitsLegacy(ProfileIdentifier("openlibrary", "edition", "edition", it.editionId))
+        }
+    internal val hasEditionIdentifier get() = edition != null || identifiers.any { it.scope == "edition" }
     val state get() = BookTrackingSnapshot(id, reads).state
 }
 
@@ -116,7 +124,7 @@ class ExportSnapshot(
     val byId = books.associateBy { it.id }
 
     internal fun matchedOnly(): ExportSnapshot {
-        val matched = books.filter { it.edition != null }
+        val matched = books.filter { it.hasEditionIdentifier }
         val ids = matched.mapTo(mutableSetOf()) { it.id }
         return ExportSnapshot(matched, categories, sessions.filter { it.bookId in ids }, zone, streakMinutes, resets)
     }

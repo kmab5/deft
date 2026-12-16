@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
 import com.kmab.deft.core.database.entity.AuthorAliasEntity
+import com.kmab.deft.core.database.entity.AuthorCatalogNameEntity
 import com.kmab.deft.core.database.entity.AuthorEntity
 import com.kmab.deft.core.database.entity.BookAuthorEntity
 import com.kmab.deft.core.database.entity.CategoryAutoFillExclusionEntity
@@ -106,6 +107,7 @@ interface OrganizationDao {
     @Query(
         """
         SELECT b.id, COALESCE(b.titleOverride, b.title) AS title, b.sortTitle, '' AS authorsDisplay,
+        '' AS authorSearchNames,
         b.format, COALESCE(b.coverOverridePath, b.coverPath) AS coverPath, b.addedAt, b.lastReadAt, b.totalProgression,
  COALESCE((SELECT a.sortName FROM book_authors ba JOIN authors a ON a.id = ba.authorId WHERE ba.bookId = b.id AND ba.overridden = MAX(b.hideExtractedAuthors, (SELECT COALESCE(MAX(overridden), 0) FROM book_authors WHERE bookId = b.id)) ORDER BY ba.position, a.id LIMIT 1), '') AS authorSortName,
  COALESCE((SELECT f.displayPath FROM book_files f WHERE f.bookId = b.id ORDER BY f.missing, f.displayPath COLLATE NOCASE, f.id LIMIT 1), '') AS fileLocation,
@@ -143,12 +145,23 @@ interface OrganizationDao {
     @Query("SELECT authorId FROM book_authors WHERE bookId = :id AND overridden = 1 ORDER BY position, authorId")
     suspend fun overriddenAuthorIds(id: Long): List<Long>
 
+    @Query("SELECT * FROM author_catalog_names ORDER BY authorId, catalog")
+    suspend fun catalogNames(): List<AuthorCatalogNameEntity>
+
+    @Upsert suspend fun putCatalogName(value: AuthorCatalogNameEntity)
+
+    @Query("DELETE FROM author_catalog_names WHERE authorId = :id AND catalog = :catalog")
+    suspend fun removeCatalogName(
+        id: Long,
+        catalog: String,
+    )
+
+    @Query("SELECT * FROM book_authors WHERE bookId = :id AND overridden = 1 ORDER BY position, authorId")
+    suspend fun overriddenAuthorLinks(id: Long): List<BookAuthorEntity>
+
     @Update suspend fun updateAuthor(author: AuthorEntity)
 
     @Upsert suspend fun putAuthorLinks(links: List<BookAuthorEntity>)
 
     @Upsert suspend fun putAuthorAliases(aliases: List<AuthorAliasEntity>)
-
-    @Query("DELETE FROM authors WHERE id = :id")
-    suspend fun deleteAuthor(id: Long)
 }

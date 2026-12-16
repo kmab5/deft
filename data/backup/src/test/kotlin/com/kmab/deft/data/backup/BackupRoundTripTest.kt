@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import com.kmab.deft.core.database.AppDatabase
 import com.kmab.deft.core.database.DatabaseModule
+import com.kmab.deft.core.database.entity.BookContributorEntity
+import com.kmab.deft.core.database.entity.BookIdentifierEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +65,10 @@ class BackupRoundTripTest {
                 val zip = temp.newFile("manual.zip")
                 db.bookDao().update(book.copy(review = "Latest committed review"))
                 val (view, pageNote) = seedFixedReading(db, book.id)
+                val identifier = BookIdentifierEntity(book.id, "royalroad", "fiction", "serial", "321")
+                val contributor = BookContributorEntity(book.id, 0, "translator", "Example Translator")
+                db.metadataDao().insertIdentifier(identifier)
+                db.metadataDao().insertContributor(contributor)
                 seedConvertedReading(db, book)
                 repo.save(Uri.fromFile(zip))
                 ZipFile(zip).use { archive ->
@@ -74,17 +80,14 @@ class BackupRoundTripTest {
                 try {
                     assertRestoredReading(copy, book.id, view, pageNote)
                     assertRestoredConvertedBook(copy)
+                    assertTrue(identifier in copy.metadataDao().identifiers(book.id))
+                    assertEquals(listOf(contributor), copy.metadataDao().contributors(book.id))
                 } finally {
                     copy.close()
                 }
-                val exported = File(preview.stage, "new/settings.pb")
                 val check = temp.newFile("check.preferences_pb")
-                exported.copyTo(check, overwrite = true)
-                val restored = PreferenceDataStoreFactory.create(scope = scope) { check }.data.first()
-                assertEquals(12, restored[goal])
-                assertNull(restored[secret])
-                assertEquals(256, restored[cacheLimit])
-                assertEquals(false, restored[background])
+                File(preview.stage, "new/settings.pb").copyTo(check, overwrite = true)
+                assertRestoredPreferences(scope, check)
                 assertEquals("Books", readFolders(File(preview.stage, "new/$DEFERRED_FOLDERS")).single().name)
                 assertFalse(BackupRecovery.pending(context).exists())
                 assertThrows(Exception::class.java) { runBlocking { repo.inspect(Uri.fromFile(check)) } }
@@ -95,6 +98,17 @@ class BackupRoundTripTest {
                 scope.cancel()
             }
         }
+
+    private suspend fun assertRestoredPreferences(
+        scope: CoroutineScope,
+        check: File,
+    ) {
+        val restored = PreferenceDataStoreFactory.create(scope = scope) { check }.data.first()
+        assertEquals(12, restored[intPreferencesKey("annual_book_goal")])
+        assertNull(restored[stringPreferencesKey("provider_token")])
+        assertEquals(256, restored[intPreferencesKey("conversion_limit_mib")])
+        assertEquals(false, restored[booleanPreferencesKey("conversion_background")])
+    }
 
     @Test
     fun restoringWithFoldersPromptsOnceAndDeferringPreservesGrantsToReconnect() {

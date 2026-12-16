@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import com.kmab.deft.core.common.SystemTimeSource
 import com.kmab.deft.core.common.TimeSource
 import com.kmab.deft.core.database.AppDatabase
+import com.kmab.deft.core.database.entity.BookAuthorEntity
+import com.kmab.deft.core.database.entity.BookContributorEntity
+import com.kmab.deft.core.database.entity.BookIdentifierEntity
 import com.kmab.deft.core.database.entity.BookmarkEntity
 import com.kmab.deft.core.database.model.BookDetails
 import com.kmab.deft.core.database.toJson
@@ -35,22 +38,81 @@ class BookRepository
             reverseSort: Boolean = false,
         ) = db.bookDao().observeList(includeMissing, formats, sort, reverseSort)
 
-        fun observeBook(id: Long) =
+        private fun observeBookRecord(id: Long) =
             combine(
                 db.bookDao().observeById(id),
                 db.bookDao().observeAuthorNames(id),
                 db.bookFileDao().observeForBook(id),
                 db.matchingDao().observeMatch(id),
-            ) { book, names, files, match -> book?.let { BookDetails(it, names.joinToString(", "), files, match) } }
+            ) { book, names, files, match ->
+                book?.let {
+                    BookDetails(it, names.joinToString(", "), files, match, authorCredits = names)
+                }
+            }
+
+        fun observeBook(id: Long) =
+            combine(
+                observeBookRecord(id),
+                db.metadataDao().observeIdentifiers(id),
+                db.metadataDao().observeContributors(id),
+            ) { details, identifiers, contributors ->
+                details?.copy(
+                    identifiers = identifiers,
+                    contributors = contributors,
+                )
+            }
+
+        suspend fun editAuthorCredits(
+            id: Long,
+            names: List<String>?,
+        ) {
+            db.withTransaction {
+                db.matchingDao().clearAuthorOverrides(id)
+                if (names != null) {
+                    val links =
+                        names
+                            .map { name -> db.authorDao().getOrCreate(name) to name }
+                            .distinctBy { it.first }
+                            .mapIndexed {
+                                position,
+                                (authorId, name),
+                                ->
+                                BookAuthorEntity(id, authorId, position, true, name)
+                            }
+                    db.organizationDao().putAuthorLinks(links)
+                    db.matchingDao().hideExtractedAuthors(id, true)
+                }
+            }
+        }
+
+        suspend fun editIdentifier(
+            old: BookIdentifierEntity?,
+            updated: BookIdentifierEntity?,
+        ) = db.metadataDao().editIdentifier(old, updated)
+
+        suspend fun editContributor(
+            old: BookContributorEntity?,
+            updated: BookContributorEntity?,
+        ) {
+            when {
+                updated == null && old != null -> db.metadataDao().removeContributor(old)
+                updated != null && old == null -> db.metadataDao().appendContributor(updated)
+                updated != null -> db.metadataDao().insertContributor(updated)
+            }
+        }
 
         suspend fun getBook(id: Long): BookDetails? =
             db.withTransaction {
                 db.bookDao().getById(id)?.let { book ->
+                    val authors = db.bookDao().getAuthorNames(id)
                     BookDetails(
                         book,
-                        db.bookDao().getAuthorNames(id).joinToString(", "),
+                        authors.joinToString(", "),
                         db.bookFileDao().getForBook(id),
                         db.matchingDao().getMatch(id),
+                        db.metadataDao().identifiers(id),
+                        db.metadataDao().contributors(id),
+                        authors,
                     )
                 }
             }
